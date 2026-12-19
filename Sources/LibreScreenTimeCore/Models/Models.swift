@@ -1,7 +1,7 @@
 import Foundation
 
 public enum LibreScreenTimeVersion {
-	public static let string = "0.3.5"
+	public static let string = "0.3.6"
 	public static let appGroupIdentifier = "group.com.bevry.libre-screen-time"
 	public static let macBundleIdentifier = "com.bevry.libre-screen-time"
 	public static let defaultHTTPPort = 47129
