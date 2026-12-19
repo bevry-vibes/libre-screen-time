@@ -745,7 +745,6 @@ private struct EditableDeviceName: NSViewRepresentable {
 
 	final class Coordinator: NSObject, NSTextFieldDelegate {
 		var parent: EditableDeviceName
-		private var cancelled = false
 
 		init(_ parent: EditableDeviceName) {
 			self.parent = parent
@@ -753,11 +752,16 @@ private struct EditableDeviceName: NSViewRepresentable {
 
 		func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
 			if commandSelector == #selector(NSResponder.insertNewline(_:)) {
+				if let field = control as? NSTextField {
+					let value = field.stringValue
+					if value != parent.text {
+						parent.onCommit(value)
+					}
+				}
 				control.window?.makeFirstResponder(nil)
 				return true
 			}
 			if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
-				cancelled = true
 				(control as? NSTextField)?.stringValue = parent.text
 				control.window?.makeFirstResponder(nil)
 				return true
@@ -767,15 +771,7 @@ private struct EditableDeviceName: NSViewRepresentable {
 
 		func controlTextDidEndEditing(_ obj: Notification) {
 			guard let field = obj.object as? NSTextField else { return }
-			if cancelled {
-				cancelled = false
-				field.stringValue = parent.text
-				return
-			}
-			let value = field.stringValue
-			if value != parent.text {
-				parent.onCommit(value)
-			}
+			field.stringValue = parent.text
 		}
 	}
 }
