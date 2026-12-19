@@ -1,4 +1,4 @@
-# prompt
+# prompt: Creating a macOS and iOS app for screentime
 
 ``` json
 { "harness": "opencode", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_28cc2497e001Ep5yIpk4dPB7rS", "time": "2026-12-19T05:24:34.822Z" }
@@ -28,7 +28,7 @@ Continue until completion, queue all things that require me until completion.
 
 ---
 
-# prompt
+# prompt: Support latest iOS and macOS releases
 
 ``` json
 { "harness": "opencode", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_28cc4c486001Wf0UFELK2gBq6a", "time": "2026-12-19T05:27:18.025Z" }
@@ -38,7 +38,7 @@ only support the latest ios/macos releases
 
 ---
 
-# prompt
+# prompt: Connecting iPhone to macOS machine
 
 ``` json
 { "harness": "opencode", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_28cc62191001oD9dod6hp3NAnC", "time": "2026-12-19T05:28:57.924Z" }

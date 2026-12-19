@@ -28,8 +28,9 @@ Create a new public repository under `bevry-vibes` named `open-screentime`. The 
 - [x] Build the iOS 27 app, report extension, and monitor extension for simulator and unsigned device.
 - [x] Confirm App Intents actions, entities, and App Shortcut phrases exist in app metadata.
 - [x] Write README, DESIGN, AGENTS, and docs.
-- [ ] Commit, create the public GitHub repository, push, and release v0.1.0.
-- [ ] Generate the transcript companion.
+- [x] Commit, create the public GitHub repository, push, and release v0.1.0.
+- [x] Generate the transcript companion.
+- [x] Queue owner actions as tracked GitHub issues.
 
 ## Queued owner actions
 
