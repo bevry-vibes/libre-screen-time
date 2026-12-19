@@ -2,7 +2,7 @@
 
 Read macOS and iOS Screen Time, and expose it to a CLI, an MCP server, a local HTTP API, and Apple Shortcuts.
 
-**Status:** early release 0.3.1. Tested on macOS 27.3. The iOS app compiles for iOS 27 and includes both Screen Time extensions. A free Personal Team sideload runs the app shell, Mac Sync, and App Intents over synced macOS data; iPhone Screen Time data needs the Family Controls entitlement.
+**Status:** early release 0.3.2. Tested on macOS 27.3. The iOS app compiles for iOS 27 and includes both Screen Time extensions. A free Personal Team sideload runs the app shell, Mac Sync, and App Intents over synced macOS data; iPhone Screen Time data needs the Family Controls entitlement.
 
 Libre Screen Time is a pure Swift app and library. All data stays on your devices. It has no accounts, no telemetry, and no network upload.
 
