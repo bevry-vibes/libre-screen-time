@@ -22,8 +22,8 @@ struct ContentView: View {
 				if let report = model.report {
 					summary(report)
 					if !report.devices.isEmpty { devicesSection(report) }
-					if !report.applications.isEmpty { applicationsSection(report) }
-					if !report.websites.isEmpty { websitesSection(report) }
+					applicationsSection(report)
+					websitesSection(report)
 				}
 				syncSection
 				automationSection
@@ -340,40 +340,37 @@ struct ContentView: View {
 	}
 
 	private func deviceSymbol(for device: DeviceUsage) -> String {
-		switch device.platform {
-		case "macOS": return "desktopcomputer"
-		case "iOS": return "iphone"
-		case "iPadOS": return "ipad"
-		case "tvOS": return "appletv"
-		case "watchOS": return "applewatch"
-		case "visionOS": return "visionpro"
-		case "HomePod": return "homepod"
-		default: return "questionmark.circle"
-		}
+		platformSymbol(for: device.platform)
 	}
 
+	@ViewBuilder
 	private func applicationsSection(_ report: UsageReport) -> some View {
 		let selected = clickedDeviceIDs.isEmpty ? nil : clickedDeviceIDs
 		let preview = selected == nil ? hoverPreviewDeviceID : nil
 		let displayed = displayedItems(report.applications, selectedDeviceIDs: selected)
-		return VStack(alignment: .leading, spacing: 10) {
-			Text("Applications")
-				.font(.title3.bold())
-			ForEach(displayed.items) { item in
-				UsageBarRow(item: item, detail: item.identifier, maximum: displayed.maximum, devices: report.devices, selectedDeviceIDs: selected, previewDeviceID: preview)
+		if !displayed.items.isEmpty {
+			VStack(alignment: .leading, spacing: 10) {
+				Text("Applications")
+					.font(.title3.bold())
+				ForEach(displayed.items) { item in
+					UsageBarRow(item: item, detail: item.identifier, maximum: displayed.maximum, devices: report.devices, selectedDeviceIDs: selected, previewDeviceID: preview)
+				}
 			}
 		}
 	}
 
+	@ViewBuilder
 	private func websitesSection(_ report: UsageReport) -> some View {
 		let selected = clickedDeviceIDs.isEmpty ? nil : clickedDeviceIDs
 		let preview = selected == nil ? hoverPreviewDeviceID : nil
 		let displayed = displayedItems(report.websites, selectedDeviceIDs: selected)
-		return VStack(alignment: .leading, spacing: 10) {
-			Text("Websites")
-				.font(.title3.bold())
-			ForEach(displayed.items) { item in
-				UsageBarRow(item: item, detail: nil, maximum: displayed.maximum, devices: report.devices, selectedDeviceIDs: selected, previewDeviceID: preview)
+		if !displayed.items.isEmpty {
+			VStack(alignment: .leading, spacing: 10) {
+				Text("Websites")
+					.font(.title3.bold())
+				ForEach(displayed.items) { item in
+					UsageBarRow(item: item, detail: nil, maximum: displayed.maximum, devices: report.devices, selectedDeviceIDs: selected, previewDeviceID: preview)
+				}
 			}
 		}
 	}
@@ -676,22 +673,6 @@ private struct PermissionFolderRow: View {
 		}
 		.buttonStyle(.plain)
 		.help("Click to copy " + folder.path)
-	}
-}
-
-enum DeviceColor {
-	static func color(for deviceID: String) -> Color {
-		let hue = Double(stableHash(deviceID) % 360) / 360.0
-		return Color(hue: hue, saturation: 0.68, brightness: 0.82)
-	}
-
-	private static func stableHash(_ string: String) -> UInt32 {
-		var hash: UInt32 = 2166136261
-		for byte in string.utf8 {
-			hash ^= UInt32(byte)
-			hash = hash &* 16777619
-		}
-		return hash
 	}
 }
 

@@ -33,187 +33,259 @@ struct TodayTab: View {
 		return DateInterval(start: start, end: max(Date(), start))
 	}
 
+	private var isLocalAuthorized: Bool {
+		hasEntitlement && (center.authorizationStatus == .approved || center.authorizationStatus == .approvedWithDataAccess)
+	}
+
 	var body: some View {
 		NavigationStack {
-			ScrollView {
-				VStack(alignment: .leading, spacing: 18) {
-					authorizationCard
-
-					if !(hasEntitlement && (center.authorizationStatus == .approved || center.authorizationStatus == .approvedWithDataAccess)), let combined = SyncedMacStore.shared.combinedSnapshot() {
-						syncedMacCard(combined)
-					}
-
-					if hasEntitlement && (center.authorizationStatus == .approved || center.authorizationStatus == .approvedWithDataAccess) {
-						VStack(alignment: .leading, spacing: 8) {
-							Text("Screen Time Report")
-								.font(.headline)
-							Text("This report is calculated inside the Screen Time report extension and stays on this iPhone.")
-								.font(.caption)
-								.foregroundStyle(.secondary)
-							DeviceActivityReport(.today, filter: DeviceActivityFilter(segment: .hourly(during: todayInterval)))
-								.frame(height: 520)
-								.id(refreshToken)
-						}
-						.padding(14)
-						.frame(maxWidth: .infinity, alignment: .leading)
-						.background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
-					}
-
-					if hasEntitlement { thresholdCard }
-					if let message = statusMessage {
-						Text(message).font(.caption).foregroundStyle(.secondary)
+			IOSPage {
+				VStack(alignment: .leading, spacing: IOSDesign.sectionSpacing) {
+					IOSPageHeader(title: "Libre Screen Time", subtitle: "Screen Time observations from your synced Mac and this iPhone.")
+					if isLocalAuthorized {
+						reportCard
+						thresholdCard
+						authorizationCard
+					} else {
+						syncedSection
+						authorizationCard
 					}
 				}
-				.padding()
 			}
-			.navigationTitle("Libre Screen Time")
+			.refreshable {
+				_ = await sync.refreshAll()
+			}
+			.toolbar(.hidden, for: .navigationBar)
 			.onAppear { refreshLocalState() }
 		}
 	}
 
-	private var authorizationCard: some View {
-		VStack(alignment: .leading, spacing: 10) {
-			Text("Screen Time Access")
-				.font(.headline)
-			if !hasEntitlement {
-				Label("Screen Time entitlement is not in this build", systemImage: "exclamationmark.triangle")
-					.foregroundStyle(.orange)
-				Text("This sideload build does not include the Family Controls entitlement. Apple does not grant Family Controls to free Personal Teams, so the iPhone app cannot read Screen Time data in this build. The macOS app provides full Screen Time data on this Mac.")
-					.font(.subheadline)
-				Text("For Screen Time on iPhone, sign with a paid Apple Developer Program team and build with scripts/build-ios.sh --family-controls.")
-					.font(.caption)
-					.foregroundStyle(.secondary)
-			} else {
-			switch center.authorizationStatus {
-			case .notDetermined:
-				Text("Allow Screen Time access to show your report and answer Shortcuts checks.")
-					.font(.subheadline)
-				Button("Allow Screen Time Access") {
-					Task {
-						do {
-							try await AuthorizationCenter.shared.requestAuthorization(for: .individual)
-						} catch {
-							authError = error.localizedDescription
-						}
-					}
-				}
-				.buttonStyle(.borderedProminent)
-			case .denied:
-				Text("Screen Time access is denied. Enable it in Settings > Screen Time, then return to this app.")
-					.font(.subheadline)
-			case .approved:
-				Label("Screen Time access is allowed.", systemImage: "checkmark.seal.fill")
-					.foregroundStyle(.green)
-				Text("Exact per-application data is not available to the app process on this device. The report below is exact. Shortcuts checks use the threshold estimate.")
-					.font(.caption)
-					.foregroundStyle(.secondary)
-			case .approvedWithDataAccess:
-				Label("Data Access is active: exact values and filters are available.", systemImage: "checkmark.seal.fill")
-					.foregroundStyle(.green)
-			@unknown default:
-				Text("Unknown authorization status.")
-			}
-			}
-			if let authError {
-				Text(authError).font(.caption).foregroundStyle(.red)
-			}
+	@ViewBuilder
+	private var syncedSection: some View {
+		if let combined = SyncedMacStore.shared.combinedSnapshot() {
+			SyncedDashboardView(combined: combined, report: makeSyncedReport(combined), sync: sync)
+		} else {
+			syncedEmptyCard
 		}
-		.padding(14)
-		.frame(maxWidth: .infinity, alignment: .leading)
-		.background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
 	}
 
-	private func syncedMacCard(_ combined: SyncedMacStore.Combined) -> some View {
-		let now = Date()
+	private func makeSyncedReport(_ combined: SyncedMacStore.Combined, now: Date = Date()) -> UsageReport {
 		let start = Calendar.current.startOfDay(for: now)
-		let report = UsageAnalytics.report(samples: combined.samples, devices: combined.devices, query: UsageQuery(start: start, end: max(now, start)), notes: combined.notes, generatedAt: combined.generatedAt)
-		return VStack(alignment: .leading, spacing: 10) {
-			HStack {
-				Text("Synced from Mac")
-					.font(.headline)
-				Spacer()
-				if sync.isSyncing { ProgressView() }
-				Button("Refresh") { Task { _ = await sync.refreshAll() } }
-					.font(.caption)
-					.disabled(sync.isSyncing)
-			}
-			HStack(alignment: .firstTextBaseline, spacing: 8) {
-				Text(formatDuration(report.totalSeconds))
-					.font(.system(size: 32, weight: .bold, design: .rounded))
-					.monospacedDigit()
-				Text("today").font(.caption).foregroundStyle(.secondary)
-			}
-			ForEach(report.devices) { device in
-				HStack {
-					Image(systemName: device.platform == "macOS" ? "laptopcomputer" : "iphone").foregroundStyle(.secondary)
-					Text(device.deviceName)
-					Spacer()
-					Text(formatDuration(device.seconds)).monospacedDigit()
-				}
-				.font(.subheadline)
-			}
-			if !report.applications.isEmpty {
-				Divider()
-				ForEach(report.applications.prefix(5)) { item in
-					HStack {
-						Text(item.name).lineLimit(1)
-						Spacer()
-						Text(formatDuration(item.seconds)).monospacedDigit()
-					}
-					.font(.caption)
-				}
-			}
-			let latest = combined.generatedAt
-			Text("Last synced \(latest.formatted(date: .abbreviated, time: .shortened)). Data stays encrypted in transit.")
-				.font(.caption2)
-				.foregroundStyle(.secondary)
-		}
-		.padding(14)
-		.frame(maxWidth: .infinity, alignment: .leading)
-		.background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+		return UsageAnalytics.report(
+			samples: combined.samples,
+			devices: combined.devices,
+			query: UsageQuery(start: start, end: max(now, start)),
+			notes: combined.notes,
+			generatedAt: combined.generatedAt
+		)
 	}
 
-	private func formatDuration(_ seconds: Double) -> String {
-		let total = Int(max(0, seconds).rounded())
-		let hours = total / 3600
-		let minutes = (total % 3600) / 60
-		if hours > 0 { return "\(hours)h \(String(format: "%02d", minutes))m" }
-		return "\(minutes)m"
+	private var syncedEmptyCard: some View {
+		IOSCard {
+			VStack(alignment: .leading, spacing: 12) {
+				HStack(alignment: .center, spacing: 10) {
+					Label("Synced from Mac", systemImage: "laptopcomputer.and.iphone")
+						.font(.subheadline.weight(.semibold))
+						.foregroundStyle(.secondary)
+					Spacer(minLength: 8)
+					Button {
+						Task { _ = await sync.refreshAll() }
+					} label: {
+						HStack(spacing: 6) {
+							if sync.isSyncing {
+								ProgressView().controlSize(.mini)
+							} else {
+								Image(systemName: "arrow.clockwise")
+							}
+							Text(sync.isSyncing ? "Syncing" : "Refresh")
+						}
+						.font(.footnote.weight(.semibold))
+					}
+					.buttonStyle(.bordered)
+					.controlSize(.small)
+					.disabled(sync.isSyncing)
+				}
+				HStack(alignment: .top, spacing: 12) {
+					Image(systemName: "arrow.triangle.2.circlepath")
+						.font(.title2)
+						.foregroundStyle(.secondary)
+						.frame(width: 28, height: 28)
+					VStack(alignment: .leading, spacing: 4) {
+						Text("No Mac data synced yet").font(.headline)
+						Text("Open Mac Sync to pair with your Mac over Bonjour. Synced snapshots are end-to-end encrypted.")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
+							.fixedSize(horizontal: false, vertical: true)
+					}
+				}
+				if let message = sync.statusMessage {
+					Text(message)
+						.font(.caption)
+						.foregroundStyle(.secondary)
+						.fixedSize(horizontal: false, vertical: true)
+				}
+			}
+		}
+	}
+
+	private var reportCard: some View {
+		IOSCard(padding: 0) {
+			VStack(alignment: .leading, spacing: 0) {
+				VStack(alignment: .leading, spacing: 4) {
+					Text("Screen Time Report").font(.headline)
+					Text("Calculated inside the Screen Time report extension and stays on this iPhone.")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+						.fixedSize(horizontal: false, vertical: true)
+				}
+				.padding(16)
+				Divider()
+				DeviceActivityReport(.today, filter: DeviceActivityFilter(segment: .hourly(during: todayInterval)))
+					.frame(height: 560)
+					.id(refreshToken)
+			}
+		}
 	}
 
 	private var thresholdCard: some View {
-		VStack(alignment: .leading, spacing: 10) {
-			Text("Shortcuts Threshold Estimate")
-				.font(.headline)
-			Text("DeviceActivity threshold callbacks estimate all-application Screen Time for Shortcuts checks. Granularity is \(ThresholdLadder.stepMinutes()) minutes.")
-				.font(.caption)
-				.foregroundStyle(.secondary)
-			HStack {
-				Text("Reached today:")
-				Spacer()
-				Text(ladderReached.map { "\($0) min" } ?? "not recorded")
-					.monospacedDigit()
-					.bold()
-			}
-			HStack {
-				Button(ladderRegistered ? "Refresh Threshold Monitoring" : "Enable Threshold Monitoring") {
-					enableLadder()
+		IOSCard {
+			VStack(alignment: .leading, spacing: 12) {
+				Text("Shortcuts Threshold Estimate")
+					.font(.headline)
+				Text("DeviceActivity threshold callbacks estimate all-application Screen Time for Shortcuts checks. Granularity is \(ThresholdLadder.stepMinutes()) minutes.")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+					.fixedSize(horizontal: false, vertical: true)
+				HStack(alignment: .firstTextBaseline) {
+					Text("Reached today")
+						.font(.subheadline)
+						.foregroundStyle(.secondary)
+					Spacer()
+					Text(ladderReached.map { "\($0) min" } ?? "Not recorded")
+						.font(.subheadline.weight(.semibold))
+						.monospacedDigit()
 				}
-				.buttonStyle(.borderedProminent)
-				Button("Refresh Report") {
-					refreshToken += 1
-					Task {
-						await IOSUsageRuntime.shared.refreshSnapshot()
-						statusMessage = "Snapshot refreshed at \(Date().formatted(date: .omitted, time: .shortened))."
-						refreshLocalState()
+				Divider()
+				VStack(spacing: 10) {
+					Button {
+						enableLadder()
+					} label: {
+						Text(ladderRegistered ? "Refresh Threshold Monitoring" : "Enable Threshold Monitoring")
+							.fontWeight(.semibold)
+							.frame(maxWidth: .infinity)
 					}
+					.buttonStyle(.borderedProminent)
+					.controlSize(.large)
+					Button {
+						refreshReport()
+					} label: {
+						HStack(spacing: 8) {
+							Image(systemName: "arrow.clockwise")
+							Text("Refresh Report").fontWeight(.semibold)
+						}
+						.frame(maxWidth: .infinity)
+					}
+					.buttonStyle(.bordered)
+					.controlSize(.large)
 				}
-				.buttonStyle(.bordered)
+				if let message = statusMessage {
+					Text(message)
+						.font(.caption)
+						.foregroundStyle(.secondary)
+						.fixedSize(horizontal: false, vertical: true)
+				}
 			}
 		}
-		.padding(14)
-		.frame(maxWidth: .infinity, alignment: .leading)
-		.background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+	}
+
+	private var authorizationCard: some View {
+		IOSCard {
+			VStack(alignment: .leading, spacing: 12) {
+				if !hasEntitlement {
+					HStack(alignment: .top, spacing: 12) {
+						Image(systemName: "exclamationmark.triangle.fill")
+							.font(.title3)
+							.foregroundStyle(.orange)
+							.frame(width: 28, height: 28)
+						VStack(alignment: .leading, spacing: 4) {
+							Text("Sideload build").font(.headline)
+							Text("Screen Time access needs a paid Apple Developer team. This build shows encrypted data synced from your Mac instead.")
+								.font(.subheadline)
+								.foregroundStyle(.secondary)
+								.fixedSize(horizontal: false, vertical: true)
+						}
+					}
+					Text("For iPhone Screen Time data, sign with a paid team and build with scripts/build-ios.sh --family-controls.")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+						.fixedSize(horizontal: false, vertical: true)
+				} else {
+					Text("Screen Time Access")
+						.font(.headline)
+					switch center.authorizationStatus {
+					case .notDetermined:
+						Text("Allow Screen Time access to show your report and answer Shortcuts checks.")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
+							.fixedSize(horizontal: false, vertical: true)
+						Button {
+							Task {
+								do {
+									try await AuthorizationCenter.shared.requestAuthorization(for: .individual)
+								} catch {
+									authError = error.localizedDescription
+								}
+							}
+						} label: {
+							Text("Allow Screen Time Access")
+								.fontWeight(.semibold)
+								.frame(maxWidth: .infinity)
+						}
+						.buttonStyle(.borderedProminent)
+						.controlSize(.large)
+					case .denied:
+						Label("Screen Time access is denied", systemImage: "xmark.octagon.fill")
+							.font(.subheadline.weight(.medium))
+							.foregroundStyle(.red)
+						Text("Enable Screen Time in Settings > Screen Time, then return to this app.")
+							.font(.caption)
+							.foregroundStyle(.secondary)
+							.fixedSize(horizontal: false, vertical: true)
+					case .approved:
+						Label("Screen Time access is allowed.", systemImage: "checkmark.seal.fill")
+							.font(.subheadline.weight(.medium))
+							.foregroundStyle(.green)
+						Text("Exact per-application data is not available to the app process on this device. The report above is exact. Shortcuts checks use the threshold estimate.")
+							.font(.caption)
+							.foregroundStyle(.secondary)
+							.fixedSize(horizontal: false, vertical: true)
+					case .approvedWithDataAccess:
+						Label("Data Access is active: exact values and filters are available.", systemImage: "checkmark.seal.fill")
+							.font(.subheadline.weight(.medium))
+							.foregroundStyle(.green)
+					@unknown default:
+						Text("Unknown authorization status.")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
+					}
+					if let authError {
+						Text(authError)
+							.font(.caption)
+							.foregroundStyle(.red)
+							.fixedSize(horizontal: false, vertical: true)
+					}
+				}
+			}
+		}
+	}
+
+	private func refreshReport() {
+		refreshToken += 1
+		Task {
+			await IOSUsageRuntime.shared.refreshSnapshot()
+			statusMessage = "Snapshot refreshed at \(Date().formatted(date: .omitted, time: .shortened))."
+			refreshLocalState()
+		}
 	}
 
 	private func enableLadder() {
@@ -289,78 +361,164 @@ struct SettingsTab: View {
 
 	var body: some View {
 		NavigationStack {
-			Form {
-				Section("Screen Time") {
-					HStack {
-						Text("Family Controls entitlement")
-						Spacer()
-						Text(IOSUsageRuntime.hasFamilyControlsEntitlement ? "Present" : "Missing")
-							.foregroundStyle(.secondary)
+			IOSPage {
+				VStack(alignment: .leading, spacing: IOSDesign.sectionSpacing) {
+					IOSPageHeader(title: "Settings", subtitle: "Access, automation, and the local HTTP API.")
+					screenTimeSection
+					if IOSUsageRuntime.hasFamilyControlsEntitlement {
+						thresholdSection
 					}
-					if !IOSUsageRuntime.hasFamilyControlsEntitlement {
-						Text("Free Personal Teams cannot sign the Family Controls entitlement. This sideload build runs the app shell and options only. Use the macOS app for Screen Time data, or a paid team with scripts/build-ios.sh --family-controls for iPhone data.")
+					apiSection
+					sourcesSection
+				}
+			}
+			.toolbar(.hidden, for: .navigationBar)
+			.task {
+				statuses = await IOSUsageRuntime.shared.status()
+			}
+		}
+	}
+
+	private var screenTimeSection: some View {
+		let hasEntitlement = IOSUsageRuntime.hasFamilyControlsEntitlement
+		return VStack(alignment: .leading, spacing: 10) {
+			IOSSectionTitle(title: "Screen Time")
+			IOSCard {
+				VStack(alignment: .leading, spacing: 12) {
+					IOSStatusRow(title: "Family Controls entitlement", value: hasEntitlement ? "Present" : "Missing", valueColor: hasEntitlement ? .green : .orange)
+					Divider()
+					IOSStatusRow(title: "Authorization", value: IOSUsageRuntime.describe(center.authorizationStatus))
+					if !hasEntitlement {
+						IOSInfoNote(systemImage: "info.circle", text: "Free Personal Teams cannot sign the Family Controls entitlement. This sideload build runs the app shell, Mac Sync, and synced dashboards. Use the macOS app for Screen Time data, or a paid team with scripts/build-ios.sh --family-controls for iPhone data.")
+					} else if center.authorizationStatus == .notDetermined {
+						Button {
+							Task { try? await AuthorizationCenter.shared.requestAuthorization(for: .individual) }
+						} label: {
+							Text("Allow Screen Time Access")
+								.fontWeight(.semibold)
+								.frame(maxWidth: .infinity)
+						}
+						.buttonStyle(.borderedProminent)
+						.controlSize(.large)
+					}
+					Divider()
+					IOSInfoNote(systemImage: "lock.shield", text: "Data Access (exact values and filters) needs the Family Controls App and Website Usage capability and approval. Apple lets customer installs use it only in the EU. Development profiles can use it in other regions.")
+				}
+			}
+		}
+	}
+
+	private var thresholdSection: some View {
+		VStack(alignment: .leading, spacing: 10) {
+			IOSSectionTitle(title: "Shortcuts Threshold Estimate")
+			IOSCard {
+				VStack(alignment: .leading, spacing: 12) {
+					HStack(alignment: .center, spacing: 12) {
+						Text("Granularity").font(.subheadline)
+						Spacer(minLength: 8)
+						Picker("Granularity", selection: $model.stepMinutes) {
+							Text("5 minutes").tag(5)
+							Text("10 minutes").tag(10)
+							Text("15 minutes").tag(15)
+							Text("30 minutes").tag(30)
+						}
+						.labelsHidden()
+						.pickerStyle(.menu)
+					}
+					Divider()
+					Button {
+						model.enableLadder()
+					} label: {
+						HStack(spacing: 8) {
+							Image(systemName: "checkmark.circle")
+							Text("Enable Threshold Monitoring").fontWeight(.semibold)
+						}
+						.frame(maxWidth: .infinity)
+					}
+					.buttonStyle(.borderedProminent)
+					.controlSize(.large)
+					Button(role: .destructive) {
+						model.disableLadder()
+					} label: {
+						HStack(spacing: 8) {
+							Image(systemName: "stop.circle")
+							Text("Disable Threshold Monitoring").fontWeight(.semibold)
+						}
+						.frame(maxWidth: .infinity)
+					}
+					.buttonStyle(.bordered)
+					.controlSize(.large)
+					if let message = model.message {
+						Text(message)
 							.font(.caption)
 							.foregroundStyle(.secondary)
-					}
-					HStack {
-						Text("Authorization")
-						Spacer()
-						Text(IOSUsageRuntime.describe(center.authorizationStatus))
-							.foregroundStyle(.secondary)
-					}
-					if IOSUsageRuntime.hasFamilyControlsEntitlement && center.authorizationStatus == .notDetermined {
-						Button("Allow Screen Time Access") {
-							Task { try? await AuthorizationCenter.shared.requestAuthorization(for: .individual) }
-						}
-					}
-					Text("Data Access (exact values and filters) needs the Family Controls App and Website Usage capability and approval. Apple lets customer installs use it only in the EU. Development profiles can use it in other regions.")
-						.font(.caption)
-						.foregroundStyle(.secondary)
-				}
-
-				if IOSUsageRuntime.hasFamilyControlsEntitlement {
-				Section("Shortcuts Threshold Estimate") {
-					Picker("Granularity", selection: $model.stepMinutes) {
-						Text("5 minutes").tag(5)
-						Text("10 minutes").tag(10)
-						Text("15 minutes").tag(15)
-						Text("30 minutes").tag(30)
-					}
-					Button("Enable Threshold Monitoring") { model.enableLadder() }
-					Button("Disable Threshold Monitoring", role: .destructive) { model.disableLadder() }
-					if let message = model.message {
-						Text(message).font(.caption).foregroundStyle(.secondary)
-					}
-				}
-				}
-
-				Section("Local HTTP API") {
-					Toggle("Run HTTP API while the app is open", isOn: Binding(get: { model.serverRunning }, set: { newValue in
-						if newValue { model.startServer() } else { model.stopServer() }
-					}))
-					TextField("Port", text: $model.port)
-						.keyboardType(.numberPad)
-					TextField("Optional bearer token", text: $model.token)
-					if let serverError = model.serverError {
-						Text(serverError).font(.caption).foregroundStyle(.red)
-					}
-					Text("The API listens on all local interfaces at http://<iphone-ip>:\(model.port). Keep it on trusted networks only.")
-						.font(.caption)
-						.foregroundStyle(.secondary)
-				}
-
-				Section("Sources") {
-					ForEach(statuses) { source in
-						VStack(alignment: .leading, spacing: 2) {
-							Text(source.id).font(.footnote.monospaced())
-							Text(source.note).font(.caption).foregroundStyle(.secondary)
-						}
+							.fixedSize(horizontal: false, vertical: true)
 					}
 				}
 			}
-			.navigationTitle("Settings")
-			.task {
-				statuses = await IOSUsageRuntime.shared.status()
+		}
+	}
+
+	private var apiSection: some View {
+		VStack(alignment: .leading, spacing: 10) {
+			IOSSectionTitle(title: "Local HTTP API")
+			IOSCard {
+				VStack(alignment: .leading, spacing: 12) {
+					Toggle("Run HTTP API while the app is open", isOn: Binding(get: { model.serverRunning }, set: { newValue in
+						if newValue { model.startServer() } else { model.stopServer() }
+					}))
+					.font(.subheadline)
+					Divider()
+					IOSField(title: "Port", text: $model.port, keyboardType: .numberPad)
+					IOSField(title: "Optional bearer token", text: $model.token, autocapitalization: .never, autocorrectionDisabled: true)
+					if let serverError = model.serverError {
+						Text(serverError)
+							.font(.caption)
+							.foregroundStyle(.red)
+							.fixedSize(horizontal: false, vertical: true)
+					}
+					IOSInfoNote(systemImage: "wifi", text: "The API listens on all local interfaces at http://<iphone-ip>:\(model.port). Keep it on trusted networks only.")
+				}
+			}
+		}
+	}
+
+	private var sourcesSection: some View {
+		VStack(alignment: .leading, spacing: 10) {
+			IOSSectionTitle(title: "Sources")
+			IOSCard {
+				if statuses.isEmpty {
+					IOSInfoNote(systemImage: "tray", text: "No sources are available yet.")
+				} else {
+					VStack(alignment: .leading, spacing: 12) {
+						ForEach(Array(statuses.enumerated()), id: \.element.id) { index, source in
+							if index > 0 {
+								Divider()
+							}
+							VStack(alignment: .leading, spacing: 3) {
+								HStack(alignment: .firstTextBaseline, spacing: 8) {
+									Circle()
+										.fill(source.readable ? Color.green : Color.orange)
+										.frame(width: 7, height: 7)
+										.alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+									Text(source.id)
+										.font(.footnote.weight(.semibold).monospaced())
+									Spacer(minLength: 8)
+									if let count = source.recordCount {
+										Text("\(count) records")
+											.font(.caption2)
+											.foregroundStyle(.secondary)
+											.monospacedDigit()
+									}
+								}
+								Text(source.note.isEmpty ? source.path : source.note)
+									.font(.caption)
+									.foregroundStyle(.secondary)
+									.fixedSize(horizontal: false, vertical: true)
+							}
+						}
+					}
+				}
 			}
 		}
 	}
@@ -375,104 +533,19 @@ struct MacSyncTab: View {
 
 	var body: some View {
 		NavigationStack {
-			Form {
-				Section("Paired Macs") {
-					if controller.pairedMacs.isEmpty {
-						Text("No paired Macs yet. Turn on iPhone Sync in the Libre Screen Time Mac app, click Show Pairing Code, then find and pair the Mac here.")
-							.font(.caption)
-							.foregroundStyle(.secondary)
-					}
-					ForEach(controller.pairedMacs) { mac in
-						HStack(alignment: .center) {
-							VStack(alignment: .leading, spacing: 2) {
-								Text(mac.name)
-								Text(mac.lastSyncedAt.map { "Last synced \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Not synced yet")
-									.font(.caption)
-									.foregroundStyle(.secondary)
-								if let address = mac.manualAddress {
-									Text(address).font(.caption2.monospaced()).foregroundStyle(.secondary)
-								}
-							}
-							Spacer()
-							Button("Remove", role: .destructive) { controller.remove(mac) }
-								.font(.caption)
-						}
-					}
-					Button {
-						Task { _ = await controller.refreshAll() }
-					} label: {
-						HStack(spacing: 8) {
-							if controller.isSyncing { ProgressView() }
-							Text("Refresh Sync")
-						}
-					}
-					.disabled(controller.pairedMacs.isEmpty || controller.isSyncing)
-				}
-
-				Section("Find a Mac on This Network") {
-					Button {
-						Task { await controller.discover() }
-					} label: {
-						HStack(spacing: 8) {
-							if controller.isDiscovering { ProgressView() }
-							Text("Find Macs")
-						}
-					}
-					.disabled(controller.isDiscovering)
-					ForEach(controller.discovered, id: \.id) { mac in
-						HStack {
-							VStack(alignment: .leading, spacing: 2) {
-								Text(mac.name)
-								Text(mac.info.pairingAvailable ? "Ready to pair" : "Tap Pair, then enter the 6-digit code shown on the Mac")
-									.font(.caption)
-									.foregroundStyle(.secondary)
-							}
-							Spacer()
-							Button("Pair") {
-								pairingCode = ""
-								pairingTarget = mac
-								Task { await controller.requestPairing(for: mac) }
-							}
-							.disabled(controller.isSyncing)
-						}
-					}
-				}
-
-				Section("Pair Manually") {
-					TextField("Mac address (host:port)", text: $manualAddress)
-						.textInputAutocapitalization(.never)
-						.autocorrectionDisabled()
-					TextField("6-digit pairing code", text: $manualCode)
-						.keyboardType(.numberPad)
-					Button("Pair Manually") {
-						let address = manualAddress
-						let code = manualCode
-						Task {
-							await controller.pairManual(address: address, code: code)
-							manualCode = ""
-						}
-					}
-					.disabled(manualAddress.isEmpty || manualCode.isEmpty || controller.isSyncing)
-					Text("Use this when Bonjour is blocked on the network. Enter the Mac IP address and port \(LibreScreenTimeVersion.defaultSyncPort), for example 192.168.1.20:\(LibreScreenTimeVersion.defaultSyncPort).")
-						.font(.caption2)
-						.foregroundStyle(.secondary)
-				}
-
-				Section("Encryption") {
-					Text("All sync traffic is end-to-end encrypted with X25519 key agreement and AES-GCM. The Mac serves only encrypted sync endpoints, so pairing and sync are safe on public Wi-Fi. Bonjour reveals the Mac service name on the local network.")
-						.font(.caption)
-						.foregroundStyle(.secondary)
-				}
-
-				if let message = controller.statusMessage {
-					Section {
-						Text(message)
-							.font(.caption)
-							.foregroundStyle(.secondary)
+			IOSPage {
+				VStack(alignment: .leading, spacing: IOSDesign.sectionSpacing) {
+					IOSPageHeader(title: "Mac Sync", subtitle: "Pair with your Mac over Bonjour. Every snapshot stays end-to-end encrypted.")
+					pairedMacsSection
+					discoverSection
+					manualSection
+					encryptionSection
+					if let message = controller.statusMessage {
+						statusCard(message)
 					}
 				}
 			}
-			.navigationTitle("Mac Sync")
+			.toolbar(.hidden, for: .navigationBar)
 			.alert("Enter Pairing Code", isPresented: Binding(get: { pairingTarget != nil }, set: { if !$0 { pairingTarget = nil } })) {
 				TextField("6-digit code", text: $pairingCode)
 					.keyboardType(.numberPad)
@@ -489,6 +562,199 @@ struct MacSyncTab: View {
 				Text("Enter the 6-digit code shown in the pairing window on the Mac. If no window appears, click Show Pairing Code in the Mac app.")
 			}
 			.onAppear { controller.reload() }
+		}
+	}
+
+	private var pairedMacsSection: some View {
+		VStack(alignment: .leading, spacing: 10) {
+			IOSSectionTitle(title: "Paired Macs")
+			IOSCard {
+				VStack(alignment: .leading, spacing: 12) {
+					if controller.pairedMacs.isEmpty {
+						HStack(alignment: .top, spacing: 12) {
+							Image(systemName: "laptopcomputer.and.iphone")
+								.font(.title3)
+								.foregroundStyle(.secondary)
+								.frame(width: 28, height: 28)
+							VStack(alignment: .leading, spacing: 4) {
+								Text("No paired Macs yet").font(.headline)
+								Text("On your Mac, open Libre Screen Time, turn on iPhone Sync, click Show Pairing Code, then find and pair the Mac here.")
+									.font(.subheadline)
+									.foregroundStyle(.secondary)
+									.fixedSize(horizontal: false, vertical: true)
+							}
+						}
+					} else {
+						VStack(alignment: .leading, spacing: 12) {
+							ForEach(Array(controller.pairedMacs.enumerated()), id: \.element.id) { index, mac in
+								if index > 0 {
+									Divider()
+								}
+								pairedMacRow(mac)
+							}
+						}
+						Divider()
+					}
+					Button {
+						Task { _ = await controller.refreshAll() }
+					} label: {
+						HStack(spacing: 8) {
+							if controller.isSyncing {
+								ProgressView().controlSize(.small).tint(.white)
+							} else {
+								Image(systemName: "arrow.clockwise")
+							}
+							Text("Refresh Sync").fontWeight(.semibold)
+						}
+						.frame(maxWidth: .infinity)
+					}
+					.buttonStyle(.borderedProminent)
+					.controlSize(.large)
+					.disabled(controller.pairedMacs.isEmpty || controller.isSyncing)
+				}
+			}
+		}
+	}
+
+	private func pairedMacRow(_ mac: PairedMac) -> some View {
+		HStack(alignment: .center, spacing: 12) {
+			Image(systemName: "laptopcomputer")
+				.font(.body)
+				.foregroundStyle(Color.accentColor)
+				.frame(width: 30, height: 30)
+				.background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+			VStack(alignment: .leading, spacing: 2) {
+				Text(mac.name)
+					.font(.subheadline.weight(.semibold))
+					.lineLimit(1)
+				Text(mac.lastSyncedAt.map { "Last synced \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Not synced yet")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+				if let address = mac.manualAddress {
+					Text(address)
+						.font(.caption2.monospaced())
+						.foregroundStyle(.secondary)
+						.lineLimit(1)
+				}
+			}
+			Spacer(minLength: 8)
+			Button("Remove", role: .destructive) {
+				controller.remove(mac)
+			}
+			.font(.footnote.weight(.semibold))
+			.buttonStyle(.bordered)
+			.controlSize(.small)
+		}
+	}
+
+	private var discoverSection: some View {
+		VStack(alignment: .leading, spacing: 10) {
+			IOSSectionTitle(title: "Find a Mac on This Network")
+			IOSCard {
+				VStack(alignment: .leading, spacing: 12) {
+					Button {
+						Task { await controller.discover() }
+					} label: {
+						HStack(spacing: 8) {
+							if controller.isDiscovering {
+								ProgressView().controlSize(.small)
+							} else {
+								Image(systemName: "wifi")
+							}
+							Text(controller.isDiscovering ? "Finding Macs…" : "Find Macs").fontWeight(.semibold)
+						}
+						.frame(maxWidth: .infinity)
+					}
+					.buttonStyle(.bordered)
+					.controlSize(.large)
+					.disabled(controller.isDiscovering)
+					if controller.discovered.isEmpty {
+						IOSInfoNote(systemImage: "antenna.radiowaves.left.and.right", text: "Make sure iPhone Sync is on in the Mac app and both devices are on the same Wi-Fi network.")
+					} else {
+						Divider()
+						VStack(alignment: .leading, spacing: 12) {
+							ForEach(Array(controller.discovered.enumerated()), id: \.element.id) { index, mac in
+								if index > 0 {
+									Divider()
+								}
+								HStack(alignment: .center, spacing: 12) {
+									VStack(alignment: .leading, spacing: 2) {
+										Text(mac.name)
+											.font(.subheadline.weight(.semibold))
+											.lineLimit(1)
+										Text(mac.info.pairingAvailable ? "Ready to pair" : "Tap Pair, then enter the 6-digit code shown on the Mac")
+											.font(.caption)
+											.foregroundStyle(.secondary)
+											.fixedSize(horizontal: false, vertical: true)
+									}
+									Spacer(minLength: 8)
+									Button("Pair") {
+										pairingCode = ""
+										pairingTarget = mac
+										Task { await controller.requestPairing(for: mac) }
+									}
+									.font(.footnote.weight(.semibold))
+									.buttonStyle(.borderedProminent)
+									.controlSize(.small)
+									.disabled(controller.isSyncing)
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	private var manualSection: some View {
+		VStack(alignment: .leading, spacing: 10) {
+			IOSSectionTitle(title: "Pair Manually")
+			IOSCard {
+				VStack(alignment: .leading, spacing: 12) {
+					IOSField(title: "Mac address (host:port)", text: $manualAddress, autocapitalization: .never, autocorrectionDisabled: true)
+					IOSField(title: "6-digit pairing code", text: $manualCode, keyboardType: .numberPad)
+					Button {
+						let address = manualAddress
+						let code = manualCode
+						Task {
+							await controller.pairManual(address: address, code: code)
+							manualCode = ""
+						}
+					} label: {
+						Text("Pair Manually")
+							.fontWeight(.semibold)
+							.frame(maxWidth: .infinity)
+					}
+					.buttonStyle(.borderedProminent)
+					.controlSize(.large)
+					.disabled(manualAddress.isEmpty || manualCode.isEmpty || controller.isSyncing)
+					IOSInfoNote(systemImage: "info.circle", text: "Use this when Bonjour is blocked on the network. Enter the Mac IP address and port \(LibreScreenTimeVersion.defaultSyncPort), for example 192.168.1.20:\(LibreScreenTimeVersion.defaultSyncPort).")
+				}
+			}
+		}
+	}
+
+	private var encryptionSection: some View {
+		VStack(alignment: .leading, spacing: 10) {
+			IOSSectionTitle(title: "Encryption")
+			IOSCard {
+				IOSInfoNote(systemImage: "lock.shield", text: "All sync traffic is end-to-end encrypted with X25519 key agreement and AES-GCM. The Mac serves only encrypted sync endpoints, so pairing and sync are safe on public Wi-Fi. Bonjour reveals the Mac service name on the local network.", color: .green)
+			}
+		}
+	}
+
+	private func statusCard(_ message: String) -> some View {
+		IOSCard {
+			HStack(alignment: .top, spacing: 10) {
+				Image(systemName: "info.circle")
+					.font(.footnote)
+					.foregroundStyle(.secondary)
+					.frame(width: 18)
+				Text(message)
+					.font(.caption)
+					.foregroundStyle(.secondary)
+					.fixedSize(horizontal: false, vertical: true)
+			}
 		}
 	}
 }

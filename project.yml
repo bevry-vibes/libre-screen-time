@@ -31,6 +31,7 @@ targets:
       - path: Apps/MacOS
         excludes:
           - Info.plist
+      - path: Apps/Shared/DeviceVisualStyle.swift
     dependencies:
       - package: LibreScreenTime
         product: LibreScreenTimeCore
@@ -73,6 +74,7 @@ targets:
           - Assets.xcassets
       - path: Apps/IOS/Assets.xcassets
         buildPhase: resources
+      - path: Apps/Shared/DeviceVisualStyle.swift
       - path: Apps/Shared/ThresholdLadder.swift
     dependencies:
       - package: LibreScreenTime

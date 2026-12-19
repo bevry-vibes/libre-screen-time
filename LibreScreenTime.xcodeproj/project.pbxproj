@@ -10,10 +10,13 @@
 		0B54B6A2D7AFBE076705B071 /* LibreScreenTimeCore in Frameworks */ = {isa = PBXBuildFile; productRef = 94B56EF09B1290D8904BD9CE /* LibreScreenTimeCore */; };
 		1567C4FA8C44A2C9C67B122A /* LibreScreenTimeMonitor.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 67DFAAE38413D8FD07BF30BA /* LibreScreenTimeMonitor.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		15EE32CB587677D1B2042062 /* TodayReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A80CD91B0BA8B4C8C71B5EF3 /* TodayReportView.swift */; };
+		1FF320A69AED18F60F17F0EF /* IOSDesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54DAEAD0849A499618EAA978 /* IOSDesignSystem.swift */; };
 		24F9C6C06E68AFC22764DB83 /* DeviceActivityReportContext+Today.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE3558C83F677C5574933B37 /* DeviceActivityReportContext+Today.swift */; };
 		26271CA6C985E60EF10FB69C /* MenuBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65E9538585CB0BDA3EF25A4F /* MenuBarView.swift */; };
 		2B7349446211E5A8C175C0C3 /* LibreScreenTimeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F86A87E4572D5ABEDF8A5C76 /* LibreScreenTimeApp.swift */; };
+		2F42EAD18B40710FB87AF38E /* DeviceVisualStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AA4D4AF3F651DD69E1A07C9 /* DeviceVisualStyle.swift */; };
 		31590E8EF4EC72137C645067 /* LibreScreenTimeMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAE0BCBDF684860ED2122F63 /* LibreScreenTimeMacApp.swift */; };
+		3574EC6D7C0D222A07AD3E68 /* SyncedDashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE20D42F0B30D70B906D456F /* SyncedDashboardView.swift */; };
 		417CD97942766EFD89C70B41 /* DeviceActivityReportContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = 239B568B7F8C20B27FC32DE0 /* DeviceActivityReportContext.swift */; };
 		47AAD558584CBAC7B51A9D0B /* DeviceActivityMonitorExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B3B05B4729B6FD5CB7A4863 /* DeviceActivityMonitorExtension.swift */; };
 		47AEE9DC5B2458318FEE0C04 /* ThresholdLadder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 077F4FB80560DEB643DF4F44 /* ThresholdLadder.swift */; };
@@ -31,6 +34,7 @@
 		D462DA91B690A36A94C990D2 /* IOSUsageRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = B844A837BBDA182B7A976B4C /* IOSUsageRuntime.swift */; };
 		DF54F0E0FF929F457E930319 /* LibreScreenTimeReport.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 22830604E1A8F08E0A756349 /* LibreScreenTimeReport.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E00230378C06AF0B4F8D3E22 /* PairingWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 245B6C3F47532D1767AECE72 /* PairingWindow.swift */; };
+		E417164CCC077A1B9E85AEA3 /* DeviceVisualStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AA4D4AF3F651DD69E1A07C9 /* DeviceVisualStyle.swift */; };
 		FCCB1549F9E9A4ED03F8B4C8 /* MacSyncController.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED5B144477E21CCE14CF2E19 /* MacSyncController.swift */; };
 /* End PBXBuildFile section */
 
@@ -70,6 +74,7 @@
 		077F4FB80560DEB643DF4F44 /* ThresholdLadder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThresholdLadder.swift; sourceTree = "<group>"; };
 		0DAFE66859A9447AE0D52106 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		12C59C9BA1AAD69659E6A9CA /* libre-screen-time */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "libre-screen-time"; path = .; sourceTree = SOURCE_ROOT; };
+		1AA4D4AF3F651DD69E1A07C9 /* DeviceVisualStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceVisualStyle.swift; sourceTree = "<group>"; };
 		22830604E1A8F08E0A756349 /* LibreScreenTimeReport.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = LibreScreenTimeReport.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		239B568B7F8C20B27FC32DE0 /* DeviceActivityReportContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceActivityReportContext.swift; sourceTree = "<group>"; };
 		245B6C3F47532D1767AECE72 /* PairingWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingWindow.swift; sourceTree = "<group>"; };
@@ -78,6 +83,7 @@
 		3B3B05B4729B6FD5CB7A4863 /* DeviceActivityMonitorExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceActivityMonitorExtension.swift; sourceTree = "<group>"; };
 		3C638FFF135F3E76166F4496 /* LibreScreenTimeReportExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibreScreenTimeReportExtension.swift; sourceTree = "<group>"; };
 		427F319D11E8968844A58CA0 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		54DAEAD0849A499618EAA978 /* IOSDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSDesignSystem.swift; sourceTree = "<group>"; };
 		65E9538585CB0BDA3EF25A4F /* MenuBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarView.swift; sourceTree = "<group>"; };
 		67DFAAE38413D8FD07BF30BA /* LibreScreenTimeMonitor.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = LibreScreenTimeMonitor.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		6B53C46F42922BE9919EA852 /* LibreScreenTimeMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LibreScreenTimeMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -88,6 +94,7 @@
 		B844A837BBDA182B7A976B4C /* IOSUsageRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSUsageRuntime.swift; sourceTree = "<group>"; };
 		BB2186A8F8180DC89E3408E7 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		C89B3F68A89B8E356E3B1E6B /* AppShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppShortcuts.swift; sourceTree = "<group>"; };
+		CE20D42F0B30D70B906D456F /* SyncedDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncedDashboardView.swift; sourceTree = "<group>"; };
 		DAE0BCBDF684860ED2122F63 /* LibreScreenTimeMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibreScreenTimeMacApp.swift; sourceTree = "<group>"; };
 		DC214BE038FDD1D06F03D6E5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		DE3558C83F677C5574933B37 /* DeviceActivityReportContext+Today.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DeviceActivityReportContext+Today.swift"; sourceTree = "<group>"; };
@@ -186,10 +193,12 @@
 				C89B3F68A89B8E356E3B1E6B /* AppShortcuts.swift */,
 				BB2186A8F8180DC89E3408E7 /* Assets.xcassets */,
 				239B568B7F8C20B27FC32DE0 /* DeviceActivityReportContext.swift */,
+				54DAEAD0849A499618EAA978 /* IOSDesignSystem.swift */,
 				B844A837BBDA182B7A976B4C /* IOSUsageRuntime.swift */,
 				F86A87E4572D5ABEDF8A5C76 /* LibreScreenTimeApp.swift */,
 				ED5B144477E21CCE14CF2E19 /* MacSyncController.swift */,
 				8B16ECDF24AFBD1CAD883F50 /* RootView.swift */,
+				CE20D42F0B30D70B906D456F /* SyncedDashboardView.swift */,
 			);
 			path = IOS;
 			sourceTree = "<group>";
@@ -197,6 +206,7 @@
 		CC097ED23440AD2EF3630A36 /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				1AA4D4AF3F651DD69E1A07C9 /* DeviceVisualStyle.swift */,
 				077F4FB80560DEB643DF4F44 /* ThresholdLadder.swift */,
 			);
 			path = Shared;
@@ -381,6 +391,7 @@
 				7EA29E8B4CFFF38361FF22F6 /* AppModel.swift in Sources */,
 				BF98C6BF15D577CDCD356D14 /* AppShortcuts.swift in Sources */,
 				BF185D9FA72291DBBBB1C2C8 /* ContentView.swift in Sources */,
+				E417164CCC077A1B9E85AEA3 /* DeviceVisualStyle.swift in Sources */,
 				31590E8EF4EC72137C645067 /* LibreScreenTimeMacApp.swift in Sources */,
 				26271CA6C985E60EF10FB69C /* MenuBarView.swift in Sources */,
 				E00230378C06AF0B4F8D3E22 /* PairingWindow.swift in Sources */,
@@ -404,10 +415,13 @@
 			files = (
 				8088619301BB1044432DE102 /* AppShortcuts.swift in Sources */,
 				417CD97942766EFD89C70B41 /* DeviceActivityReportContext.swift in Sources */,
+				2F42EAD18B40710FB87AF38E /* DeviceVisualStyle.swift in Sources */,
+				1FF320A69AED18F60F17F0EF /* IOSDesignSystem.swift in Sources */,
 				D462DA91B690A36A94C990D2 /* IOSUsageRuntime.swift in Sources */,
 				2B7349446211E5A8C175C0C3 /* LibreScreenTimeApp.swift in Sources */,
 				FCCB1549F9E9A4ED03F8B4C8 /* MacSyncController.swift in Sources */,
 				A8D5F4026A014C3C6BB084FF /* RootView.swift in Sources */,
+				3574EC6D7C0D222A07AD3E68 /* SyncedDashboardView.swift in Sources */,
 				47AEE9DC5B2458318FEE0C04 /* ThresholdLadder.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
