@@ -92,6 +92,24 @@ import Testing
 		#expect(unused.devices.count == 2)
 	}
 
+	@Test func perDeviceBreakdownOnUsageItems() {
+		let samples = [
+			TestSupport.sample(id: "com.example.shared", name: "Shared", start: "2026-12-19T09:00:00Z", end: "2026-12-19T10:00:00Z"),
+			TestSupport.sample(id: "com.example.shared", name: "Shared", start: "2026-12-19T09:00:00Z", end: "2026-12-19T09:30:00Z", device: "phone-1", deviceName: "Test iPhone"),
+			TestSupport.sample(.website, id: "github.com", start: "2026-12-19T09:00:00Z", end: "2026-12-19T09:20:00Z", browserID: "com.apple.Safari"),
+			TestSupport.sample(.website, id: "github.com", start: "2026-12-19T09:00:00Z", end: "2026-12-19T09:10:00Z", device: "phone-1", deviceName: "Test iPhone", browserID: "com.apple.Safari"),
+		]
+		let report = UsageAnalytics.report(samples: samples, devices: devices, query: UsageQuery(start: TestSupport.date("2026-12-19T00:00:00Z"), end: TestSupport.date("2026-12-20T00:00:00Z")))
+		let app = report.applications.first
+		#expect(abs((app?.seconds ?? 0) - 5400) < 0.001)
+		#expect(abs((app?.deviceSeconds["local"] ?? 0) - 3600) < 0.001)
+		#expect(abs((app?.deviceSeconds["phone-1"] ?? 0) - 1800) < 0.001)
+		let web = report.websites.first
+		#expect(abs((web?.seconds ?? 0) - 1800) < 0.001)
+		#expect(abs((web?.deviceSeconds["local"] ?? 0) - 1200) < 0.001)
+		#expect(abs((web?.deviceSeconds["phone-1"] ?? 0) - 600) < 0.001)
+	}
+
 	@Test func thresholdIsStrictlyGreaterThan() {
 		let samples = [
 			TestSupport.sample(id: "com.example.a", start: "2026-12-19T09:00:00Z", end: "2026-12-19T10:00:00Z"),

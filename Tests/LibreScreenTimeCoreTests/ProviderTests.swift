@@ -89,6 +89,13 @@ import Testing
 		#expect(!snapshot.samples.isEmpty)
 	}
 
+	@Test func appNameCatalogCoversAustralianApps() {
+		#expect(AppNameCatalog.australianTopApps.count >= 200)
+		#expect(AppNameCatalog.australianTopApps["com.amazon.aiv.AIVApp"] == "Amazon Prime Video")
+		#expect(AppNameCatalog.australianTopApps["au.net.abc.ABCiView"] == "ABC iview")
+		#expect(AppNameCatalog.australianTopApps["net.whatsapp.WhatsApp"] == "WhatsApp")
+	}
+
 	@Test func biomeDevicePlatformsAndFallbackNames() async throws {
 		#expect(BiomeProvider.platformName(1) == "iPadOS")
 		#expect(BiomeProvider.platformName(2) == "iOS")

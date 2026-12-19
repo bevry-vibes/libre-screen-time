@@ -57,8 +57,13 @@ public enum LibreScreenTimePaths {
 		applicationSupportDirectory().appendingPathComponent("config.json")
 	}
 
-	public static func defaultDeviceAliasesURL(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
-		home.appendingPathComponent("Library/Application Support/LibreScreenTime/device-aliases.json", isDirectory: false)
+	public static func defaultDeviceAliasesURL(home: URL? = nil) -> URL {
+#if os(iOS)
+		let base = home ?? URL(fileURLWithPath: NSHomeDirectory())
+#else
+		let base = home ?? FileManager.default.homeDirectoryForCurrentUser
+#endif
+		return base.appendingPathComponent("Library/Application Support/LibreScreenTime/device-aliases.json", isDirectory: false)
 	}
 }
 

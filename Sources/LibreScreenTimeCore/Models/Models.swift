@@ -117,15 +117,41 @@ public struct UsageItem: Codable, Sendable, Hashable, Identifiable {
 	public var category: String?
 	public var seconds: Double
 	public var isEstimate: Bool
+	public var deviceSeconds: [String: Double]
 
 	public var id: String { identifier + "|" + (category ?? "") }
 
-	public init(identifier: String, name: String, category: String? = nil, seconds: Double, isEstimate: Bool = false) {
+	public init(identifier: String, name: String, category: String? = nil, seconds: Double, isEstimate: Bool = false, deviceSeconds: [String: Double] = [:]) {
 		self.identifier = identifier
 		self.name = name
 		self.category = category
 		self.seconds = seconds
 		self.isEstimate = isEstimate
+		self.deviceSeconds = deviceSeconds
+	}
+
+	enum CodingKeys: String, CodingKey {
+		case identifier, name, category, seconds, isEstimate, deviceSeconds
+	}
+
+	public init(from decoder: Decoder) throws {
+		let container = try decoder.container(keyedBy: CodingKeys.self)
+		identifier = try container.decode(String.self, forKey: .identifier)
+		name = try container.decode(String.self, forKey: .name)
+		category = try container.decodeIfPresent(String.self, forKey: .category)
+		seconds = try container.decode(Double.self, forKey: .seconds)
+		isEstimate = try container.decodeIfPresent(Bool.self, forKey: .isEstimate) ?? false
+		deviceSeconds = try container.decodeIfPresent([String: Double].self, forKey: .deviceSeconds) ?? [:]
+	}
+
+	public func encode(to encoder: Encoder) throws {
+		var container = encoder.container(keyedBy: CodingKeys.self)
+		try container.encode(identifier, forKey: .identifier)
+		try container.encode(name, forKey: .name)
+		try container.encodeIfPresent(category, forKey: .category)
+		try container.encode(seconds, forKey: .seconds)
+		try container.encode(isEstimate, forKey: .isEstimate)
+		try container.encode(deviceSeconds, forKey: .deviceSeconds)
 	}
 }
 

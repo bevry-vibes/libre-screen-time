@@ -1,10 +1,11 @@
 import SwiftUI
+import AppKit
 import LibreScreenTimeCore
 
 struct ContentView: View {
 	@EnvironmentObject var model: AppModel
-	@State private var renameTargetID: String?
-	@State private var renameText = ""
+	@State private var hoveredDeviceID: String?
+	@State private var lockedDeviceIDs: Set<String> = []
 
 	var body: some View {
 		ScrollView {
@@ -36,20 +37,6 @@ struct ContentView: View {
 				}
 				.disabled(model.isLoading)
 			}
-		}
-		.alert("Rename Device", isPresented: Binding(get: { renameTargetID != nil }, set: { if !$0 { renameTargetID = nil } })) {
-			TextField("Device name", text: $renameText)
-			Button("Save") {
-				let id = renameTargetID
-				let name = renameText
-				renameTargetID = nil
-				if let id {
-					Task { await model.renameDevice(id: id, to: name) }
-				}
-			}
-			Button("Cancel", role: .cancel) { renameTargetID = nil }
-		} message: {
-			Text("Enter a new name for this device. Leave it empty to use the default name.")
 		}
 	}
 
@@ -133,17 +120,63 @@ struct ContentView: View {
 		.background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
 	}
 
+	private func activeDeviceIDs(in report: UsageReport) -> Set<String>? {
+		if !lockedDeviceIDs.isEmpty { return lockedDeviceIDs }
+		if let hoveredDeviceID, report.devices.contains(where: { $0.deviceID == hoveredDeviceID }) {
+			return [hoveredDeviceID]
+		}
+		return nil
+	}
+
+	private func filteredTotalSeconds(_ report: UsageReport, active: Set<String>?) -> Double {
+		guard let active else { return report.totalSeconds }
+		return report.devices.filter { active.contains($0.deviceID) }.reduce(0) { $0 + $1.seconds }
+	}
+
+	private func filteredTotalIsEstimate(_ report: UsageReport, active: Set<String>?) -> Bool {
+		guard let active else { return report.totalIsEstimate }
+		return report.devices.contains { active.contains($0.deviceID) && $0.isEstimate }
+	}
+
+	private func filterDescription(_ report: UsageReport, active: Set<String>?) -> String? {
+		guard let active else { return nil }
+		let names = report.devices.filter { active.contains($0.deviceID) }.map(\.deviceName)
+		return names.isEmpty ? nil : names.joined(separator: " + ")
+	}
+
+	private func handleBarHover(deviceID: String, hovering: Bool) {
+		guard lockedDeviceIDs.isEmpty else { return }
+		if hovering {
+			hoveredDeviceID = deviceID
+		} else if hoveredDeviceID == deviceID {
+			hoveredDeviceID = nil
+		}
+	}
+
+	private func toggleDeviceFilter(_ deviceID: String) {
+		if lockedDeviceIDs.contains(deviceID) {
+			lockedDeviceIDs.remove(deviceID)
+		} else {
+			lockedDeviceIDs.insert(deviceID)
+		}
+		hoveredDeviceID = nil
+	}
+
 	private func summary(_ report: UsageReport) -> some View {
-		HStack(alignment: .center, spacing: 24) {
+		let active = activeDeviceIDs(in: report)
+		let seconds = filteredTotalSeconds(report, active: active)
+		let isEstimate = filteredTotalIsEstimate(report, active: active)
+		let filterLabel = filterDescription(report, active: active)
+		return HStack(alignment: .center, spacing: 24) {
 			VStack(alignment: .leading, spacing: 6) {
 				Text("Today")
 					.font(.headline)
 					.foregroundStyle(.secondary)
 				HStack(alignment: .firstTextBaseline, spacing: 8) {
-					Text(TimeSupport.formatDuration(report.totalSeconds))
+					Text(TimeSupport.formatDuration(seconds))
 						.font(.system(size: 44, weight: .bold, design: .rounded))
 						.monospacedDigit()
-					if report.totalIsEstimate {
+					if isEstimate {
 						Text("estimate")
 							.font(.caption.bold())
 							.padding(.horizontal, 8)
@@ -151,12 +184,15 @@ struct ContentView: View {
 							.background(.orange.opacity(0.2), in: Capsule())
 					}
 				}
-				Text("All applications — since \(report.rangeStart.formatted(date: .omitted, time: .shortened))")
+				Text((filterLabel.map { "Showing \($0) — all applications" } ?? "All applications") + " — since \(report.rangeStart.formatted(date: .omitted, time: .shortened))")
 					.font(.caption)
 					.foregroundStyle(.secondary)
 			}
 			Spacer()
 			VStack(alignment: .trailing, spacing: 4) {
+				Text(lockedDeviceIDs.isEmpty ? "Hover a bar to preview a device. Click a device to lock the filter." : "Device filter locked. Click a selected device to unlock it.")
+					.font(.caption)
+					.foregroundStyle(.secondary)
 				Text("Share via Shortcuts, HTTP API, or MCP.")
 					.font(.caption)
 					.foregroundStyle(.secondary)
@@ -168,42 +204,71 @@ struct ContentView: View {
 	}
 
 	private func devicesSection(_ report: UsageReport) -> some View {
-		VStack(alignment: .leading, spacing: 10) {
+		let active = activeDeviceIDs(in: report)
+		return VStack(alignment: .leading, spacing: 10) {
 			Text("Devices")
 				.font(.title3.bold())
 			ForEach(report.devices) { device in
-				HStack(alignment: .center, spacing: 10) {
-					Image(systemName: deviceSymbol(for: device))
-						.font(.system(size: 16))
-						.foregroundStyle(.secondary)
-						.frame(width: 24, height: 24, alignment: .center)
-						.accessibilityHidden(true)
-					VStack(alignment: .leading, spacing: 2) {
-						Text(device.deviceName)
-							.lineLimit(1)
-						Text(device.platform + (device.isEstimate ? " · estimate" : ""))
-							.font(.caption)
-							.foregroundStyle(.secondary)
-					}
-					Spacer(minLength: 12)
-					Text(TimeSupport.formatDuration(device.seconds))
-						.monospacedDigit()
-						.fontWeight(.medium)
-					Button {
-						renameText = device.deviceName
-						renameTargetID = device.deviceID
-					} label: {
-						Image(systemName: "pencil")
-					}
-					.buttonStyle(.borderless)
-					.foregroundStyle(.secondary)
-					.help("Rename \(device.deviceName)")
-					.accessibilityLabel("Rename \(device.deviceName)")
-				}
-				.padding(.vertical, 4)
+				deviceRow(device, active: active)
 				Divider()
 			}
 		}
+	}
+
+	private func deviceRow(_ device: DeviceUsage, active: Set<String>?) -> some View {
+		let color = DeviceColor.color(for: device.deviceID)
+		let isLocked = lockedDeviceIDs.contains(device.deviceID)
+		let isActive = active?.contains(device.deviceID) ?? false
+		return ZStack(alignment: .leading) {
+			Button {
+				toggleDeviceFilter(device.deviceID)
+			} label: {
+				RoundedRectangle(cornerRadius: 6)
+					.fill(Color.clear)
+					.frame(maxWidth: .infinity, maxHeight: .infinity)
+					.contentShape(Rectangle())
+			}
+			.buttonStyle(.plain)
+			.help(isLocked ? "Click to unlock \(device.deviceName)" : "Click to lock the filter to \(device.deviceName)")
+			HStack(alignment: .center, spacing: 10) {
+				ZStack {
+					Circle()
+						.fill(color.opacity(isActive ? 1 : 0.55))
+						.frame(width: 14, height: 14)
+					if isLocked {
+						Image(systemName: "checkmark")
+							.font(.system(size: 8, weight: .bold))
+							.foregroundStyle(.white)
+					}
+				}
+				.frame(width: 18, height: 24)
+				.allowsHitTesting(false)
+				Image(systemName: deviceSymbol(for: device))
+					.font(.system(size: 16))
+					.foregroundStyle(color)
+					.frame(width: 24, height: 24, alignment: .center)
+					.accessibilityHidden(true)
+					.allowsHitTesting(false)
+				VStack(alignment: .leading, spacing: 2) {
+					EditableDeviceName(text: device.deviceName) { newName in
+						Task { await model.renameDevice(id: device.deviceID, to: newName) }
+					}
+					Text(device.platform + (device.isEstimate ? " · estimate" : ""))
+						.font(.caption)
+						.foregroundStyle(.secondary)
+						.allowsHitTesting(false)
+				}
+				Spacer(minLength: 12)
+				Text(TimeSupport.formatDuration(device.seconds))
+					.monospacedDigit()
+					.fontWeight(.medium)
+					.allowsHitTesting(false)
+			}
+			.padding(.vertical, 4)
+			.padding(.horizontal, 6)
+			.background(isActive ? color.opacity(0.10) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+		}
+		.frame(minHeight: 44)
 	}
 
 	private func deviceSymbol(for device: DeviceUsage) -> String {
@@ -220,21 +285,23 @@ struct ContentView: View {
 	}
 
 	private func applicationsSection(_ report: UsageReport) -> some View {
-		VStack(alignment: .leading, spacing: 10) {
+		let active = activeDeviceIDs(in: report)
+		return VStack(alignment: .leading, spacing: 10) {
 			Text("Applications")
 				.font(.title3.bold())
 			ForEach(report.applications.prefix(12)) { item in
-				UsageBarRow(name: item.name, detail: item.identifier, seconds: item.seconds, maximum: report.applications.first?.seconds ?? 1)
+				UsageBarRow(item: item, detail: item.identifier, maximum: report.applications.first?.seconds ?? 1, devices: report.devices, activeDeviceIDs: active, onHoverDevice: handleBarHover)
 			}
 		}
 	}
 
 	private func websitesSection(_ report: UsageReport) -> some View {
-		VStack(alignment: .leading, spacing: 10) {
+		let active = activeDeviceIDs(in: report)
+		return VStack(alignment: .leading, spacing: 10) {
 			Text("Websites")
 				.font(.title3.bold())
 			ForEach(report.websites.prefix(12)) { item in
-				UsageBarRow(name: item.identifier, detail: nil, seconds: item.seconds, maximum: report.websites.first?.seconds ?? 1)
+				UsageBarRow(item: item, detail: nil, maximum: report.websites.first?.seconds ?? 1, devices: report.devices, activeDeviceIDs: active, onHoverDevice: handleBarHover)
 			}
 		}
 	}
@@ -401,28 +468,87 @@ struct ContentView: View {
 }
 
 struct UsageBarRow: View {
-	let name: String
+	let item: UsageItem
 	let detail: String?
-	let seconds: Double
 	let maximum: Double
+	let devices: [DeviceUsage]
+	let activeDeviceIDs: Set<String>?
+	let onHoverDevice: (String, Bool) -> Void
+
+	private var deviceNames: [String: String] {
+		Dictionary(uniqueKeysWithValues: devices.map { ($0.deviceID, $0.deviceName) })
+	}
+
+	private var segments: [(deviceID: String, seconds: Double)] {
+		let order = Dictionary(uniqueKeysWithValues: devices.enumerated().map { ($0.element.deviceID, $0.offset) })
+		let entries = item.deviceSeconds.filter { $0.value > 0 }.map { (deviceID: $0.key, seconds: $0.value) }
+		return entries.sorted { lhs, rhs in
+			let leftOrder = order[lhs.deviceID] ?? Int.max
+			let rightOrder = order[rhs.deviceID] ?? Int.max
+			if leftOrder != rightOrder { return leftOrder < rightOrder }
+			return lhs.deviceID < rhs.deviceID
+		}
+	}
+
+	private var displayedSeconds: Double {
+		guard let activeDeviceIDs else { return item.seconds }
+		return activeDeviceIDs.reduce(0) { $0 + (item.deviceSeconds[$1] ?? 0) }
+	}
+
+	private var displayedDeviceLabel: String? {
+		guard let activeDeviceIDs else { return nil }
+		let names = activeDeviceIDs.compactMap { deviceNames[$0] }.sorted()
+		return names.isEmpty ? nil : names.joined(separator: " + ")
+	}
+
+	private func segmentOpacity(for deviceID: String) -> Double {
+		guard let activeDeviceIDs else { return 1 }
+		return activeDeviceIDs.contains(deviceID) ? 1 : 0.18
+	}
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: 4) {
 			HStack(alignment: .firstTextBaseline) {
-				Text(name).lineLimit(1)
-				if let detail, detail != name {
+				Text(item.name).lineLimit(1)
+				if let detail, detail != item.name {
 					Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
 				}
 				Spacer()
-				Text(TimeSupport.formatDuration(seconds)).monospacedDigit().fontWeight(.medium)
+				Text(TimeSupport.formatDuration(displayedSeconds))
+					.monospacedDigit()
+					.fontWeight(.medium)
+					.help(displayedDeviceLabel.map { "\($0): \(TimeSupport.formatDuration(displayedSeconds))" } ?? "\(item.name): \(TimeSupport.formatDuration(item.seconds))")
 			}
 			GeometryReader { geometry in
+				let barWidth = max(4, geometry.size.width * CGFloat(maximum > 0 ? item.seconds / maximum : 0))
 				ZStack(alignment: .leading) {
 					RoundedRectangle(cornerRadius: 3).fill(.quaternary)
-					RoundedRectangle(cornerRadius: 3).fill(Color.accentColor).frame(width: max(4, geometry.size.width * CGFloat(maximum > 0 ? seconds / maximum : 0)))
+					if segments.isEmpty {
+						RoundedRectangle(cornerRadius: 3)
+							.fill(Color.accentColor)
+							.frame(width: barWidth)
+							.opacity(activeDeviceIDs == nil ? 1 : 0.18)
+					} else {
+						HStack(spacing: 0) {
+							ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
+								let fraction = item.seconds > 0 ? segment.seconds / item.seconds : 0
+								Rectangle()
+									.fill(DeviceColor.color(for: segment.deviceID))
+									.frame(width: max(1, barWidth * CGFloat(fraction)))
+									.opacity(segmentOpacity(for: segment.deviceID))
+									.contentShape(Rectangle())
+									.onHover { hovering in
+										onHoverDevice(segment.deviceID, hovering)
+									}
+									.help("\((deviceNames[segment.deviceID] ?? segment.deviceID)): \(TimeSupport.formatDuration(segment.seconds)) (\(Int((fraction * 100).rounded()))%)")
+							}
+						}
+						.frame(width: barWidth, alignment: .leading)
+						.clipShape(RoundedRectangle(cornerRadius: 3))
+					}
 				}
 			}
-			.frame(height: 6)
+			.frame(height: 8)
 		}
 	}
 }
@@ -466,5 +592,103 @@ private struct PermissionFolderRow: View {
 		}
 		.buttonStyle(.plain)
 		.help("Click to copy " + folder.path)
+	}
+}
+
+enum DeviceColor {
+	static func color(for deviceID: String) -> Color {
+		let hue = Double(stableHash(deviceID) % 360) / 360.0
+		return Color(hue: hue, saturation: 0.68, brightness: 0.82)
+	}
+
+	private static func stableHash(_ string: String) -> UInt32 {
+		var hash: UInt32 = 2166136261
+		for byte in string.utf8 {
+			hash ^= UInt32(byte)
+			hash = hash &* 16777619
+		}
+		return hash
+	}
+}
+
+private struct EditableDeviceName: NSViewRepresentable {
+	let text: String
+	let onCommit: (String) -> Void
+
+	func makeCoordinator() -> Coordinator {
+		Coordinator(self)
+	}
+
+	func makeNSView(context: Context) -> EditableNameField {
+		let field = EditableNameField(frame: .zero)
+		field.isEditable = true
+		field.isSelectable = true
+		field.isBordered = false
+		field.drawsBackground = false
+		field.focusRingType = .none
+		field.font = .systemFont(ofSize: NSFont.systemFontSize)
+		field.textColor = .labelColor
+		field.lineBreakMode = .byTruncatingTail
+		field.maximumNumberOfLines = 1
+		field.cell?.usesSingleLineMode = true
+		field.cell?.isScrollable = true
+		field.delegate = context.coordinator
+		field.stringValue = text
+		field.placeholderString = text
+		field.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+		field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+		field.setAccessibilityLabel("Device name")
+		return field
+	}
+
+	func updateNSView(_ nsView: EditableNameField, context: Context) {
+		context.coordinator.parent = self
+		nsView.placeholderString = text
+		if nsView.currentEditor() == nil && nsView.stringValue != text {
+			nsView.stringValue = text
+		}
+	}
+
+	final class Coordinator: NSObject, NSTextFieldDelegate {
+		var parent: EditableDeviceName
+		private var cancelled = false
+
+		init(_ parent: EditableDeviceName) {
+			self.parent = parent
+		}
+
+		func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+			if commandSelector == #selector(NSResponder.insertNewline(_:)) {
+				control.window?.makeFirstResponder(nil)
+				return true
+			}
+			if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
+				cancelled = true
+				(control as? NSTextField)?.stringValue = parent.text
+				control.window?.makeFirstResponder(nil)
+				return true
+			}
+			return false
+		}
+
+		func controlTextDidEndEditing(_ obj: Notification) {
+			guard let field = obj.object as? NSTextField else { return }
+			if cancelled {
+				cancelled = false
+				field.stringValue = parent.text
+				return
+			}
+			let value = field.stringValue
+			if value != parent.text {
+				parent.onCommit(value)
+			}
+		}
+	}
+}
+
+private final class EditableNameField: NSTextField {
+	override func mouseDown(with event: NSEvent) {
+		super.mouseDown(with: event)
+		selectText(nil)
 	}
 }

@@ -66,6 +66,7 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 		"org.mozilla.firefox": "Firefox",
 		"com.tinyspeck.slackmacgap": "Slack",
 		"com.hnc.Discord": "Discord",
+		"com.hammerandchisel.discord": "Discord",
 		"net.whatsapp.WhatsApp": "WhatsApp",
 		"com.spotify.client": "Spotify",
 		"com.apple.dt.Xcode": "Xcode",
@@ -253,9 +254,12 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 			}
 			throw LibreScreenTimeError.noDataSources
 		}
-		var names = Self.knownAppNames
-		for suggestion in installedApplications() where names[suggestion.id] == nil {
+		var names = AppNameCatalog.australianTopApps
+		for suggestion in installedApplications() {
 			names[suggestion.id] = suggestion.name
+		}
+		for (id, name) in Self.knownAppNames {
+			names[id] = name
 		}
 		for index in samples.indices {
 			if samples[index].deviceName == nil, let device = deviceNames[samples[index].deviceID] {

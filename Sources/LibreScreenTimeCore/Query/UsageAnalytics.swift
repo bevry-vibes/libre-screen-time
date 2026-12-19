@@ -97,8 +97,8 @@ public enum UsageAnalytics {
 
 		var total = 0.0
 		var totalEstimate = false
-		var appTotals: [String: (name: String, category: String?, seconds: Double, estimate: Bool)] = [:]
-		var webTotals: [String: (seconds: Double, estimate: Bool)] = [:]
+		var appTotals: [String: (name: String, category: String?, seconds: Double, estimate: Bool, deviceSeconds: [String: Double])] = [:]
+		var webTotals: [String: (seconds: Double, estimate: Bool, deviceSeconds: [String: Double])] = [:]
 		var deviceTotals: [String: (name: String, platform: String, seconds: Double, estimate: Bool)] = [:]
 		var anyTotalSelected = false
 
@@ -116,11 +116,12 @@ public enum UsageAnalytics {
 				let includeApp = (appFilters.isEmpty && webFilters.isEmpty) || (!appFilters.isEmpty && appMatches(sample))
 				if includeApp {
 					let displayName = sample.name ?? sample.identifier
-					var entry = appTotals[sample.identifier] ?? (name: displayName, category: sample.category, seconds: 0, estimate: false)
+					var entry = appTotals[sample.identifier] ?? (name: displayName, category: sample.category, seconds: 0, estimate: false, deviceSeconds: [:])
 					if entry.name == sample.identifier, let name = sample.name, !name.isEmpty { entry.name = name }
 					if entry.category == nil, let category = sample.category { entry.category = category }
 					entry.seconds += seconds
 					entry.estimate = entry.estimate || sample.isEstimate
+					entry.deviceSeconds[sample.deviceID, default: 0] += seconds
 					appTotals[sample.identifier] = entry
 				}
 			case .website:
@@ -128,9 +129,10 @@ public enum UsageAnalytics {
 				if includeWebsite {
 					let key = normalizeDomainFilter(sample.identifier)
 					if !key.isEmpty {
-						var entry = webTotals[key] ?? (seconds: 0, estimate: false)
+						var entry = webTotals[key] ?? (seconds: 0, estimate: false, deviceSeconds: [:])
 						entry.seconds += seconds
 						entry.estimate = entry.estimate || sample.isEstimate
+						entry.deviceSeconds[sample.deviceID, default: 0] += seconds
 						webTotals[key] = entry
 					}
 				}
@@ -148,14 +150,14 @@ public enum UsageAnalytics {
 		}
 
 		let applications = appTotals.map { key, value in
-			UsageItem(identifier: key, name: value.name, category: value.category, seconds: value.seconds, isEstimate: value.estimate)
+			UsageItem(identifier: key, name: value.name, category: value.category, seconds: value.seconds, isEstimate: value.estimate, deviceSeconds: value.deviceSeconds)
 		}.sorted { lhs, rhs in
 			if lhs.seconds != rhs.seconds { return lhs.seconds > rhs.seconds }
 			return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
 		}
 
 		let websites = webTotals.map { key, value in
-			UsageItem(identifier: key, name: key, category: nil, seconds: value.seconds, isEstimate: value.estimate)
+			UsageItem(identifier: key, name: key, category: nil, seconds: value.seconds, isEstimate: value.estimate, deviceSeconds: value.deviceSeconds)
 		}.sorted { lhs, rhs in
 			if lhs.seconds != rhs.seconds { return lhs.seconds > rhs.seconds }
 			return lhs.identifier < rhs.identifier

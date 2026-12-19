@@ -10,7 +10,7 @@ Libre Screen Time is a pure Swift app and library. All data stays on your device
 
 - Reads Screen Time on this Mac from the local Biome streams and the `knowledgeC.db` database.
 - Reads application usage synced from other devices on the same Apple Account, such as your iPhone.
-- Provides a macOS menu-bar app and dashboard that holds the folder grants and serves the HTTP API and MCP endpoint in the app process.
+- Provides a macOS menu-bar app and dashboard that holds the folder grants and serves the HTTP API and MCP endpoint in the app process. The dashboard colours each device, stacks application and website bars by device with hover previews and click-to-lock multi-device filters, and renames devices inline.
 - Syncs encrypted macOS Screen Time snapshots to a paired iPhone over Bonjour on the local network. The sync uses X25519 key agreement and AES-GCM, so it is safe on public Wi-Fi.
 - Provides an iOS app with Mac Sync, a Screen Time report extension, a threshold monitor extension, and App Intents.
 - Exposes usage through:
