@@ -823,8 +823,22 @@ private struct EditableDeviceName: NSViewRepresentable {
 }
 
 private final class EditableNameField: NSTextField {
+	private var allowFocus = false
+
 	override func mouseDown(with event: NSEvent) {
+		allowFocus = true
 		super.mouseDown(with: event)
 		selectText(nil)
+	}
+
+	override func becomeFirstResponder() -> Bool {
+		guard allowFocus else { return false }
+		return super.becomeFirstResponder()
+	}
+
+	override func resignFirstResponder() -> Bool {
+		let result = super.resignFirstResponder()
+		if result { allowFocus = false }
+		return result
 	}
 }
