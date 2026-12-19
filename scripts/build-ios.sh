@@ -48,10 +48,20 @@ else
 	DERIVED=build/DerivedData-iOS-dev
 fi
 
+DEVICE="${DEVICE_ID:-}"
+if [ -z "$DEVICE" ]; then
+	DEVICE=$(xcrun devicectl list devices 2>/dev/null | awk '/available \(paired\)/ { for (i=1;i<=NF;i++) if ($i ~ /^[0-9A-F]{8}-[0-9A-F]{16}$/) { print $i; exit } }')
+fi
+
 if [ -n "$TEAM" ]; then
+	if [ -n "$DEVICE" ]; then
+		DEST="platform=iOS,id=$DEVICE"
+	else
+		DEST='generic/platform=iOS'
+	fi
 	env -u LIBRARY_PATH -u LDFLAGS -u CPPFLAGS -u CGO_LDFLAGS -u CGO_CPPFLAGS \
 		xcodebuild "${COMMON_ARGS[@]}" -configuration "$CONFIG" -derivedDataPath "$DERIVED" \
-		-destination 'generic/platform=iOS' -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
+		-destination "$DEST" -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
 		DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic build
 	PRODUCT_DIR="$ROOT/$DERIVED/Build/Products/$CONFIG-iphoneos"
 else
@@ -67,11 +77,14 @@ echo "built iOS app: $PRODUCT_DIR/Libre Screen Time.app"
 
 if [ "$INSTALL" = yes ]; then
 	APP="$PRODUCT_DIR/Libre Screen Time.app"
-	DEVICE="${DEVICE_ID:-}"
-	if [ -z "$DEVICE" ]; then
-		DEVICE=$(xcrun devicectl list devices 2>/dev/null | awk '/available \(paired\)/ { for (i=1;i<=NF;i++) if ($i ~ /^[0-9A-F]{8}-[0-9A-F]{16}$/) { print $i; exit } }')
-	fi
 	[ -n "$DEVICE" ] || { echo "no paired iPhone found; set DEVICE_ID" >&2; exit 1; }
 	xcrun devicectl device install app --device "$DEVICE" "$APP"
-	xcrun devicectl device process launch --device "$DEVICE" com.bevry.libre-screen-time || true
+	if ! xcrun devicectl device process launch --device "$DEVICE" com.bevry.libre-screen-time; then
+		echo
+		echo "The app is installed, but iOS did not launch it yet."
+		echo "On the iPhone, open Settings > General > VPN & Device Management, select the Apple Development certificate, tap Trust, then open Libre Screen Time."
+		if [ "$MODE" = "device" ]; then
+			echo "A free Personal Team build runs the app shell and shows that Screen Time needs Family Controls."
+		fi
+	fi
 fi

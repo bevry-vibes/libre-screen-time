@@ -11,7 +11,7 @@ The iOS app targets iOS 27 only. It contains three targets:
 | command | configuration | entitlements | result |
 | --- | --- | --- | --- |
 | `scripts/build-ios.sh` | Debug | none, unsigned | Simulator compile check |
-| `scripts/build-ios.sh --device` | Debug | App Group only | Free Personal Team sideload. The app shell runs. Screen Time data shows an entitlement explanation. |
+| `scripts/build-ios.sh --device` | Debug | none | Free Personal Team sideload. Free teams cannot sign App Groups or Family Controls. The app shell runs. Screen Time data shows an entitlement explanation. |
 | `scripts/build-ios.sh --family-controls` | Release | Family Controls and App Group | Paid team sideload with report, threshold ladder, and intents |
 | add `--install` | same | same | Install and launch on the connected iPhone |
 
@@ -21,15 +21,15 @@ FamilyControls and DeviceActivity do not work on the simulator. Run the app on a
 
 A free Apple Account gives Xcode a Personal Team. It can sign apps for your own devices with these limits: 7-day profiles, 3 devices, 10 App IDs, and 3 apps per device.
 
-Apple does not allow Personal Teams to use the Family Controls capability. A free-signed build therefore runs the app shell, settings, App Intents, and optional HTTP API, but Screen Time data is unavailable. The Today tab explains this and the settings tab shows the entitlement state. The macOS app has full Screen Time data.
+Apple does not allow Personal Teams to use the Family Controls capability, and the Personal Team provisioning profile does not include App Groups. A free-signed build therefore uses empty sideload entitlements and runs the app shell, settings, App Intents, and optional HTTP API, but Screen Time data is unavailable. The Today tab explains this and the settings tab shows the entitlement state. The macOS app has full Screen Time data.
 
 Steps for a free sideload:
 
 1. Enable Developer Mode on the iPhone: Settings > Privacy & Security > Developer Mode, turn it on, and restart the phone.
 2. Connect the iPhone to the Mac and trust the computer.
 3. Run `scripts/build-ios.sh --device --install`.
-4. On the iPhone, if prompted, trust the developer certificate in Settings > General > VPN & Device Management.
-5. The app opens. Screen Time data requires a paid team build.
+4. On the iPhone, open Settings > General > VPN & Device Management, select the Apple Development certificate, and tap Trust. Enter the device passcode.
+5. Open Libre Screen Time from the home screen. Screen Time data requires a paid team build.
 
 The script finds the team from `DEVELOPMENT_TEAM` or the OU field of the Apple Development certificate. Use `DEVICE_ID` to choose a device.
 

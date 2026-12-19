@@ -39,7 +39,7 @@ this process is documented in the upstream repo's [local tweaks pattern](https:/
 - Request only the exact permissions. On macOS, guide users to Full Disk Access > Choose Folders with only `~/Library/Biome/streams/restricted` and `~/Library/Application Support/Knowledge`. `~/Library/Biome/sync` is optional. Never ask for all-files access or grant access to a terminal, Ghostty, or an agent host.
 - Keep the HTTP API and MCP server inside the app process. The login agent opens the app with `open -g`, so the app bundle holds the TCC identity. Do not launch the bare helper binary from a LaunchAgent.
 - Keep the CLI HTTP-first: use the app API when it runs and fall back to direct reads. `--direct` forces direct reads.
-- iOS Debug builds must sign with sideload entitlements (App Group only) so a free Personal Team can sideload them. Keep `com.apple.developer.family-controls` in the Release entitlements only. Do not add `com.apple.developer.family-controls.app-and-website-usage` to default entitlements; it is an EU-only opt-in.
+- iOS Debug builds must sign with empty sideload entitlements. Free Personal Teams cannot sign Family Controls or App Groups. Keep `com.apple.developer.family-controls` and App Groups in the Release entitlements only. Do not add `com.apple.developer.family-controls.app-and-website-usage` to default entitlements; it is an EU-only opt-in.
 - Do not add App Store or TestFlight build steps. The project targets local sideloading only.
 - Never commit real usage data, device names, snapshots, or logs. Tests use temporary synthetic fixtures only.
 - Keep App Intents in `Sources/LibreScreenTimeCore/Intents`. Keep the `AppShortcutsProvider` in each app target, because a static package library drops the provider metadata.
@@ -48,3 +48,5 @@ this process is documented in the upstream repo's [local tweaks pattern](https:/
 - Read `DESIGN.md` before changing a data source, a usage rule, or an iOS data access path.
 - `docs/` is tracked. The base `.gitignore` ignores it, so the custom section re-includes it.
 - Version 0.2.0 renamed the project from Open Screen Time to Libre Screen Time. Keep the new names everywhere.
+- Device builds need Developer Mode enabled on the iPhone, a concrete device destination (`-destination 'platform=iOS,id=<udid>'`) so xcodebuild can register the device with the team, and a one-time trust of the Apple Development certificate in Settings > General > VPN & Device Management on the iPhone.
+- Keep `NSExtension` with `NSExtensionPointIdentifier = com.apple.deviceactivityui.report-extension` and `NSExtensionAttributes.DeviceActivityReportExtension.ContextIdentifiers` in the report extension Info.plist. Do not add `NSExtensionPrincipalClass`; the extension point rejects it.

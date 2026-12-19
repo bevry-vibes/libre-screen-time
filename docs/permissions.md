@@ -49,9 +49,9 @@ The app and its extensions use these capabilities:
 | app | `com.apple.developer.family-controls` | Request authorization, embed the report, schedule threshold monitoring |
 | report extension | `com.apple.developer.family-controls` | Render `DeviceActivityReport` content |
 | monitor extension | `com.apple.developer.family-controls` | Receive DeviceActivity threshold callbacks |
-| app and monitor extension | App Group `group.com.bevry.libre-screen-time` | Share threshold ladder state and snapshots |
+| app and monitor extension (Release only) | App Group `group.com.bevry.libre-screen-time` | Share threshold ladder state and snapshots |
 
-The Debug configuration uses sideload entitlements: only the App Group where needed. A free Personal Team can sign that build. Apple does not grant Family Controls to Personal Teams, so Debug builds show an explanation instead of Screen Time data.
+The Debug configuration uses empty sideload entitlements. A free Personal Team can sign that build. Apple does not grant Family Controls to Personal Teams, and the Personal Team profile does not include App Groups, so Debug builds show an explanation instead of Screen Time data.
 
 The Release configuration adds `com.apple.developer.family-controls`. It needs a paid Apple Developer Program team with the Family Controls capability. Distribution approval from Apple is only needed for TestFlight or App Store distribution, not for local sideloading from Xcode.
 
@@ -85,4 +85,5 @@ The iOS HTTP API is off by default. When you turn it on in Settings, iOS shows a
 | macOS | Full Disk Access with Choose Folders | two required folders; one optional folder |
 | macOS | none for the CLI when the app API runs | CLI talks to `127.0.0.1:47129` |
 | iOS | Family Controls authorization | only when the build has the Family Controls entitlement |
+| iOS | Developer certificate trust | once per free Personal Team certificate, on the iPhone |
 | iOS | Local Network | only when the user turns on the local HTTP API |

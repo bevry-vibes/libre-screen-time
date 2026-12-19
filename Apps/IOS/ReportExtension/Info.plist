@@ -25,5 +25,20 @@
 		<key>EXExtensionPointIdentifier</key>
 		<string>com.apple.deviceactivityui.report-extension</string>
 	</dict>
+	<key>NSExtension</key>
+	<dict>
+		<key>NSExtensionAttributes</key>
+		<dict>
+			<key>DeviceActivityReportExtension</key>
+			<dict>
+				<key>ContextIdentifiers</key>
+				<array>
+					<string>LibreScreenTimeToday</string>
+				</array>
+			</dict>
+		</dict>
+		<key>NSExtensionPointIdentifier</key>
+		<string>com.apple.deviceactivityui.report-extension</string>
+	</dict>
 </dict>
 </plist>
