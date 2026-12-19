@@ -19,7 +19,7 @@ public enum LibreScreenTimeError: Error, LocalizedError, Sendable, Equatable {
 	public var errorDescription: String? {
 		switch self {
 		case .fullDiskAccessRequired(let paths):
-			return "Folder access is required to read Screen Time data. Open System Settings > Privacy & Security > Files & Folders, click the info button beside Libre Screen Time.app, click +, and grant only these folders: " + paths.joined(separator: ", ") + ". The app detects the grant automatically."
+			return "Folder access is required to read Screen Time data. Open System Settings > Privacy & Security > Files & Folders. If Libre Screen Time.app is not listed, click + > Choose App… and select it. Click the info button beside Libre Screen Time.app, click +, and grant only these folders: " + paths.joined(separator: ", ") + ". The app detects the grant automatically."
 		case .noDataSources:
 			return "No Screen Time data source is available on this device."
 		case .deviceAccessUnavailable(let reason):

@@ -36,6 +36,10 @@ launchctl bootout "gui/$(id -u)/$LABEL" >/dev/null 2>&1 || true
 rm -f "$PLIST"
 pkill -x "Libre Screen Time" >/dev/null 2>&1 || true
 
+# Clear stale other-app data entries so Files & Folders lists only our folder grants.
+tccutil reset SystemPolicyAppDataDetailed "$BUNDLE_ID" >/dev/null 2>&1 || true
+tccutil reset SystemPolicyAppData "$BUNDLE_ID" >/dev/null 2>&1 || true
+
 mkdir -p "$HOME/Applications" "$HOME/.local/bin" "$LOG_DIR" "$HOME/Library/LaunchAgents"
 rm -rf "$DEST_APP"
 ditto "$SOURCE_APP" "$DEST_APP"
@@ -90,8 +94,8 @@ if [ "$SERVER" = yes ]; then
 fi
 echo
 echo "Next step: open System Settings > Privacy & Security > Files & Folders (the Libre Screen Time button opens it)."
-echo "Libre Screen Time.app is listed there and under + > Recently Requested."
-echo "Click the info button beside Libre Screen Time.app, click +, and add only these two folders:"
+echo "Find Libre Screen Time.app in the list. If it is missing, click +, choose Choose App..., press Command-Shift-G, paste $DEST_APP, and select it."
+echo "Click the info button beside Libre Screen Time.app, click +, and add only these two folders (use Command-Shift-G in the folder picker):"
 echo "  $HOME/Library/Biome"
 echo "  $HOME/Library/Application Support/Knowledge"
 echo "Do not grant Full Disk Access or access to a terminal. The app detects the grant automatically."

@@ -13,16 +13,28 @@ The app reads Screen Time from these folders:
 
 The app grants these folders in System Settings > Privacy & Security > Files & Folders and does not ask for Full Disk Access or all-files access. The `~/Library/Biome` parent covers both the Biome streams and the sync metadata, so no subfolder grants are needed.
 
-On macOS 27, access to these folders is protected by `kTCCServiceSystemPolicyPrivateFolders`; a bundle-ID app is refused without a grant and the system does not prompt. On macOS 27.3, the Full Disk Access deep link is retired and apps are no longer pre-added to Full Disk Access by a read attempt. Files & Folders is the supported pane; it lists the app after it has probed the protected folders.
+On macOS 27, access to these folders is protected by `kTCCServiceSystemPolicyPrivateFolders`; a bundle-ID app is refused without a grant and the system does not prompt. On macOS 27.3, the Full Disk Access deep link is retired and apps are no longer pre-added to Full Disk Access by a read attempt. Files & Folders is the supported pane, but the app does not appear there automatically after probing the protected folders: add it with + > Choose App… when it is missing.
 
 Steps:
 
 1. Open System Settings > Privacy & Security > Files & Folders, or click **Open Files & Folders** in the Libre Screen Time dashboard.
-2. `Libre Screen Time.app` is listed in the pane and under **+** > **Recently Requested** because the app probes its folders. If it is missing, click **+** at the bottom and choose it.
+2. Find `Libre Screen Time.app` in the list. If it is not listed or under **+** > **Recently Requested**, click **+** below the list, choose **Choose App…**, press Command-Shift-G, paste the app path from **Copy App Path**, press Return, and select `Libre Screen Time.app`. Quit and reopen System Settings if the list looks stale. Denied private-folder probes are denied with `DB Action: None`, so macOS may not create a **Recently Requested** entry for the app.
 3. Click the info button beside `Libre Screen Time.app`, click **+**, and add `~/Library/Biome` and `~/Library/Application Support/Knowledge`.
-4. Click **Done**. The app polls the folder probes every 1.5 seconds and refreshes the report when the grant appears; no relaunch is needed.
+4. In the folder picker press Command-Shift-G, paste a path copied by clicking that folder row in the dashboard, press Return, and click Add. Repeat for the other folder.
+5. Click **Done**. The app polls the folder probes every 1.5 seconds and refreshes the report when the grant appears; no relaunch is needed.
 
-The app shows the same list with a live status for each folder and a Copy Folder Paths button. You can change folder grants later from the info button beside the app in Files & Folders.
+The app shows the same list with a live status for each folder. Click a folder row to copy its path. You can change folder grants later from the info button beside the app in Files & Folders.
+
+### stale entries in the info sheet
+
+The info sheet's **Access to Protected Folders** list shows folder grants (private folders) and other-app data container grants. Libre Screen Time needs only its two folder grants; never grant another app's container. If an old build or test left a stale entry such as another app under that list, clear Libre Screen Time's app-data records and reopen System Settings:
+
+```sh
+tccutil reset SystemPolicyAppDataDetailed com.bevry.libre-screen-time
+tccutil reset SystemPolicyAppData com.bevry.libre-screen-time
+```
+
+`scripts/install.sh` runs these resets when installing or upgrading.
 
 Do not grant file access to Terminal, Ghostty, OpenCode, or another terminal or harness. The app bundle and the login agent (which opens the app through LaunchServices) hold the grant. The app runs the HTTP API and MCP endpoint in its own process. The CLI uses that API when the app runs, so the terminal needs no file access.
 

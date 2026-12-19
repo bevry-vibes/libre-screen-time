@@ -29,11 +29,14 @@ Libre Screen Time reads Screen Time from two folders only. Grant these folders i
 Grant the folders on macOS 27.3 or later:
 
 1. Click **Open Files & Folders** in the Libre Screen Time dashboard, or open System Settings > Privacy & Security > Files & Folders.
-2. Libre Screen Time.app is already listed there and under **+** > **Recently Requested** because the app has probed its folders. If it is not listed, click **+** at the bottom and choose it.
-3. Click the info button beside Libre Screen Time.app, then click **+** and add the two folders above.
-4. Click **Done**. The app polls for the grants and fills the report without a relaunch.
+2. Find Libre Screen Time.app in the list. If it is not listed or under **+** > **Recently Requested**, click **+** below the list, choose **Choose App…**, press Command-Shift-G, paste the app path from **Copy App Path**, press Return, and select Libre Screen Time.app. Quit and reopen System Settings if the list looks stale.
+3. Click the info button beside Libre Screen Time.app, then click **+** to open the folder picker.
+4. In the folder picker press Command-Shift-G, paste a folder path copied by clicking that folder row in the dashboard, press Return, and click Add. Repeat for the other folder.
+5. Click **Done**. The app polls for the grants and fills the report without a relaunch.
 
-The Full Disk Access deep link is retired in macOS 27.3, and apps are no longer pre-added to Full Disk Access just by trying to read a protected path. Files & Folders is the supported pane for folder-scoped grants. Edit folder grants later from the info button beside the app in Files & Folders.
+The Full Disk Access deep link is retired in macOS 27.3, and apps are no longer pre-added to Full Disk Access or Files & Folders just by trying to read a protected path: denied private-folder probes are not stored as TCC records and do not create a **Recently Requested** entry. macOS also has no API to prefill folders or trigger the folder prompt from an app. Files & Folders is the supported pane for folder-scoped grants. Edit folder grants later from the info button beside the app in Files & Folders.
+
+If an older build left a stale entry such as another app under **Access to Protected Folders** in the info sheet, reset `SystemPolicyAppDataDetailed` and `SystemPolicyAppData` for `com.bevry.libre-screen-time` with `tccutil`, then reopen System Settings. Libre Screen Time needs only the two folder grants above.
 
 Do not grant access to a terminal or to an agent host. The app bundle holds the folder grants. The app serves the HTTP API and MCP endpoint in its own process. The CLI uses the app API when the app is running, so the terminal needs no file access.
 
@@ -98,7 +101,7 @@ The Mac app can sync encrypted Screen Time snapshots to the iPhone over Bonjour 
 3. The iPhone pulls an encrypted snapshot of the last 7 days. The Today tab shows the synced Mac data, and App Intents and the HTTP API answer from it.
 4. Refresh from the **Mac Sync** tab or with the **Refresh Screen Time Sync** App Intent (also an App Shortcut phrase).
 
-Encryption: pairing and sync use X25519 key agreement and AES-GCM with per-request nonces, authenticated additional data, timestamps, and replay rejection. The Mac sync server serves only `/v1/sync/info`, `/v1/sync/pair`, and `/v1/sync/pull`; Screen Time data never crosses the network in plaintext. The pairing code is single-use and expires after 5 minutes. Bonjour exposes the service name on the local network, and public Wi-Fi users can see that encrypted sync traffic exists.
+Encryption: pairing and sync use X25519 key agreement and AES-GCM with per-request nonces, authenticated additional data, timestamps, and replay rejection. The Mac sync server serves only `/v1/sync/info`, `/v1/sync/pair`, and `/v1/sync/pull`; Screen Time data never crosses the network in plaintext. The pairing code is single-use and expires after 10 minutes. Bonjour exposes the service name on the local network, and public Wi-Fi users can see that encrypted sync traffic exists.
 
 Limits: the Mac app must run, and both devices must reach each other on the same LAN (or use the manual address). Sync runs when the iPhone app refreshes in the foreground or when the Refresh Screen Time Sync intent runs. Shortcuts use the last synced snapshot and show its sync time. Paired iPhone data in the Mac snapshot is included as a synced device.
 

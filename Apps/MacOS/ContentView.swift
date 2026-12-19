@@ -60,22 +60,13 @@ struct ContentView: View {
 				.font(.headline)
 			Text("Libre Screen Time reads Screen Time from two folders only. Grant these folders to Libre Screen Time.app in Files & Folders, not to a terminal. Do not grant Full Disk Access.")
 				.fixedSize(horizontal: false, vertical: true)
+			Text("Click a folder below to copy its path for the folder picker.")
+				.font(.caption)
+				.foregroundStyle(.secondary)
 			VStack(alignment: .leading, spacing: 8) {
 				ForEach(model.folders) { folder in
-					HStack(alignment: .firstTextBaseline, spacing: 8) {
-						Image(systemName: folder.readable ? "checkmark.circle.fill" : (folder.required ? "xmark.circle.fill" : "circle.dashed"))
-							.foregroundStyle(folder.readable ? .green : (folder.required ? .orange : .secondary))
-						VStack(alignment: .leading, spacing: 2) {
-							Text(folder.title + (folder.required ? "" : " — optional"))
-								.font(.callout.weight(.medium))
-							Text(folder.path)
-								.font(.system(.caption, design: .monospaced))
-								.textSelection(.enabled)
-								.foregroundStyle(.secondary)
-							Text(folder.purpose)
-								.font(.caption)
-								.foregroundStyle(.secondary)
-						}
+					PermissionFolderRow(folder: folder) { path in
+						model.copyToPasteboard(path)
 					}
 				}
 			}
@@ -85,19 +76,23 @@ struct ContentView: View {
 
 			Text("Steps")
 				.font(.callout.weight(.semibold))
-			VStack(alignment: .leading, spacing: 4) {
-				Text("1. Click Open Files & Folders. Libre Screen Time is listed there, and under + > Recently Requested.")
-				Text("2. Click the info button beside Libre Screen Time.app, then click + and add the two folders above.")
-				Text("3. Click Done. The app detects the grant and fills the report automatically.")
+			VStack(alignment: .leading, spacing: 6) {
+				Text("1. Click Open Files & Folders.")
+				Text("2. Find Libre Screen Time.app in the Files & Folders list. If it is not listed or under + > Recently Requested, click + below the list, choose Choose App…, press Command-Shift-G, paste the app path with Copy App Path, press Return, and select Libre Screen Time.app. Quit and reopen System Settings if the list looks stale.")
+				Text("3. Click the info button beside Libre Screen Time.app, then click + to open the folder picker.")
+				Text("4. In the folder picker press Command-Shift-G, paste a folder path copied from above, press Return, and click Add. Repeat for the other folder.")
+				Text("5. Click Done. The app detects the grants and fills the report automatically.")
 			}
 			.font(.callout)
+			Text("macOS does not let apps prefill these folders or open the folder prompt directly, and denied folder probes do not create a Recently Requested entry. The manual Choose App and folder picker steps are expected.")
+				.font(.caption)
+				.foregroundStyle(.secondary)
+				.fixedSize(horizontal: false, vertical: true)
 
 			HStack {
 				Button("Open Files & Folders") { model.openFilesAndFoldersSettings() }
 					.buttonStyle(.borderedProminent)
-				Button("Copy Folder Paths") {
-					model.copyToPasteboard(model.requiredFolderPaths.joined(separator: "\n"))
-				}
+				Button("Copy App Path") { model.copyToPasteboard(Bundle.main.bundlePath) }
 				Button("Check Again") { Task { await model.refresh() } }
 			}
 		}
@@ -386,5 +381,47 @@ struct UsageBarRow: View {
 			}
 			.frame(height: 6)
 		}
+	}
+}
+
+private struct PermissionFolderRow: View {
+	let folder: PermissionFolder
+	let onCopy: (String) -> Void
+	@State private var copied = false
+
+	var body: some View {
+		Button {
+			onCopy(folder.path)
+			copied = true
+			Task { @MainActor in
+				try? await Task.sleep(for: .seconds(1.5))
+				copied = false
+			}
+		} label: {
+			HStack(alignment: .firstTextBaseline, spacing: 8) {
+				Image(systemName: folder.readable ? "checkmark.circle.fill" : (folder.required ? "xmark.circle.fill" : "circle.dashed"))
+					.foregroundStyle(folder.readable ? .green : (folder.required ? .orange : .secondary))
+				VStack(alignment: .leading, spacing: 2) {
+					Text(folder.title + (folder.required ? "" : " — optional"))
+						.font(.callout.weight(.medium))
+					Text(folder.path)
+						.font(.system(.caption, design: .monospaced))
+						.foregroundStyle(.secondary)
+					Text(folder.purpose)
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				}
+				Spacer(minLength: 8)
+				VStack(alignment: .trailing, spacing: 4) {
+					Image(systemName: copied ? "checkmark" : "doc.on.doc")
+					Text(copied ? "Copied" : "Copy path")
+				}
+				.font(.caption)
+				.foregroundStyle(copied ? .green : .secondary)
+			}
+			.contentShape(Rectangle())
+		}
+		.buttonStyle(.plain)
+		.help("Click to copy " + folder.path)
 	}
 }

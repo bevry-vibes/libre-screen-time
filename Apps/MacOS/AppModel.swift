@@ -303,7 +303,7 @@ final class AppModel: ObservableObject {
 	}
 
 	func openFilesAndFoldersSettings() {
-		// Probe the folders first so macOS lists Libre Screen Time under Files & Folders > + > Recently Requested.
+		// Probe the folders first so access state is fresh before opening Files & Folders.
 		folders = MacPermissions.folders()
 		if let url = URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_FilesAndFolders") {
 			NSWorkspace.shared.open(url)
