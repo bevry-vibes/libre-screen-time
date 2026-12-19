@@ -867,3 +867,48 @@ macOS open panels support **Command-Shift-G** (Go to Folder). Paste the path, pr
 No — a self-signed app cannot trigger a Full Disk Access prompt either, and the retired Full Disk Access deep link only opens the top-level Privacy & Security pane. Full Disk Access is also broader than needed and the project rules forbid asking for all-files access, so I did not add that button.
 
 Updated locally: `Apps/MacOS/ContentView.swift`, `Models.swift` error text, `README.md`, `docs/permissions.md`, `DESIGN.md`, `AGENTS.md`, and `scripts/install.sh`; `swift test` passes (29 tests), rebuilt and installed the Mac app. Please try the new card when you get a chance; I'll hold all commits/pushes until the flow is verified.
+
+---
+
+# response: Verification of macOS folder permissions
+
+``` json
+{ "agent": "opencode-deepseek-deepseekv41flash", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_28ec9f2b100137DK2xTvsNWYwP", "time": "2026-12-19T14:52:09.268Z" }
+```
+
+Mac folder permissions are verified end to end. I prepared and installed the v0.3.2 builds locally, but pairing still needs your taps before I push or release.
+
+**Verified now**
+- `/v1/status` through the running 0.3.2 app reports all four sources readable: Biome local 9191 records, Biome remote 1132, Knowledge app usage 349, Knowledge web usage 157.
+- `libre-screen-time today`, `apps`, and `websites` return data through the app API without relaunch, and the snapshot refreshed automatically.
+- Folder grants survived rebuilding and reinstalling 0.3.2 because the signing requirement is stable.
+- The permissions card stays hidden once both required folders are readable.
+- `swift test`: 29 tests in 6 suites pass.
+- Sync server is listening on `:47130`, Bonjour advertises `_libre-screen-time._tcp`, and `/v1/sync/info` answers HTTP 200. `pairingAvailable` is false as expected until a code is shown.
+- iPhone has signed Debug `0.3.2` installed.
+
+**Local commits prepared (not pushed, not tagged)**
+- `0ec8501` `fix(macos): clarify Files & Folders folder grant flow`
+- `7055a3a` `chore: release 0.3.2 — Files & Folders grant flow`
+- `89b761c` `docs(plans): record v0.3.2 folder grant verification`
+
+I also fixed two stale doc statements: the README pairing lifetime now says 10 minutes, and `docs/permissions.md` no longer claims Files & Folders lists the app automatically after probing.
+
+**Remaining manual step: live iPhone pairing**
+1. On the Mac, open Libre Screen Time and click **Show Pairing Code**.
+2. On the iPhone, open **Libre Screen Time → Mac Sync → Find Macs → Pair** beside `Libre Screen Time - balupton-mini`, then enter the 6-digit code. Pair is enabled for every discovered Mac.
+3. Confirm the Today tab shows synced Mac data and **Refresh Sync** works.
+
+Tell me once that succeeds. I will then verify the paired phone in `sync-state.json` and pull data through the live sync endpoint, then push `main`, tag/release `v0.3.2`, and verify CI and the GitHub release assets.
+
+---
+
+# prompt: iPhone pairing issue and multi-step process
+
+``` json
+{ "harness": "opencode", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_28ecb7d040014SGrVrda44AgzD", "time": "2026-12-19T14:53:52.611Z" }
+```
+
+ive done the pair on the iphone, but it does not remove the discovered device from the pair, it only adds it at the top, so i can repair a paired device??? pairing should move from pairable to paired
+
+also clicking pair would be nice if window appeared with the pairing code, rather than figuring out the multi step and scroll process to get there currently

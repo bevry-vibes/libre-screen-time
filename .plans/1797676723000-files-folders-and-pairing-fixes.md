@@ -14,18 +14,20 @@ Fix v0.3.0 issues: the macOS dashboard opened the retired Full Disk Access deep 
 - macOS dashboard: open `x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_FilesAndFolders` via **Open Files & Folders**. Probe folders before opening and poll every 1.5 seconds while access is missing, refreshing automatically when the grant appears. Do not claim the app appears under Files & Folders > + > Recently Requested: denied private-folder probes are denied with `DB Action: None` and store no TCC record. The permissions card walks through **+** > **Choose App…** when the app is missing, **Copy App Path**, and Command-Shift-G; each folder row copies its own path for the folder picker's Command-Shift-G.
 - Mac Sync pairing: keep Pair enabled for every discovered Mac. Show a clear subtitle when pairing availability is stale, refresh pairing state from the Mac server's active code so consumed or expired codes disappear, and keep pairing codes valid for 10 minutes.
 - Update README, DESIGN, AGENTS, docs, scripts, tests, and bump to 0.3.2 as the verified follow-up to the premature v0.3.1 release.
+- Mac Sync pairing UX follow-up from the live pairing test: the iPhone Mac Sync tab filters paired Macs out of the discovered list so a paired Mac moves into **Paired Macs**, reports when every discovered Mac is already paired, and tapping **Pair** sends `GET /v1/sync/info?requestPairing=1` to ask the Mac app to open a **Pair with iPhone** window with the 6-digit code. Reuses an active code, starts one when none exists, and never returns the code over the network. The paired-list filter lives in `SyncPairingFilter`.
 
 ## Verification
 
-- `swift test`: 29 tests in 6 suites pass, including pairing, wrong-code single-use, expiry, replay, tamper, unauthorized, snapshot store, and real HTTPServer + NWConnection pairing and pull.
+- `swift test`: 31 tests in 6 suites pass, including pairing, wrong-code single-use, expiry, replay, tamper, unauthorized, snapshot store, real HTTPServer + NWConnection pairing and pull, `requestPairing=1` handler notification over both in-process and real NWConnection transport, and paired-Mac discovered-list filtering.
 - macOS 0.3.2 Release app builds, signs with Bevry Self-Signing (stable requirement across rebuilds), and installs. After the owner granted the two folders, `/v1/status` and `libre-screen-time status` report all four sources readable with record counts, and `today`/`apps`/`websites` return the report through the app API without relaunch. Folder grants survived the 0.3.2 rebuild and install.
 - The permissions card is hidden when both required folders are readable, and the report/snapshot refresh automatically once grants appear.
 - iOS simulator build and signed Debug 0.3.2 device build pass; installed on the connected iPhone.
-- Local commits `0ec8501` (fix) and `7055a3a` (release 0.3.2) and the installed macOS/iOS 0.3.2 builds contain this work, but nothing is pushed or tagged yet.
-- Live iPhone pairing and sync through the Mac **Show Pairing Code** button and the iPhone **Mac Sync** tab remain for owner verification before any v0.3.2 push or release.
+- Local commits `0ec8501` (fix), `7055a3a` (release 0.3.2), `89b761c` (plan), and `b125427` (pairing UX follow-up) are local; nothing is pushed or tagged yet.
+- Live iPhone pairing succeeded on 2026-12-19T14:51:30Z: `sync-state.json` lists the iPhone public key, and the owner's iPhone screenshot shows **Paired Macs** with `Last synced 19 Dec 2026 at 10:51 pm`.
+- Live pairing-window check against the installed Mac 0.3.2 app: `GET /v1/sync/info?requestPairing=1` returned only protocol version, public key, and pairing availability (no code), set `pairingAvailable` to true, and `CGWindowListCopyWindowInfo` showed an onscreen `Pair with iPhone` window (window 7643, 419×335 at layer 0).
 
 ## Owner actions
 
-1. On the Mac, open Libre Screen Time and click **Show Pairing Code** in the iPhone Sync section.
-2. On the iPhone (Libre Screen Time 0.3.2 installed), open **Mac Sync**, tap **Find Macs**, tap **Pair** beside the Mac (enabled), and enter the 6-digit code. Confirm the Today tab shows synced Mac data and **Refresh Sync** works.
-3. After owner confirms pairing, push main and tag/release v0.3.2, then verify CI and the GitHub release assets.
+1. On the iPhone (Libre Screen Time 0.3.2 installed), open **Mac Sync**: the paired Mac stays under **Paired Macs** and must not appear under **Find a Mac on This Network**. Tapping **Find Macs** should say every discovered Mac is already paired.
+2. To exercise the new pairing flow again, remove the paired Mac, tap **Find Macs**, tap **Pair** beside the Mac: the Mac opens the **Pair with iPhone** window with a code, and after pairing the Mac moves to **Paired Macs**.
+3. Push main and tag/release v0.3.2, then verify CI and the GitHub release assets.
