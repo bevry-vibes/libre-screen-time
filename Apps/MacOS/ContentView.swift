@@ -259,6 +259,11 @@ struct ContentView: View {
 			}
 			.buttonStyle(.plain)
 			.help(isClicked ? "Click to remove \(device.deviceName) from the filter" : "Click to filter bars and totals to \(device.deviceName)")
+			if isActive {
+				RoundedRectangle(cornerRadius: 6)
+					.fill(color.opacity(0.10))
+					.allowsHitTesting(false)
+			}
 			HStack(alignment: .center, spacing: 10) {
 				ZStack {
 					Circle()
@@ -296,7 +301,6 @@ struct ContentView: View {
 			}
 			.padding(.vertical, 4)
 			.padding(.horizontal, 6)
-			.background(isActive ? color.opacity(0.10) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
 		}
 		.frame(minHeight: 44)
 		.onHover { hovering in
@@ -673,6 +677,7 @@ private struct EditableDeviceName: NSViewRepresentable {
 		field.isEditable = true
 		field.isSelectable = true
 		field.isBordered = false
+		field.isBezeled = false
 		field.drawsBackground = false
 		field.focusRingType = .none
 		field.font = .systemFont(ofSize: NSFont.systemFontSize)
@@ -696,6 +701,15 @@ private struct EditableDeviceName: NSViewRepresentable {
 		if nsView.currentEditor() == nil && nsView.stringValue != text {
 			nsView.stringValue = text
 		}
+	}
+
+	func sizeThatFits(_ proposal: ProposedViewSize, nsView: EditableNameField, context: Context) -> CGSize? {
+		let font = nsView.font ?? .systemFont(ofSize: NSFont.systemFontSize)
+		let sample = nsView.stringValue.isEmpty ? text : nsView.stringValue
+		let measured = (sample as NSString).size(withAttributes: [.font: font])
+		let width = max(24, ceil(measured.width) + 4)
+		let height = ceil((font.ascender - font.descender + font.leading)) + 2
+		return CGSize(width: width, height: max(18, height))
 	}
 
 	final class Coordinator: NSObject, NSTextFieldDelegate {
