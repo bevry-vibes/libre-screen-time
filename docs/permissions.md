@@ -85,5 +85,5 @@ The iOS HTTP API is off by default. When you turn it on in Settings, iOS shows a
 | macOS | Full Disk Access with Choose Folders | two required folders; one optional folder |
 | macOS | none for the CLI when the app API runs | CLI talks to `127.0.0.1:47129` |
 | iOS | Family Controls authorization | only when the build has the Family Controls entitlement |
-| iOS | Developer certificate trust | once per free Personal Team certificate, on the iPhone |
+| iOS | Developer certificate trust | once per free Personal Team certificate, in Settings > General > VPN & Device Management (not Settings > VPN) |
 | iOS | Local Network | only when the user turns on the local HTTP API |

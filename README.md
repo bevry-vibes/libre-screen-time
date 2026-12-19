@@ -179,7 +179,7 @@ Build modes:
 | `scripts/build-ios.sh --device` | Debug | none | Free Personal Team sideload. Free teams cannot sign App Groups or Family Controls. Runs the app shell, settings, App Intents, and HTTP API, with a clear message that Screen Time needs Family Controls. |
 | `scripts/build-ios.sh --family-controls` | Release | Family Controls and App Group | Paid team sideload with Screen Time report, threshold ladder, and intents |
 
-For device builds, enable Developer Mode on the iPhone first: Settings > Privacy & Security > Developer Mode. Then connect the iPhone, trust the computer, and run one of the device commands. Add `--install` to install and launch on the connected iPhone. For a free Personal Team build, open Settings > General > VPN & Device Management on the iPhone, select the Apple Development certificate, and tap Trust before the first launch.
+For device builds, enable Developer Mode on the iPhone first: Settings > Privacy & Security > Developer Mode. Then connect the iPhone, trust the computer, and run one of the device commands. Add `--install` to install and launch on the connected iPhone. For a free Personal Team build, open Settings > General > VPN & Device Management on the iPhone (not the top-level Settings > VPN row), select the Apple Development certificate, and tap Trust before the first launch.
 
 Read [docs/ios.md](docs/ios.md) and [docs/permissions.md](docs/permissions.md).
 

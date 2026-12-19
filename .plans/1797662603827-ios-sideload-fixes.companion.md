@@ -190,3 +190,64 @@ The background watch confirms the same final state: the v0.2.0 release workflow 
 > - Your connected iPhone has Developer Mode disabled, so the signed device install is blocked until you enable it.
 
 https://github.com/bevry-vibes/libre-screen-time/issues/2#issuecomment-7862522815
+
+---
+
+# response
+
+``` json
+{ "agent": "opencode-opencodego-deepseekv41flash", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_28d0e5479001IHZWBqjCEmVzHI", "time": "2026-12-19T06:47:36.322Z" }
+```
+
+Fixed in **v0.2.1**: https://github.com/bevry-vibes/libre-screen-time/releases/tag/v0.2.1
+
+With Developer Mode enabled, there were three more blockers, now fixed:
+
+- `xcodebuild` needs a concrete paired-device destination to register the iPhone with the team. `scripts/build-ios.sh` now auto-selects the paired iPhone and passes `-destination 'platform=iOS,id=<udid>'` with device registration.
+- Personal Team profiles reject App Groups, so Debug sideload entitlements are now empty (App Groups and Family Controls stay in Release).
+- The iOS installer rejected the report extension for missing an `NSExtension` dictionary. Added `NSExtension` with `NSExtensionPointIdentifier = com.apple.deviceactivityui.report-extension` and `ContextIdentifiers = [LibreScreenTimeToday]`.
+
+**Result:** the Debug build succeeds and `com.bevry.libre-screen-time` is installed on your iPhone.
+
+**One step left on the iPhone:** the first launch is rejected with "profile has not been explicitly trusted". On the iPhone, open **Settings → General → VPN & Device Management**, select the Apple Development certificate, tap **Trust**, enter the passcode, then open **Libre Screen Time**. This free-team build shows the app shell and a Family Controls explanation; Screen Time data on iPhone needs a paid Apple Developer Program team with `scripts/build-ios.sh --family-controls --install`.
+
+I posted the details on issue #2 (still open until you confirm the app launches after trusting). CI and release workflows for v0.2.1 are green.
+
+---
+
+# prompt
+
+``` json
+{ "harness": "opencode", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_28d1094da001CoXnV74B8xEaKS", "time": "2026-12-19T06:50:05.597Z" }
+```
+
+def not in vpn settings
+
+---
+
+# response
+
+``` json
+{ "agent": "opencode-opencodego-deepseekv41flash", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_28d11b9510017C2MMxn1ID7eDT", "time": "2026-12-19T06:51:18.748Z" }
+```
+
+That screen is the **Settings › VPN** page (it only lists AdGuard and Tailscale). The developer trust entry is not there.
+
+Two places to try:
+
+1. **Settings → General → VPN & Device Management**  
+   Scroll down inside **General** (not the top-level VPN row). It should show a **Developer App** section. Tap **Apple Development: balupton@me.com (7NYEUZ4DF)** → **Trust** → **Allow & Restart**.
+
+2. If General → VPN & Device Management opens that same VPN-only page with no **Developer App** section: run the app once from Xcode instead of `devicectl`. Open `/Users/balupton/Projects/vibes/libre-screen-time/LibreScreenTime.xcodeproj`, select your iPhone as the destination, and press **Run (⌘R)**. Xcode uses the embedded development profile and trusts it automatically, so no trust entry in Settings is needed that way.
+
+The app is already installed on the iPhone; either path should get it launching. Let me know which one works and I will update issue #2 and the docs accordingly.
+
+---
+
+# prompt
+
+``` json
+{ "harness": "opencode", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_28d12bbf90012wb6aJ7aNk6giH", "time": "2026-12-19T06:52:24.977Z" }
+```
+
+ah okay, so VPN and General -> VPN and Device Management are different screens - that distinction should be clear. Enabled.

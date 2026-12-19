@@ -25,4 +25,5 @@ Make `scripts/build-ios.sh --device --install` work with the connected iPhone an
 - `swift test`: 23 tests pass.
 - macOS app builds and signs; simulator, signed device, and unsigned device builds pass.
 - App installed on the connected iPhone (com.bevry.libre-screen-time).
-- Launch pending owner trust of the Apple Development certificate on the iPhone.
+- Launch verified after the owner trusted the Apple Development certificate in Settings > General > VPN & Device Management. The free-team build launched on the iPhone (PID confirmed) and shows the app shell with the Family Controls explanation.
+- Settings UI note: the top-level Settings > VPN row only lists VPN configurations. The trust entry is under General > VPN & Device Management > Developer App. Docs and script hints now state this clearly.

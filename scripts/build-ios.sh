@@ -82,7 +82,8 @@ if [ "$INSTALL" = yes ]; then
 	if ! xcrun devicectl device process launch --device "$DEVICE" com.bevry.libre-screen-time; then
 		echo
 		echo "The app is installed, but iOS did not launch it yet."
-		echo "On the iPhone, open Settings > General > VPN & Device Management, select the Apple Development certificate, tap Trust, then open Libre Screen Time."
+		echo "On the iPhone, open Settings > General > VPN & Device Management (not the top-level Settings > VPN row)."
+		echo "Tap the Apple Development certificate, tap Trust, allow the restart, then open Libre Screen Time."
 		if [ "$MODE" = "device" ]; then
 			echo "A free Personal Team build runs the app shell and shows that Screen Time needs Family Controls."
 		fi

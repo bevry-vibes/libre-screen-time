@@ -28,7 +28,7 @@ Steps for a free sideload:
 1. Enable Developer Mode on the iPhone: Settings > Privacy & Security > Developer Mode, turn it on, and restart the phone.
 2. Connect the iPhone to the Mac and trust the computer.
 3. Run `scripts/build-ios.sh --device --install`.
-4. On the iPhone, open Settings > General > VPN & Device Management, select the Apple Development certificate, and tap Trust. Enter the device passcode.
+4. On the iPhone, open Settings > General > VPN & Device Management. This is different from the top-level Settings > VPN row, which lists VPN configurations only. Under Developer App, select the Apple Development certificate, tap Trust, and allow the restart.
 5. Open Libre Screen Time from the home screen. Screen Time data requires a paid team build.
 
 The script finds the team from `DEVELOPMENT_TEAM` or the OU field of the Apple Development certificate. Use `DEVICE_ID` to choose a device.

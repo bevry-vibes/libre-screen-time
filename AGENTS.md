@@ -48,5 +48,5 @@ this process is documented in the upstream repo's [local tweaks pattern](https:/
 - Read `DESIGN.md` before changing a data source, a usage rule, or an iOS data access path.
 - `docs/` is tracked. The base `.gitignore` ignores it, so the custom section re-includes it.
 - Version 0.2.0 renamed the project from Open Screen Time to Libre Screen Time. Keep the new names everywhere.
-- Device builds need Developer Mode enabled on the iPhone, a concrete device destination (`-destination 'platform=iOS,id=<udid>'`) so xcodebuild can register the device with the team, and a one-time trust of the Apple Development certificate in Settings > General > VPN & Device Management on the iPhone.
+- Device builds need Developer Mode enabled on the iPhone, a concrete device destination (`-destination 'platform=iOS,id=<udid>'`) so xcodebuild can register the device with the team, and a one-time trust of the Apple Development certificate in Settings > General > VPN & Device Management on the iPhone. State clearly that this is not the top-level Settings > VPN row.
 - Keep `NSExtension` with `NSExtensionPointIdentifier = com.apple.deviceactivityui.report-extension` and `NSExtensionAttributes.DeviceActivityReportExtension.ContextIdentifiers` in the report extension Info.plist. Do not add `NSExtensionPrincipalClass`; the extension point rejects it.
