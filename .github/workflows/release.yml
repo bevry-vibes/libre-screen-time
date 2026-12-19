@@ -58,8 +58,12 @@ jobs:
           headline=$(printf '%s\n' "$notes" | head -n1)
           title="${GITHUB_REF_NAME} — ${headline}"
           printf '%s\n' "$notes" > .release-notes.md
+          assets=(
+            build/artifacts/open-screentime-macos-arm64.zip
+            build/artifacts/open-screentime-macos-arm64.zip.sha256
+          )
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" build/artifacts/* --clobber
+            gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" build/artifacts/* --title "$title" --notes-file .release-notes.md
+            gh release create "$GITHUB_REF_NAME" "${assets[@]}" --title "$title" --notes-file .release-notes.md
           fi
