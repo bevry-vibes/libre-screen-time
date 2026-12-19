@@ -4,8 +4,9 @@ import LibreScreenTimeCore
 
 struct ContentView: View {
 	@EnvironmentObject var model: AppModel
-	@State private var hoveredDeviceID: String?
-	@State private var lockedDeviceIDs: Set<String> = []
+	@State private var hoverPreviewDeviceID: String?
+	@State private var clickedDeviceIDs: Set<String> = []
+	@State private var hoverPreviewTask: Task<Void, Never>?
 
 	var body: some View {
 		ScrollView {
@@ -121,11 +122,31 @@ struct ContentView: View {
 	}
 
 	private func activeDeviceIDs(in report: UsageReport) -> Set<String>? {
-		if !lockedDeviceIDs.isEmpty { return lockedDeviceIDs }
-		if let hoveredDeviceID, report.devices.contains(where: { $0.deviceID == hoveredDeviceID }) {
-			return [hoveredDeviceID]
+		if !clickedDeviceIDs.isEmpty { return clickedDeviceIDs }
+		if let hoverPreviewDeviceID, report.devices.contains(where: { $0.deviceID == hoverPreviewDeviceID }) {
+			return [hoverPreviewDeviceID]
 		}
 		return nil
+	}
+
+	private func itemSeconds(_ item: UsageItem, for deviceIDs: Set<String>?) -> Double {
+		guard let deviceIDs else { return item.seconds }
+		return deviceIDs.reduce(0) { $0 + (item.deviceSeconds[$1] ?? 0) }
+	}
+
+	private func displayedItems(_ items: [UsageItem], selectedDeviceIDs: Set<String>?) -> (items: [UsageItem], maximum: Double) {
+		guard let selectedDeviceIDs else {
+			return (Array(items.prefix(12)), items.first?.seconds ?? 1)
+		}
+		let filtered = items.filter { itemSeconds($0, for: selectedDeviceIDs) > 0 }
+			.sorted { lhs, rhs in
+				let leftSeconds = itemSeconds(lhs, for: selectedDeviceIDs)
+				let rightSeconds = itemSeconds(rhs, for: selectedDeviceIDs)
+				if leftSeconds != rightSeconds { return leftSeconds > rightSeconds }
+				return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+			}
+		let top = filtered.first.map { itemSeconds($0, for: selectedDeviceIDs) } ?? 1
+		return (Array(filtered.prefix(12)), top > 0 ? top : 1)
 	}
 
 	private func filteredTotalSeconds(_ report: UsageReport, active: Set<String>?) -> Double {
@@ -144,22 +165,30 @@ struct ContentView: View {
 		return names.isEmpty ? nil : names.joined(separator: " + ")
 	}
 
-	private func handleBarHover(deviceID: String, hovering: Bool) {
-		guard lockedDeviceIDs.isEmpty else { return }
+	private func handleDeviceHover(_ deviceID: String, hovering: Bool) {
+		hoverPreviewTask?.cancel()
+		hoverPreviewTask = nil
 		if hovering {
-			hoveredDeviceID = deviceID
-		} else if hoveredDeviceID == deviceID {
-			hoveredDeviceID = nil
+			guard clickedDeviceIDs.isEmpty else { return }
+			hoverPreviewTask = Task { @MainActor in
+				try? await Task.sleep(for: .seconds(2))
+				guard !Task.isCancelled, clickedDeviceIDs.isEmpty else { return }
+				hoverPreviewDeviceID = deviceID
+			}
+		} else if hoverPreviewDeviceID == deviceID {
+			hoverPreviewDeviceID = nil
 		}
 	}
 
 	private func toggleDeviceFilter(_ deviceID: String) {
-		if lockedDeviceIDs.contains(deviceID) {
-			lockedDeviceIDs.remove(deviceID)
+		hoverPreviewTask?.cancel()
+		hoverPreviewTask = nil
+		hoverPreviewDeviceID = nil
+		if clickedDeviceIDs.contains(deviceID) {
+			clickedDeviceIDs.remove(deviceID)
 		} else {
-			lockedDeviceIDs.insert(deviceID)
+			clickedDeviceIDs.insert(deviceID)
 		}
-		hoveredDeviceID = nil
 	}
 
 	private func summary(_ report: UsageReport) -> some View {
@@ -190,7 +219,7 @@ struct ContentView: View {
 			}
 			Spacer()
 			VStack(alignment: .trailing, spacing: 4) {
-				Text(lockedDeviceIDs.isEmpty ? "Hover a bar to preview a device. Click a device to lock the filter." : "Device filter locked. Click a selected device to unlock it.")
+				Text(clickedDeviceIDs.isEmpty ? "Click a device to filter bars and totals. Hover a device for 2 seconds to preview it." : "Device filter active. Click selected devices to clear it.")
 					.font(.caption)
 					.foregroundStyle(.secondary)
 				Text("Share via Shortcuts, HTTP API, or MCP.")
@@ -217,7 +246,7 @@ struct ContentView: View {
 
 	private func deviceRow(_ device: DeviceUsage, active: Set<String>?) -> some View {
 		let color = DeviceColor.color(for: device.deviceID)
-		let isLocked = lockedDeviceIDs.contains(device.deviceID)
+		let isClicked = clickedDeviceIDs.contains(device.deviceID)
 		let isActive = active?.contains(device.deviceID) ?? false
 		return ZStack(alignment: .leading) {
 			Button {
@@ -229,13 +258,13 @@ struct ContentView: View {
 					.contentShape(Rectangle())
 			}
 			.buttonStyle(.plain)
-			.help(isLocked ? "Click to unlock \(device.deviceName)" : "Click to lock the filter to \(device.deviceName)")
+			.help(isClicked ? "Click to remove \(device.deviceName) from the filter" : "Click to filter bars and totals to \(device.deviceName)")
 			HStack(alignment: .center, spacing: 10) {
 				ZStack {
 					Circle()
-						.fill(color.opacity(isActive ? 1 : 0.55))
+						.fill(color)
 						.frame(width: 14, height: 14)
-					if isLocked {
+					if isClicked {
 						Image(systemName: "checkmark")
 							.font(.system(size: 8, weight: .bold))
 							.foregroundStyle(.white)
@@ -270,6 +299,9 @@ struct ContentView: View {
 			.background(isActive ? color.opacity(0.10) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
 		}
 		.frame(minHeight: 44)
+		.onHover { hovering in
+			handleDeviceHover(device.deviceID, hovering: hovering)
+		}
 	}
 
 	private func deviceSymbol(for device: DeviceUsage) -> String {
@@ -286,23 +318,27 @@ struct ContentView: View {
 	}
 
 	private func applicationsSection(_ report: UsageReport) -> some View {
-		let active = activeDeviceIDs(in: report)
+		let selected = clickedDeviceIDs.isEmpty ? nil : clickedDeviceIDs
+		let preview = selected == nil ? hoverPreviewDeviceID : nil
+		let displayed = displayedItems(report.applications, selectedDeviceIDs: selected)
 		return VStack(alignment: .leading, spacing: 10) {
 			Text("Applications")
 				.font(.title3.bold())
-			ForEach(report.applications.prefix(12)) { item in
-				UsageBarRow(item: item, detail: item.identifier, maximum: report.applications.first?.seconds ?? 1, devices: report.devices, activeDeviceIDs: active, onHoverDevice: handleBarHover)
+			ForEach(displayed.items) { item in
+				UsageBarRow(item: item, detail: item.identifier, maximum: displayed.maximum, devices: report.devices, selectedDeviceIDs: selected, previewDeviceID: preview)
 			}
 		}
 	}
 
 	private func websitesSection(_ report: UsageReport) -> some View {
-		let active = activeDeviceIDs(in: report)
+		let selected = clickedDeviceIDs.isEmpty ? nil : clickedDeviceIDs
+		let preview = selected == nil ? hoverPreviewDeviceID : nil
+		let displayed = displayedItems(report.websites, selectedDeviceIDs: selected)
 		return VStack(alignment: .leading, spacing: 10) {
 			Text("Websites")
 				.font(.title3.bold())
-			ForEach(report.websites.prefix(12)) { item in
-				UsageBarRow(item: item, detail: nil, maximum: report.websites.first?.seconds ?? 1, devices: report.devices, activeDeviceIDs: active, onHoverDevice: handleBarHover)
+			ForEach(displayed.items) { item in
+				UsageBarRow(item: item, detail: nil, maximum: displayed.maximum, devices: report.devices, selectedDeviceIDs: selected, previewDeviceID: preview)
 			}
 		}
 	}
@@ -473,8 +509,8 @@ struct UsageBarRow: View {
 	let detail: String?
 	let maximum: Double
 	let devices: [DeviceUsage]
-	let activeDeviceIDs: Set<String>?
-	let onHoverDevice: (String, Bool) -> Void
+	let selectedDeviceIDs: Set<String>?
+	let previewDeviceID: String?
 
 	private var deviceNames: [String: String] {
 		Dictionary(uniqueKeysWithValues: devices.map { ($0.deviceID, $0.deviceName) })
@@ -482,7 +518,9 @@ struct UsageBarRow: View {
 
 	private var segments: [(deviceID: String, seconds: Double)] {
 		let order = Dictionary(uniqueKeysWithValues: devices.enumerated().map { ($0.element.deviceID, $0.offset) })
-		let entries = item.deviceSeconds.filter { $0.value > 0 }.map { (deviceID: $0.key, seconds: $0.value) }
+		let entries = item.deviceSeconds.filter { entry in
+			entry.value > 0 && (selectedDeviceIDs == nil || selectedDeviceIDs?.contains(entry.key) == true)
+		}.map { (deviceID: $0.key, seconds: $0.value) }
 		return entries.sorted { lhs, rhs in
 			let leftOrder = order[lhs.deviceID] ?? Int.max
 			let rightOrder = order[rhs.deviceID] ?? Int.max
@@ -492,19 +530,34 @@ struct UsageBarRow: View {
 	}
 
 	private var displayedSeconds: Double {
-		guard let activeDeviceIDs else { return item.seconds }
-		return activeDeviceIDs.reduce(0) { $0 + (item.deviceSeconds[$1] ?? 0) }
+		if let selectedDeviceIDs {
+			return selectedDeviceIDs.reduce(0) { $0 + (item.deviceSeconds[$1] ?? 0) }
+		}
+		if let previewDeviceID {
+			return item.deviceSeconds[previewDeviceID] ?? 0
+		}
+		return item.seconds
 	}
 
 	private var displayedDeviceLabel: String? {
-		guard let activeDeviceIDs else { return nil }
-		let names = activeDeviceIDs.compactMap { deviceNames[$0] }.sorted()
-		return names.isEmpty ? nil : names.joined(separator: " + ")
+		if let selectedDeviceIDs {
+			let names = selectedDeviceIDs.compactMap { deviceNames[$0] }.sorted()
+			return names.isEmpty ? nil : names.joined(separator: " + ")
+		}
+		if let previewDeviceID {
+			return deviceNames[previewDeviceID] ?? previewDeviceID
+		}
+		return nil
+	}
+
+	private var barSeconds: Double {
+		selectedDeviceIDs == nil ? item.seconds : displayedSeconds
 	}
 
 	private func segmentOpacity(for deviceID: String) -> Double {
-		guard let activeDeviceIDs else { return 1 }
-		return activeDeviceIDs.contains(deviceID) ? 1 : 0.18
+		if selectedDeviceIDs != nil { return 1 }
+		guard let previewDeviceID else { return 1 }
+		return deviceID == previewDeviceID ? 1 : 0.18
 	}
 
 	var body: some View {
@@ -521,27 +574,22 @@ struct UsageBarRow: View {
 					.help(displayedDeviceLabel.map { "\($0): \(TimeSupport.formatDuration(displayedSeconds))" } ?? "\(item.name): \(TimeSupport.formatDuration(item.seconds))")
 			}
 			GeometryReader { geometry in
-				let barWidth = max(4, geometry.size.width * CGFloat(maximum > 0 ? item.seconds / maximum : 0))
+				let barWidth = max(4, geometry.size.width * CGFloat(maximum > 0 ? barSeconds / maximum : 0))
 				ZStack(alignment: .leading) {
 					RoundedRectangle(cornerRadius: 3).fill(.quaternary)
 					if segments.isEmpty {
 						RoundedRectangle(cornerRadius: 3)
 							.fill(Color.accentColor)
 							.frame(width: barWidth)
-							.opacity(activeDeviceIDs == nil ? 1 : 0.18)
+							.opacity(selectedDeviceIDs == nil && previewDeviceID == nil ? 1 : 0.18)
 					} else {
 						HStack(spacing: 0) {
 							ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
-								let fraction = item.seconds > 0 ? segment.seconds / item.seconds : 0
+								let fraction = barSeconds > 0 ? segment.seconds / barSeconds : 0
 								Rectangle()
 									.fill(DeviceColor.color(for: segment.deviceID))
 									.frame(width: max(1, barWidth * CGFloat(fraction)))
 									.opacity(segmentOpacity(for: segment.deviceID))
-									.contentShape(Rectangle())
-									.onHover { hovering in
-										onHoverDevice(segment.deviceID, hovering)
-									}
-									.help("\((deviceNames[segment.deviceID] ?? segment.deviceID)): \(TimeSupport.formatDuration(segment.seconds)) (\(Int((fraction * 100).rounded()))%)")
 							}
 						}
 						.frame(width: barWidth, alignment: .leading)
