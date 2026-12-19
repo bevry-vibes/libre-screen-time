@@ -1,0 +1,175 @@
+name: OpenScreenTime
+options:
+  bundleIdPrefix: com.bevry
+  deploymentTarget:
+    iOS: "27.0"
+    macOS: "27.0"
+  xcodeVersion: "27.3"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+packages:
+  OpenScreenTime:
+    path: .
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+
+targets:
+  OpenScreenTimeMac:
+    type: application
+    platform: macOS
+    deploymentTarget: "27.0"
+    sources:
+      - path: Apps/MacOS
+        excludes:
+          - Info.plist
+    dependencies:
+      - package: OpenScreenTime
+        product: OpenScreenTimeCore
+    info:
+      path: Apps/MacOS/Info.plist
+      properties:
+        CFBundleDisplayName: Open Screen Time
+        CFBundleName: Open Screen Time
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSMinimumSystemVersion: "27.0"
+        LSApplicationCategoryType: public.app-category.utilities
+        LSUIElement: true
+        NSHighResolutionCapable: true
+        NSPrincipalClass: NSApplication
+        NSHumanReadableCopyright: "Copyright © 2026 Benjamin Lupton. Licensed under RPL-1.5."
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bevry.open-screentime
+        PRODUCT_NAME: Open Screen Time
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_HARDENED_RUNTIME: NO
+        ENABLE_APP_SANDBOX: NO
+        CODE_SIGN_ENTITLEMENTS: ""
+
+  OpenScreenTimeIOS:
+    type: application
+    platform: iOS
+    deploymentTarget: "27.0"
+    sources:
+      - path: Apps/IOS
+        excludes:
+          - Info.plist
+          - OpenScreenTime.entitlements
+          - ReportExtension
+          - MonitorExtension
+          - Assets.xcassets
+      - path: Apps/IOS/Assets.xcassets
+        buildPhase: resources
+      - path: Apps/Shared/ThresholdLadder.swift
+    dependencies:
+      - package: OpenScreenTime
+        product: OpenScreenTimeCore
+      - target: OpenScreenTimeReport
+        embed: true
+      - target: OpenScreenTimeMonitor
+        embed: true
+    info:
+      path: Apps/IOS/Info.plist
+      properties:
+        CFBundleDisplayName: Open Screen Time
+        CFBundleName: Open Screen Time
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSMinimumSystemVersion: "27.0"
+        ITSAppUsesNonExemptEncryption: false
+        NSFamilyControlsUsageDescription: "Open Screen Time reads Screen Time usage to show your activity report and answer Shortcuts checks."
+        NSLocalNetworkUsageDescription: "Open Screen Time can serve a local HTTP API for automations on your local network."
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSHumanReadableCopyright: "Copyright © 2026 Benjamin Lupton. Licensed under RPL-1.5."
+    entitlements:
+      path: Apps/IOS/OpenScreenTime.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.developer.family-controls.app-and-website-usage: true
+        com.apple.security.application-groups:
+          - group.com.bevry.open-screentime
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bevry.open-screentime
+        PRODUCT_NAME: Open Screen Time
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: ""
+
+  OpenScreenTimeReport:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "27.0"
+    sources:
+      - path: Apps/IOS/ReportExtension
+    info:
+      path: Apps/IOS/ReportExtension/Info.plist
+      properties:
+        CFBundleDisplayName: Open Screen Time Report
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        EXAppExtensionAttributes:
+          EXExtensionPointIdentifier: com.apple.deviceactivityui.report-extension
+    entitlements:
+      path: Apps/IOS/ReportExtension/OpenScreenTimeReport.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups:
+          - group.com.bevry.open-screentime
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bevry.open-screentime.report
+        PRODUCT_NAME: OpenScreenTimeReport
+        SKIP_INSTALL: YES
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: ""
+
+  OpenScreenTimeMonitor:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "27.0"
+    sources:
+      - path: Apps/IOS/MonitorExtension
+      - path: Apps/Shared/ThresholdLadder.swift
+    info:
+      path: Apps/IOS/MonitorExtension/Info.plist
+      properties:
+        CFBundleDisplayName: Open Screen Time Monitor
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.deviceactivity.monitor-extension
+          NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).DeviceActivityMonitorExtension"
+    entitlements:
+      path: Apps/IOS/MonitorExtension/OpenScreenTimeMonitor.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups:
+          - group.com.bevry.open-screentime
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bevry.open-screentime.monitor
+        PRODUCT_NAME: OpenScreenTimeMonitor
+        SKIP_INSTALL: YES
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: ""

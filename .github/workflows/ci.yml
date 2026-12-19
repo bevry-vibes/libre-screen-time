@@ -1,0 +1,46 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  macos:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v7
+      - name: toolchain
+        run: |
+          swift --version
+          xcodebuild -version
+          which xcodegen || brew install xcodegen
+          xcodegen --version
+      - name: test core
+        run: swift test
+      - name: check scripts
+        run: bash -n scripts/*.sh
+      - name: build cli
+        run: scripts/build-cli.sh
+      - name: generate project
+        run: xcodegen generate
+      - name: build macos app
+        run: |
+          env -u LIBRARY_PATH -u LDFLAGS -u CPPFLAGS -u CGO_LDFLAGS -u CGO_CPPFLAGS \
+            xcodebuild -project OpenScreenTime.xcodeproj -scheme OpenScreenTimeMac \
+              -configuration Release -derivedDataPath build/DerivedData \
+              -destination 'platform=macOS' build
+
+  ios:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v7
+      - name: toolchain
+        run: |
+          xcodebuild -version
+          which xcodegen || brew install xcodegen
+      - name: generate project
+        run: xcodegen generate
+      - name: build ios simulator
+        run: scripts/build-ios.sh
+      - name: build ios device unsigned
+        run: scripts/build-ios.sh --device
