@@ -109,6 +109,19 @@ The iOS app uses Apple's Screen Time frameworks. Three paths exist.
 - Filtered queries cannot use the ladder and return an error with a clear explanation.
 - Event registration has 287 events at the 5-minute step. Registration time and exact event limits on device are unverified.
 
+## Mac to iPhone sync protocol
+
+The free Personal Team build has no Family Controls entitlement. Mac Sync sends encrypted macOS Screen Time snapshots to the iPhone over the local network.
+
+- **Transport:** Bonjour service `_libre-screen-time._tcp`, advertised by a second `HTTPServer` on port 47130 in the Mac app process. The iOS app discovers it with `NWBrowser` and talks HTTP/1.1 over `NWConnection`. A manual `host:port` option uses `URLSession`. The general HTTP API stays on loopback 47129.
+- **Mac identity:** a persistent X25519 key pair stored in `~/Library/Application Support/LibreScreenTime/sync-state.json` (0600) with paired iPhone public keys.
+- **iPhone identity:** a persistent X25519 key pair stored in the app container `mac-sync.json` with paired Macs and synced snapshots.
+- **Pairing:** the Mac shows a single-use 6-digit code valid for 5 minutes. The iPhone derives an HMAC key from the code with HKDF-SHA256 and sends `HMAC("pair|v1|iphone|macPub|iphonePub")` with its public key. The Mac verifies it, consumes the code on any attempt, stores the iPhone public key, and returns `HMAC("pair|v1|mac|macPub|iphonePub")`. The iPhone verifies the Mac response. Both sides derive the sync key from X25519 and HKDF-SHA256 with the sorted public keys.
+- **Pull:** the iPhone sends an AES-256-GCM sealed `SyncPullPlaintext` with a random request ID, Unix timestamp, and day count to `POST /v1/sync/pull`. Authenticated additional data binds the Mac public key and iPhone public key. The Mac checks pairing, decrypts, rejects timestamps outside 300 seconds, rejects reused request IDs, builds the snapshot, and returns an AES-GCM sealed `SyncSnapshotPayload` bound to the request ID.
+- **Snapshot:** up to 14 days (default 7). The Mac rewrites its local device to `mac-<public key prefix>`. Remote devices synced to the Mac keep their UUIDs. The iPhone merges all synced Mac snapshots. When the iPhone has no own Screen Time data, `report`, App Intents, and the HTTP API answer from the synced snapshots.
+- **App Intent:** `RefreshScreenTimeSyncIntent` calls `refreshSync()` on the active provider. On iOS it discovers paired Macs, pulls, and summarizes the result. On Mac it refreshes the local snapshot. App Shortcut phrases are registered in both app targets.
+- **What is exposed in plaintext:** the Bonjour service name (Mac host name), the Mac public key, protocol version, and pairing availability. No Screen Time content.
+
 ## Query and aggregation rules
 
 - Time ranges are local calendar days for `today`, `yesterday`, and `YYYY-MM-DD`, or explicit timestamps. Samples are clipped to the range.
@@ -188,6 +201,10 @@ The iOS app uses Apple's Screen Time frameworks. Three paths exist.
 | CLI and stdio MCP use the app API first | The terminal needs no file access. Direct reads stay available for development. | A standalone CLI becomes the primary workflow. |
 | Debug sideload entitlements vs Release Family Controls | Free Personal Teams cannot sign Family Controls; paid teams can. | The owner buys a paid membership and wants Release as the default. |
 | No App Store or TestFlight build steps | The owner uses free-account sideloading. TestFlight needs a paid membership. | The owner changes distribution plans. |
+| Bonjour + app-layer encrypted HTTP for Mac to iPhone sync | Pure Swift, zero dependencies, works with a free Personal Team, and encrypts Screen Time content on public Wi-Fi without TLS certificate setup. | Remote off-LAN sync becomes required, or Apple provides a scoped local sync API. |
+| X25519 + HKDF + AES-GCM with single-use pairing code | Authenticates both sides of pairing and gives forward-secret-style per-pair keys with replay protection. CryptoKit only. | A formal audit finds a flaw in the handshake or the code is too weak for the threat model. |
+| Sync server on port 47130 with only sync routes | Keeps the general API on loopback and limits LAN exposure to encrypted endpoints. | The APIs merge behind one listener. |
+| Synced Mac data used when iPhone has no own data | Makes the free-team app useful without Family Controls. | Paid builds gain a merged multi-device view. |
 
 ## Open items
 
@@ -198,4 +215,7 @@ The iOS app uses Apple's Screen Time frameworks. Three paths exist.
 - Friendly names for synced devices on macOS. Without the optional sync folder they show as "Synced device <prefix>". A user-managed alias map would fix this.
 - Third-party iOS application names on macOS. Unknown bundle identifiers display as the identifier.
 - Threshold ladder event count and registration time at 1-minute and 5-minute steps on device.
+- Verify Mac Sync on the physical iPhone over Bonjour and on public Wi-Fi with a paired Mac. Automated tests cover crypto, replay, pairing, server routes, and NWConnection transport against a real local HTTPServer.
+- Consider merging synced Mac data into paid iPhone builds alongside own Screen Time data without double counting synced iPhone rows.
+- Consider making the sync day range configurable in the iOS UI.
 - Optional: a config file for the standalone server port and token.

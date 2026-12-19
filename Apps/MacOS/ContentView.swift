@@ -19,6 +19,7 @@ struct ContentView: View {
 					if !report.applications.isEmpty { applicationsSection(report) }
 					if !report.websites.isEmpty { websitesSection(report) }
 				}
+				syncSection
 				automationSection
 				sourcesSection
 			}
@@ -202,6 +203,72 @@ struct ContentView: View {
 		}
 	}
 
+	private var syncSection: some View {
+		VStack(alignment: .leading, spacing: 12) {
+			Text("iPhone Sync")
+				.font(.title3.bold())
+			VStack(alignment: .leading, spacing: 8) {
+				Toggle("Sync with iPhone over Bonjour (encrypted)", isOn: Binding(get: { model.syncEnabled }, set: { model.setSyncEnabled($0) }))
+				HStack(spacing: 8) {
+					Circle()
+						.fill(model.syncRunning ? Color.green : Color.secondary)
+						.frame(width: 8, height: 8)
+					Text(model.syncRunning ? "Advertising as \(model.syncServiceName) on port \(model.syncPort)" : "iPhone sync is off")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				}
+				if let syncError = model.syncError {
+					Text(syncError).foregroundStyle(.red).font(.caption)
+				}
+				Text("All sync traffic is end-to-end encrypted with X25519 key agreement and AES-GCM. The Mac serves only the encrypted sync endpoints, so pairing and sync are safe on public Wi-Fi. A pairing code is required for each iPhone.")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+					.fixedSize(horizontal: false, vertical: true)
+				if model.syncRunning {
+					if let code = model.pairingCode {
+						HStack(alignment: .center, spacing: 16) {
+							Text(code.code)
+								.font(.system(size: 36, weight: .bold, design: .monospaced))
+								.textSelection(.enabled)
+							VStack(alignment: .leading, spacing: 4) {
+								Text("Enter this code on the iPhone in Mac Sync within 5 minutes.")
+									.font(.caption)
+								Text("Expires \(code.expiresAt.formatted(date: .omitted, time: .standard)).")
+									.font(.caption)
+									.foregroundStyle(.secondary)
+								Button("Cancel") { model.cancelPairingCode() }
+							}
+						}
+						.padding(10)
+						.background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))
+						Button("New Pairing Code") { model.showPairingCode() }
+					} else {
+						Button("Show Pairing Code") { model.showPairingCode() }
+					}
+					if model.pairedPhones.isEmpty {
+						Text("No paired iPhones yet.").font(.caption).foregroundStyle(.secondary)
+					} else {
+						Text("Paired iPhones").font(.callout.weight(.semibold))
+						ForEach(model.pairedPhones) { phone in
+							HStack {
+								Image(systemName: "iphone").foregroundStyle(.secondary)
+								Text(phone.name)
+								Text("paired \(phone.pairedAt.formatted(date: .abbreviated, time: .shortened))")
+									.font(.caption)
+									.foregroundStyle(.secondary)
+								Spacer()
+								Button("Remove") { model.removePhone(phone) }
+							}
+						}
+					}
+				}
+			}
+			.padding(14)
+			.frame(maxWidth: .infinity, alignment: .leading)
+			.background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 12))
+		}
+	}
+
 	private var automationSection: some View {
 		VStack(alignment: .leading, spacing: 12) {
 			Text("Automation")
@@ -262,7 +329,7 @@ struct ContentView: View {
 			VStack(alignment: .leading, spacing: 8) {
 				Text("Apple Shortcuts")
 					.font(.headline)
-				Text("Libre Screen Time provides App Intents for Shortcuts and Siri: Check Screen Time (Boolean), Get Screen Time (minutes), and Get Screen Time Summary (text). Filter by device, applications, and websites.")
+				Text("Libre Screen Time provides App Intents for Shortcuts and Siri: Check Screen Time (Boolean), Get Screen Time (minutes), Get Screen Time Summary (text), and Refresh Screen Time Sync. Filter by device, applications, and websites.")
 				Button("Open Shortcuts") { model.openShortcuts() }
 				Text("Example: if Check Screen Time (Time Limit 2 hours) is true, turn on a Focus mode.")
 					.font(.caption)

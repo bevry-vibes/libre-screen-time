@@ -76,7 +76,16 @@ Without Data Access:
 
 ## iOS local network
 
-The iOS HTTP API is off by default. When you turn it on in Settings, iOS shows a Local Network permission prompt. The server listens while the app is open. Use a bearer token when other devices can reach the phone.
+iOS shows one Local Network permission prompt when the app first uses the network on the LAN. Libre Screen Time uses it for:
+
+- **Mac Sync:** Bonjour discovery of `_libre-screen-time._tcp` and encrypted sync requests to paired Macs.
+- **Local HTTP API:** optional. It is off by default. When you turn it on in Settings, the server listens while the app is open. Use a bearer token when other devices can reach the phone.
+
+No other iOS permission is requested. No camera, photos, or contacts.
+
+## macOS iPhone sync server
+
+The Mac app listens on port 47130 and advertises `_libre-screen-time._tcp` over Bonjour when **Sync with iPhone** is on (default). It serves only encrypted sync endpoints. macOS may show a Local Network permission prompt for Libre Screen Time; this is the only network permission the Mac app needs. All Screen Time content in sync traffic is encrypted with X25519 and AES-GCM, so the server is safe to leave on for public Wi-Fi. Pairing needs a single-use 6-digit code shown in the Mac app, valid for 5 minutes. Turn the toggle off to stop the listener and advertisement.
 
 ## summary
 
@@ -86,4 +95,5 @@ The iOS HTTP API is off by default. When you turn it on in Settings, iOS shows a
 | macOS | none for the CLI when the app API runs | CLI talks to `127.0.0.1:47129` |
 | iOS | Family Controls authorization | only when the build has the Family Controls entitlement |
 | iOS | Developer certificate trust | once per free Personal Team certificate, in Settings > General > VPN & Device Management (not Settings > VPN) |
-| iOS | Local Network | only when the user turns on the local HTTP API |
+| iOS | Local Network (includes Bonjour) | Mac Sync discovery and sync; optional local HTTP API |
+| macOS | Local Network permission (Bonjour) | iPhone sync server on port 47130; encrypted endpoints only |

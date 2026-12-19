@@ -46,17 +46,38 @@ final class IOSUsageRuntime: UsageReporting, @unchecked Sendable {
 	}
 
 	func report(for query: UsageQuery) async throws -> UsageReport {
-		guard Self.hasFamilyControlsEntitlement else {
-			throw LibreScreenTimeError.deviceAccessUnavailable("Screen Time data is unavailable in this sideload build: the Family Controls entitlement is missing. Apple does not grant Family Controls to free Personal Teams. Use the macOS app for Screen Time on this Mac, or sign with a paid Apple Developer Program team using scripts/build-ios.sh --family-controls.")
-		}
-		let status = await authorizationStatus()
 		let device = Self.localDevice()
-		if status == .approvedWithDataAccess {
-			if let report = try? await directReport(for: query, device: device) {
+		if Self.hasFamilyControlsEntitlement {
+			let status = await authorizationStatus()
+			if status == .approvedWithDataAccess, let report = try? await directReport(for: query, device: device) {
 				return report
 			}
+			if status == .approved {
+				do {
+					return try estimateReport(for: query, device: device, status: status)
+				} catch {
+					if let synced = syncedMacReport(for: query) { return synced }
+					throw error
+				}
+			}
 		}
-		return try estimateReport(for: query, device: device, status: status)
+		if let synced = syncedMacReport(for: query) {
+			return synced
+		}
+		if !Self.hasFamilyControlsEntitlement {
+			throw LibreScreenTimeError.deviceAccessUnavailable("No Screen Time data is available. This sideload build has no Family Controls entitlement. Open the Mac Sync tab to pair with the Libre Screen Time Mac app and sync encrypted macOS Screen Time data, or sign with a paid Apple Developer Program team using scripts/build-ios.sh --family-controls.")
+		}
+		return try estimateReport(for: query, device: device, status: await authorizationStatus())
+	}
+
+	func refreshSync() async throws -> SyncRefreshResult {
+		await MacSyncController.shared.refreshAll()
+	}
+
+	private func syncedMacReport(for query: UsageQuery) -> UsageReport? {
+		guard let combined = SyncedMacStore.shared.combinedSnapshot() else { return nil }
+		let source = SourceStatus(id: "mac.sync", path: SyncedMacStore.shared.url.path, available: true, readable: true, recordCount: combined.samples.count, note: "End-to-end encrypted snapshot synced from paired Macs.")
+		return UsageAnalytics.report(samples: combined.samples, devices: combined.devices, query: query, sources: [source] + combined.sources, notes: combined.notes, generatedAt: combined.generatedAt)
 	}
 
 	func devices() async throws -> [DeviceInfo] {
@@ -67,7 +88,11 @@ final class IOSUsageRuntime: UsageReporting, @unchecked Sendable {
 		let status = await authorizationStatus()
 		let ladderReached = ThresholdLadder.reachedMinutes()
 		let snapshotExists = snapshotURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+		let synced = SyncedMacStore.shared.snapshots()
+		let syncedSamples = synced.reduce(0) { $0 + $1.payload.snapshot.samples.count }
+		let syncSource = SourceStatus(id: "mac.sync", path: SyncedMacStore.shared.url.path, available: !synced.isEmpty, readable: !synced.isEmpty, recordCount: syncedSamples, note: synced.isEmpty ? "No Mac snapshots synced yet." : "Synced \(synced.count) Mac snapshot\(synced.count == 1 ? "" : "s"). Newest \(TimeSupport.iso8601(synced.first?.syncedAt ?? Date())).")
 		return [
+			syncSource,
 			SourceStatus(id: "familycontrols.entitlement", path: "com.apple.developer.family-controls", available: Self.hasFamilyControlsEntitlement, readable: Self.hasFamilyControlsEntitlement, note: Self.hasFamilyControlsEntitlement ? "Present in this build." : "Missing. Free Personal Teams cannot sign Family Controls."),
 			SourceStatus(id: "familycontrols.authorization", path: "AuthorizationCenter", available: Self.hasFamilyControlsEntitlement, readable: Self.hasFamilyControlsEntitlement && (status == .approved || status == .approvedWithDataAccess), note: Self.describe(status)),
 			SourceStatus(id: "deviceactivity.dataAccess", path: "DeviceActivityData.activityData", available: status == .approvedWithDataAccess, readable: status == .approvedWithDataAccess, note: "Exact values and filters require Data Access. Customer installs reach this status only in the EU."),
@@ -96,8 +121,25 @@ final class IOSUsageRuntime: UsageReporting, @unchecked Sendable {
 				}
 			}
 		}
+		var deviceSuggestions = [UsageSuggestion(id: device.id, name: device.name, detail: device.platform)]
+		if let combined = SyncedMacStore.shared.combinedSnapshot() {
+			for syncedDevice in combined.devices where !deviceSuggestions.contains(where: { $0.id == syncedDevice.id }) {
+				deviceSuggestions.append(UsageSuggestion(id: syncedDevice.id, name: syncedDevice.name, detail: syncedDevice.platform))
+			}
+			let knownApps = Set(apps.map(\.id))
+			for suggestion in Dictionary(grouping: combined.samples.filter { $0.kind == .application }, by: { $0.identifier }).map({ UsageSuggestion(id: $0.key, name: $0.value.compactMap(\.name).first ?? $0.key) }) where !knownApps.contains(suggestion.id) {
+				apps.append(suggestion)
+			}
+			let knownSites = Set(websites.map(\.id))
+			for sample in combined.samples where sample.kind == .website {
+				let domain = UsageAnalytics.normalizeDomainFilter(sample.identifier)
+				if !domain.isEmpty && !knownSites.contains(domain) {
+					websites.append(UsageSuggestion(id: domain, name: domain))
+				}
+			}
+		}
 		return UsageSuggestions(
-			devices: [UsageSuggestion(id: device.id, name: device.name, detail: device.platform)],
+			devices: deviceSuggestions,
 			applications: apps,
 			websites: websites
 		)

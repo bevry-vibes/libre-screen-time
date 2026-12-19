@@ -79,13 +79,18 @@ if [ "$INSTALL" = yes ]; then
 	APP="$PRODUCT_DIR/Libre Screen Time.app"
 	[ -n "$DEVICE" ] || { echo "no paired iPhone found; set DEVICE_ID" >&2; exit 1; }
 	xcrun devicectl device install app --device "$DEVICE" "$APP"
-	if ! xcrun devicectl device process launch --device "$DEVICE" com.bevry.libre-screen-time; then
+	if ! LAUNCH_OUTPUT=$(xcrun devicectl device process launch --device "$DEVICE" com.bevry.libre-screen-time 2>&1); then
+		printf '%s\n' "$LAUNCH_OUTPUT" >&2
 		echo
 		echo "The app is installed, but iOS did not launch it yet."
-		echo "On the iPhone, open Settings > General > VPN & Device Management (not the top-level Settings > VPN row)."
-		echo "Tap the Apple Development certificate, tap Trust, allow the restart, then open Libre Screen Time."
+		if printf '%s' "$LAUNCH_OUTPUT" | grep -q 'Locked'; then
+			echo "The iPhone is locked. Unlock it, then open Libre Screen Time from the home screen."
+		else
+			echo "On the iPhone, open Settings > General > VPN & Device Management (not the top-level Settings > VPN row)."
+			echo "Tap the Apple Development certificate, tap Trust, allow the restart, then open Libre Screen Time."
+		fi
 		if [ "$MODE" = "device" ]; then
-			echo "A free Personal Team build runs the app shell and shows that Screen Time needs Family Controls."
+			echo "A free Personal Team build runs the app shell and Mac Sync."
 		fi
 	fi
 fi

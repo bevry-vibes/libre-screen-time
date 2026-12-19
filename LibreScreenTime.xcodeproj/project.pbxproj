@@ -30,6 +30,7 @@
 		BF98C6BF15D577CDCD356D14 /* AppShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29260B43A3363F2C22EA7C85 /* AppShortcuts.swift */; };
 		D462DA91B690A36A94C990D2 /* IOSUsageRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = B844A837BBDA182B7A976B4C /* IOSUsageRuntime.swift */; };
 		DF54F0E0FF929F457E930319 /* LibreScreenTimeReport.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 22830604E1A8F08E0A756349 /* LibreScreenTimeReport.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		FCCB1549F9E9A4ED03F8B4C8 /* MacSyncController.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED5B144477E21CCE14CF2E19 /* MacSyncController.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -88,6 +89,7 @@
 		DAE0BCBDF684860ED2122F63 /* LibreScreenTimeMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibreScreenTimeMacApp.swift; sourceTree = "<group>"; };
 		DC214BE038FDD1D06F03D6E5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		DE3558C83F677C5574933B37 /* DeviceActivityReportContext+Today.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DeviceActivityReportContext+Today.swift"; sourceTree = "<group>"; };
+		ED5B144477E21CCE14CF2E19 /* MacSyncController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSyncController.swift; sourceTree = "<group>"; };
 		F86A87E4572D5ABEDF8A5C76 /* LibreScreenTimeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibreScreenTimeApp.swift; sourceTree = "<group>"; };
 		FD004180CC5DAA75739074D1 /* LibreScreenTimeIOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = LibreScreenTimeIOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -183,6 +185,7 @@
 				239B568B7F8C20B27FC32DE0 /* DeviceActivityReportContext.swift */,
 				B844A837BBDA182B7A976B4C /* IOSUsageRuntime.swift */,
 				F86A87E4572D5ABEDF8A5C76 /* LibreScreenTimeApp.swift */,
+				ED5B144477E21CCE14CF2E19 /* MacSyncController.swift */,
 				8B16ECDF24AFBD1CAD883F50 /* RootView.swift */,
 			);
 			path = IOS;
@@ -399,6 +402,7 @@
 				417CD97942766EFD89C70B41 /* DeviceActivityReportContext.swift in Sources */,
 				D462DA91B690A36A94C990D2 /* IOSUsageRuntime.swift in Sources */,
 				2B7349446211E5A8C175C0C3 /* LibreScreenTimeApp.swift in Sources */,
+				FCCB1549F9E9A4ED03F8B4C8 /* MacSyncController.swift in Sources */,
 				A8D5F4026A014C3C6BB084FF /* RootView.swift in Sources */,
 				47AEE9DC5B2458318FEE0C04 /* ThresholdLadder.swift in Sources */,
 			);
@@ -514,7 +518,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 0.2.1;
+				MARKETING_VERSION = 0.3.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -622,7 +626,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 0.2.1;
+				MARKETING_VERSION = 0.3.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

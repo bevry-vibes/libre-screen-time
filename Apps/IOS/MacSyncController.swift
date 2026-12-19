@@ -1,0 +1,133 @@
+import Foundation
+import UIKit
+import Network
+import SwiftUI
+import LibreScreenTimeCore
+
+@MainActor
+final class MacSyncController: ObservableObject {
+	static let shared = MacSyncController()
+
+	@Published var pairedMacs: [PairedMac] = []
+	@Published var snapshots: [SyncedMacSnapshot] = []
+	@Published var discovered: [DiscoveredMac] = []
+	@Published var isDiscovering = false
+	@Published var isSyncing = false
+	@Published var statusMessage: String?
+
+	private let store = SyncedMacStore.shared
+
+	private init() {
+		reload()
+	}
+
+	func reload() {
+		pairedMacs = store.pairedMacs()
+		snapshots = store.snapshots()
+	}
+
+	func discover() async {
+		isDiscovering = true
+		statusMessage = nil
+		let found = await BonjourSyncBrowser().discover(timeout: 3)
+		discovered = found
+		isDiscovering = false
+		if found.isEmpty {
+			statusMessage = "No Macs found. Turn on iPhone Sync in the Mac app, show a pairing code, keep both devices on the same Wi-Fi, and try again."
+		}
+	}
+
+	func pair(discovered mac: DiscoveredMac, code: String) async {
+		let transport = NWConnectionSyncTransport(endpoint: mac.endpoint, timeout: 8)
+		await pair(transport: transport, code: code, macName: mac.name, manualAddress: nil)
+	}
+
+	func pairManual(address: String, code: String) async {
+		let cleaned = address.trimmingCharacters(in: .whitespacesAndNewlines)
+			.replacingOccurrences(of: "http://", with: "")
+			.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+		guard !cleaned.isEmpty, let url = URL(string: "http://" + cleaned) else {
+			statusMessage = "Enter the Mac address as host:port."
+			return
+		}
+		await pair(transport: URLSessionSyncTransport(baseURL: url, timeout: 8), code: code, macName: "Mac at " + cleaned, manualAddress: cleaned)
+	}
+
+	private func pair(transport: any SyncTransport, code: String, macName: String, manualAddress: String?) async {
+		isSyncing = true
+		defer { isSyncing = false }
+		do {
+			let client = SyncHTTPClient(transport: transport)
+			let paired = try await client.pair(code: code, iphoneIdentity: store.identity(), iphoneName: UIDevice.current.name, macName: macName, manualAddress: manualAddress)
+			store.upsertPaired(paired)
+			reload()
+			do {
+				_ = try await pull(mac: paired, transport: transport)
+				statusMessage = "Paired with \(macName) and synced today's Screen Time data."
+			} catch {
+				statusMessage = "Paired with \(macName), but the first sync failed: \(error.localizedDescription)"
+			}
+		} catch {
+			statusMessage = "Pairing failed: \(error.localizedDescription)"
+		}
+	}
+
+	private func pull(mac: PairedMac, transport: any SyncTransport) async throws -> SyncRefreshResult {
+		let client = SyncHTTPClient(transport: transport)
+		let payload = try await client.pull(macPublicKey: mac.macPublicKey, iphoneIdentity: store.identity(), days: 7, now: Date())
+		let syncedAt = Date()
+		let snapshot = SyncedMacSnapshot(macPublicKey: mac.macPublicKey, macName: payload.macName, syncedAt: syncedAt, payload: payload)
+		store.upsertSnapshot(snapshot)
+		reload()
+		return SyncRefreshResult(syncedMacs: 1, message: "Synced from \(payload.macName).", syncedAt: syncedAt)
+	}
+
+	func refreshAll() async -> SyncRefreshResult {
+		isSyncing = true
+		defer { isSyncing = false }
+		let macs = store.pairedMacs()
+		guard !macs.isEmpty else {
+			let message = "No Macs are paired. Open the Mac Sync tab and pair with your Mac."
+			statusMessage = message
+			return SyncRefreshResult(syncedMacs: 0, message: message, syncedAt: nil)
+		}
+		let found = await BonjourSyncBrowser().discover(timeout: 3)
+		var synced = 0
+		var names: [String] = []
+		var errors: [String] = []
+		for mac in macs {
+			do {
+				let transport: any SyncTransport
+				if let match = found.first(where: { $0.info.publicKey == mac.macPublicKey }) {
+					transport = NWConnectionSyncTransport(endpoint: match.endpoint, timeout: 8)
+				} else if let address = mac.manualAddress, let url = URL(string: "http://" + address) {
+					transport = URLSessionSyncTransport(baseURL: url, timeout: 8)
+				} else {
+					errors.append("\(mac.name): not found on this network.")
+					continue
+				}
+				_ = try await pull(mac: mac, transport: transport)
+				synced += 1
+				names.append(mac.name)
+			} catch {
+				errors.append("\(mac.name): \(error.localizedDescription)")
+			}
+		}
+		let message: String
+		if synced > 0 && errors.isEmpty {
+			message = "Synced \(synced) Mac\(synced == 1 ? "" : "s"): \(names.joined(separator: ", "))."
+		} else if synced > 0 {
+			message = "Synced \(synced) Mac\(synced == 1 ? "" : "s"). " + errors.joined(separator: " ")
+		} else {
+			message = errors.isEmpty ? "No Macs were synced." : errors.joined(separator: " ")
+		}
+		statusMessage = message
+		return SyncRefreshResult(syncedMacs: synced, message: message, syncedAt: synced > 0 ? Date() : nil, errors: errors.isEmpty ? nil : errors)
+	}
+
+	func remove(_ mac: PairedMac) {
+		store.removePaired(macPublicKey: mac.macPublicKey)
+		reload()
+		statusMessage = "Removed \(mac.name)."
+	}
+}

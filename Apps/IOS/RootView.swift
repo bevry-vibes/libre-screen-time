@@ -9,6 +9,8 @@ struct RootView: View {
 		TabView {
 			TodayTab()
 				.tabItem { Label("Today", systemImage: "hourglass") }
+			MacSyncTab()
+				.tabItem { Label("Mac Sync", systemImage: "laptopcomputer.and.iphone") }
 			SettingsTab()
 				.tabItem { Label("Settings", systemImage: "gearshape") }
 		}
@@ -23,6 +25,7 @@ struct TodayTab: View {
 	@State private var ladderReached = ThresholdLadder.reachedMinutes()
 	@State private var ladderRegistered = ThresholdLadder.isRegistered()
 	private let hasEntitlement = IOSUsageRuntime.hasFamilyControlsEntitlement
+	@StateObject private var sync = MacSyncController.shared
 
 	private var todayInterval: DateInterval {
 		let calendar = Calendar.current
@@ -35,6 +38,10 @@ struct TodayTab: View {
 			ScrollView {
 				VStack(alignment: .leading, spacing: 18) {
 					authorizationCard
+
+					if !(hasEntitlement && (center.authorizationStatus == .approved || center.authorizationStatus == .approvedWithDataAccess)), let combined = SyncedMacStore.shared.combinedSnapshot() {
+						syncedMacCard(combined)
+					}
 
 					if hasEntitlement && (center.authorizationStatus == .approved || center.authorizationStatus == .approvedWithDataAccess) {
 						VStack(alignment: .leading, spacing: 8) {
@@ -114,6 +121,64 @@ struct TodayTab: View {
 		.padding(14)
 		.frame(maxWidth: .infinity, alignment: .leading)
 		.background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+	}
+
+	private func syncedMacCard(_ combined: SyncedMacStore.Combined) -> some View {
+		let now = Date()
+		let start = Calendar.current.startOfDay(for: now)
+		let report = UsageAnalytics.report(samples: combined.samples, devices: combined.devices, query: UsageQuery(start: start, end: max(now, start)), notes: combined.notes, generatedAt: combined.generatedAt)
+		return VStack(alignment: .leading, spacing: 10) {
+			HStack {
+				Text("Synced from Mac")
+					.font(.headline)
+				Spacer()
+				if sync.isSyncing { ProgressView() }
+				Button("Refresh") { Task { _ = await sync.refreshAll() } }
+					.font(.caption)
+					.disabled(sync.isSyncing)
+			}
+			HStack(alignment: .firstTextBaseline, spacing: 8) {
+				Text(formatDuration(report.totalSeconds))
+					.font(.system(size: 32, weight: .bold, design: .rounded))
+					.monospacedDigit()
+				Text("today").font(.caption).foregroundStyle(.secondary)
+			}
+			ForEach(report.devices) { device in
+				HStack {
+					Image(systemName: device.platform == "macOS" ? "laptopcomputer" : "iphone").foregroundStyle(.secondary)
+					Text(device.deviceName)
+					Spacer()
+					Text(formatDuration(device.seconds)).monospacedDigit()
+				}
+				.font(.subheadline)
+			}
+			if !report.applications.isEmpty {
+				Divider()
+				ForEach(report.applications.prefix(5)) { item in
+					HStack {
+						Text(item.name).lineLimit(1)
+						Spacer()
+						Text(formatDuration(item.seconds)).monospacedDigit()
+					}
+					.font(.caption)
+				}
+			}
+			let latest = combined.generatedAt
+			Text("Last synced \(latest.formatted(date: .abbreviated, time: .shortened)). Data stays encrypted in transit.")
+				.font(.caption2)
+				.foregroundStyle(.secondary)
+		}
+		.padding(14)
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+	}
+
+	private func formatDuration(_ seconds: Double) -> String {
+		let total = Int(max(0, seconds).rounded())
+		let hours = total / 3600
+		let minutes = (total % 3600) / 60
+		if hours > 0 { return "\(hours)h \(String(format: "%02d", minutes))m" }
+		return "\(minutes)m"
 	}
 
 	private var thresholdCard: some View {
@@ -297,6 +362,132 @@ struct SettingsTab: View {
 			.task {
 				statuses = await IOSUsageRuntime.shared.status()
 			}
+		}
+	}
+}
+
+struct MacSyncTab: View {
+	@StateObject private var controller = MacSyncController.shared
+	@State private var pairingTarget: DiscoveredMac?
+	@State private var pairingCode = ""
+	@State private var manualAddress = ""
+	@State private var manualCode = ""
+
+	var body: some View {
+		NavigationStack {
+			Form {
+				Section("Paired Macs") {
+					if controller.pairedMacs.isEmpty {
+						Text("No paired Macs yet. Turn on iPhone Sync in the Libre Screen Time Mac app, click Show Pairing Code, then find and pair the Mac here.")
+							.font(.caption)
+							.foregroundStyle(.secondary)
+					}
+					ForEach(controller.pairedMacs) { mac in
+						HStack(alignment: .center) {
+							VStack(alignment: .leading, spacing: 2) {
+								Text(mac.name)
+								Text(mac.lastSyncedAt.map { "Last synced \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Not synced yet")
+									.font(.caption)
+									.foregroundStyle(.secondary)
+								if let address = mac.manualAddress {
+									Text(address).font(.caption2.monospaced()).foregroundStyle(.secondary)
+								}
+							}
+							Spacer()
+							Button("Remove", role: .destructive) { controller.remove(mac) }
+								.font(.caption)
+						}
+					}
+					Button {
+						Task { _ = await controller.refreshAll() }
+					} label: {
+						HStack(spacing: 8) {
+							if controller.isSyncing { ProgressView() }
+							Text("Refresh Sync")
+						}
+					}
+					.disabled(controller.pairedMacs.isEmpty || controller.isSyncing)
+				}
+
+				Section("Find a Mac on This Network") {
+					Button {
+						Task { await controller.discover() }
+					} label: {
+						HStack(spacing: 8) {
+							if controller.isDiscovering { ProgressView() }
+							Text("Find Macs")
+						}
+					}
+					.disabled(controller.isDiscovering)
+					ForEach(controller.discovered, id: \.id) { mac in
+						HStack {
+							VStack(alignment: .leading, spacing: 2) {
+								Text(mac.name)
+								Text(mac.info.pairingAvailable ? "Ready to pair" : "Show a pairing code on the Mac first")
+									.font(.caption)
+									.foregroundStyle(mac.info.pairingAvailable ? Color.secondary : Color.orange)
+							}
+							Spacer()
+							Button("Pair") {
+								pairingCode = ""
+								pairingTarget = mac
+							}
+							.disabled(!mac.info.pairingAvailable || controller.isSyncing)
+						}
+					}
+				}
+
+				Section("Pair Manually") {
+					TextField("Mac address (host:port)", text: $manualAddress)
+						.textInputAutocapitalization(.never)
+						.autocorrectionDisabled()
+					TextField("6-digit pairing code", text: $manualCode)
+						.keyboardType(.numberPad)
+					Button("Pair Manually") {
+						let address = manualAddress
+						let code = manualCode
+						Task {
+							await controller.pairManual(address: address, code: code)
+							manualCode = ""
+						}
+					}
+					.disabled(manualAddress.isEmpty || manualCode.isEmpty || controller.isSyncing)
+					Text("Use this when Bonjour is blocked on the network. Enter the Mac IP address and port \(LibreScreenTimeVersion.defaultSyncPort), for example 192.168.1.20:\(LibreScreenTimeVersion.defaultSyncPort).")
+						.font(.caption2)
+						.foregroundStyle(.secondary)
+				}
+
+				Section("Encryption") {
+					Text("All sync traffic is end-to-end encrypted with X25519 key agreement and AES-GCM. The Mac serves only encrypted sync endpoints, so pairing and sync are safe on public Wi-Fi. Bonjour reveals the Mac service name on the local network.")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				}
+
+				if let message = controller.statusMessage {
+					Section {
+						Text(message)
+							.font(.caption)
+							.foregroundStyle(.secondary)
+					}
+				}
+			}
+			.navigationTitle("Mac Sync")
+			.alert("Enter Pairing Code", isPresented: Binding(get: { pairingTarget != nil }, set: { if !$0 { pairingTarget = nil } })) {
+				TextField("6-digit code", text: $pairingCode)
+					.keyboardType(.numberPad)
+				Button("Pair") {
+					let target = pairingTarget
+					let code = pairingCode
+					pairingTarget = nil
+					if let target {
+						Task { await controller.pair(discovered: target, code: code) }
+					}
+				}
+				Button("Cancel", role: .cancel) { pairingTarget = nil }
+			} message: {
+				Text("Enter the 6-digit code shown in the Libre Screen Time Mac app.")
+			}
+			.onAppear { controller.reload() }
 		}
 	}
 }

@@ -297,6 +297,14 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 		return UsageSnapshotFile(generatedAt: now(), samples: collection.samples, devices: collection.devices, sources: collection.sources, notes: collection.notes)
 	}
 
+	public func refreshSync() async throws -> SyncRefreshResult {
+		let current = now()
+		let query = UsageQuery.today(now: current)
+		let snapshot = try makeSnapshot(in: DateInterval(start: query.start, end: query.end))
+		try SnapshotStore.write(snapshot, to: LibreScreenTimePaths.defaultSnapshotURL())
+		return SyncRefreshResult(syncedMacs: 0, message: "Local Screen Time snapshot refreshed with \(snapshot.samples.count) samples.", syncedAt: current)
+	}
+
 	public func installedApplications() -> [UsageSuggestion] {
 		let fileManager = FileManager.default
 		let directories = [

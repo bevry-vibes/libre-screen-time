@@ -23,19 +23,70 @@ final class AppModel: ObservableObject {
 	@Published var serverToken: String {
 		didSet { UserDefaults.standard.set(serverToken, forKey: "serverToken") }
 	}
+	@Published var syncEnabled: Bool {
+		didSet { UserDefaults.standard.set(syncEnabled, forKey: "syncEnabled") }
+	}
+	@Published var syncRunning = false
+	@Published var syncError: String?
+	@Published var pairingCode: PairingCodeInfo?
+	@Published var pairedPhones: [PairedPhone] = []
+
+	let syncPort = SyncCrypto.syncPort
+	let syncServiceName: String
 
 	private let service = MacUsageService()
+	private let syncService: MacSyncService
 	private var server: HTTPServer?
+	private var syncServer: HTTPServer?
 	private var didBootstrap = false
+	private var syncTimer: Timer?
 
 	init() {
-		serverPort = UserDefaults.standard.string(forKey: "serverPort") ?? String(LibreScreenTimeVersion.defaultHTTPPort)
-		serverToken = UserDefaults.standard.string(forKey: "serverToken") ?? ""
-		if let saved = UserDefaults.standard.object(forKey: "serverEnabled") as? Bool {
-			serverEnabled = saved
-		} else {
-			serverEnabled = true
-		}
+		let savedPort = UserDefaults.standard.string(forKey: "serverPort") ?? String(LibreScreenTimeVersion.defaultHTTPPort)
+		let savedToken = UserDefaults.standard.string(forKey: "serverToken") ?? ""
+		let savedServerEnabled = (UserDefaults.standard.object(forKey: "serverEnabled") as? Bool) ?? true
+		let savedSyncEnabled = (UserDefaults.standard.object(forKey: "syncEnabled") as? Bool) ?? true
+		let hostName = Host.current().localizedName ?? "Mac"
+		let usageService = MacUsageService()
+		self.serverPort = savedPort
+		self.serverToken = savedToken
+		self.serverEnabled = savedServerEnabled
+		self.syncEnabled = savedSyncEnabled
+		self.syncServiceName = "Libre Screen Time - \(hostName)"
+		self.syncService = MacSyncService(
+			stateURL: LibreScreenTimePaths.applicationSupportDirectory().appendingPathComponent("sync-state.json"),
+			snapshotProvider: { days, macPublicKey in
+				let current = Date()
+				let calendar = Calendar.current
+				let clampedDays = max(1, min(days, SyncCrypto.maxDays))
+				let start = calendar.startOfDay(for: calendar.date(byAdding: .day, value: -(clampedDays - 1), to: current) ?? current)
+				let collection = try usageService.collect(in: DateInterval(start: start, end: current))
+				let macDeviceID = "mac-" + String(macPublicKey.filter { $0.isLetter || $0.isNumber }.prefix(8))
+				let localName = Host.current().localizedName ?? "Mac"
+				var samples = collection.samples
+				for index in samples.indices where samples[index].deviceID == DeviceInfo.localID {
+					samples[index].deviceID = macDeviceID
+					samples[index].deviceName = localName
+					samples[index].deviceModel = "Mac"
+				}
+				var devices = collection.devices.map { device -> DeviceInfo in
+					if device.id == DeviceInfo.localID {
+						return DeviceInfo(id: macDeviceID, name: localName, model: "Mac", platform: "macOS", isLocal: false)
+					}
+					return device
+				}
+				if !devices.contains(where: { $0.id == macDeviceID }) {
+					devices.insert(DeviceInfo(id: macDeviceID, name: localName, model: "Mac", platform: "macOS", isLocal: false), at: 0)
+				}
+				let snapshot = UsageSnapshotFile(generatedAt: current, samples: samples, devices: devices, sources: collection.sources, notes: collection.notes)
+				return SyncSnapshotPayload(generatedAt: current, macDeviceID: macDeviceID, macName: localName, snapshot: snapshot)
+			}
+		)
+		self.pairedPhones = syncService.phones()
+	}
+
+	isolated deinit {
+		syncTimer?.invalidate()
 	}
 
 	var menuBarTitle: String {
@@ -81,6 +132,9 @@ final class AppModel: ObservableObject {
 		if serverEnabled && !serverRunning {
 			startServer()
 		}
+		if syncEnabled && !syncRunning {
+			startSyncServer()
+		}
 	}
 
 	func refresh() async {
@@ -105,6 +159,8 @@ final class AppModel: ObservableObject {
 			self.sources = await service.status()
 		}
 		folders = MacPermissions.folders()
+		pairedPhones = syncService.phones()
+		refreshPairingState()
 	}
 
 	func setServerEnabled(_ enabled: Bool) {
@@ -141,6 +197,80 @@ final class AppModel: ObservableObject {
 		server?.stop()
 		server = nil
 		serverRunning = false
+	}
+
+	func setSyncEnabled(_ enabled: Bool) {
+		syncEnabled = enabled
+		if enabled {
+			startSyncServer()
+		} else {
+			stopSyncServer()
+		}
+	}
+
+	func startSyncServer() {
+		stopSyncServer()
+		syncError = nil
+		let syncService = self.syncService
+		let server = HTTPServer(
+			handler: { request in await syncService.respond(to: request) },
+			host: "0.0.0.0",
+			port: syncPort,
+			bonjourServiceName: syncServiceName
+		)
+		do {
+			try server.start()
+			self.syncServer = server
+			syncRunning = true
+			pairedPhones = syncService.phones()
+		} catch {
+			syncError = error.localizedDescription
+			syncRunning = false
+		}
+	}
+
+	func stopSyncServer() {
+		syncServer?.stop()
+		syncServer = nil
+		syncRunning = false
+		pairingCode = nil
+		syncService.cancelPairing()
+		if let syncTimer {
+			syncTimer.invalidate()
+			self.syncTimer = nil
+		}
+	}
+
+	func showPairingCode() {
+		pairingCode = syncService.startPairing()
+		pairedPhones = syncService.phones()
+		syncTimer?.invalidate()
+		syncTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+			Task { @MainActor in
+				self?.refreshPairingState()
+			}
+		}
+	}
+
+	func cancelPairingCode() {
+		syncService.cancelPairing()
+		pairingCode = nil
+		syncTimer?.invalidate()
+		syncTimer = nil
+	}
+
+	func refreshPairingState() {
+		pairedPhones = syncService.phones()
+		if let code = pairingCode, code.expiresAt <= Date() {
+			pairingCode = nil
+			syncTimer?.invalidate()
+			syncTimer = nil
+		}
+	}
+
+	func removePhone(_ phone: PairedPhone) {
+		syncService.removePhone(iphonePublicKey: phone.iphonePublicKey)
+		pairedPhones = syncService.phones()
 	}
 
 	func openFullDiskAccessSettings() {

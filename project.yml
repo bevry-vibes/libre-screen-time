@@ -15,7 +15,7 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.2.1"
+    MARKETING_VERSION: "0.3.0"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Manual
@@ -46,6 +46,9 @@ targets:
         LSUIElement: true
         NSHighResolutionCapable: true
         NSPrincipalClass: NSApplication
+        NSLocalNetworkUsageDescription: "Libre Screen Time advertises an encrypted sync service on your local network for your paired iPhone."
+        NSBonjourServices:
+          - _libre-screen-time._tcp
         NSHumanReadableCopyright: "Copyright © 2026 Benjamin Lupton. Licensed under RPL-1.5."
     settings:
       base:
@@ -88,7 +91,9 @@ targets:
         LSMinimumSystemVersion: "27.0"
         ITSAppUsesNonExemptEncryption: false
         NSFamilyControlsUsageDescription: "Libre Screen Time reads Screen Time usage to show your activity report and answer Shortcuts checks."
-        NSLocalNetworkUsageDescription: "Libre Screen Time can serve a local HTTP API for automations on your local network."
+        NSLocalNetworkUsageDescription: "Libre Screen Time syncs encrypted Screen Time snapshots with your paired Mac on the local network, and can serve a local HTTP API when you enable it."
+        NSBonjourServices:
+          - _libre-screen-time._tcp
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

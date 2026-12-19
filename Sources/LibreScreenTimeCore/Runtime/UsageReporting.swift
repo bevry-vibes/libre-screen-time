@@ -5,9 +5,14 @@ public protocol UsageReporting: Sendable {
 	func devices() async throws -> [DeviceInfo]
 	func status() async -> [SourceStatus]
 	func suggestions() async -> UsageSuggestions
+	func refreshSync() async throws -> SyncRefreshResult
 }
 
 public extension UsageReporting {
+	func refreshSync() async throws -> SyncRefreshResult {
+		SyncRefreshResult(syncedMacs: 0, message: "Sync refresh is not available on this device.", syncedAt: nil)
+	}
+
 	func suggestions() async -> UsageSuggestions {
 		let devicesList = (try? await devices()) ?? []
 		return UsageSuggestions(devices: devicesList.map { UsageSuggestion(id: $0.id, name: $0.name, detail: $0.platform) })

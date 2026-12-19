@@ -29,5 +29,14 @@ struct LibreScreenTimeAppShortcuts: AppShortcutsProvider {
 			shortTitle: "Get Screen Time Summary",
 			systemImageName: "doc.text.magnifyingglass"
 		)
+		AppShortcut(
+			intent: RefreshScreenTimeSyncIntent(),
+			phrases: [
+				"Refresh my screen time sync in \(.applicationName)",
+				"Sync my screen time in \(.applicationName)",
+			],
+			shortTitle: "Refresh Screen Time Sync",
+			systemImageName: "arrow.triangle.2.circlepath"
+		)
 	}
 }

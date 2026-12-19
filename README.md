@@ -2,7 +2,7 @@
 
 Read macOS and iOS Screen Time, and expose it to a CLI, an MCP server, a local HTTP API, and Apple Shortcuts.
 
-**Status:** early release 0.2.1. Tested on macOS 27.3. The iOS app compiles for iOS 27 and includes both Screen Time extensions. Device sideloading with a free Personal Team runs the app shell; iPhone Screen Time data needs the Family Controls entitlement.
+**Status:** early release 0.3.0. Tested on macOS 27.3. The iOS app compiles for iOS 27 and includes both Screen Time extensions. A free Personal Team sideload runs the app shell, Mac Sync, and App Intents over synced macOS data; iPhone Screen Time data needs the Family Controls entitlement.
 
 Libre Screen Time is a pure Swift app and library. All data stays on your devices. It has no accounts, no telemetry, and no network upload.
 
@@ -11,7 +11,8 @@ Libre Screen Time is a pure Swift app and library. All data stays on your device
 - Reads Screen Time on this Mac from the local Biome streams and the `knowledgeC.db` database.
 - Reads application usage synced from other devices on the same Apple Account, such as your iPhone.
 - Provides a macOS menu-bar app and dashboard that holds the folder grants and serves the HTTP API and MCP endpoint in the app process.
-- Provides an iOS app with a Screen Time report extension, a threshold monitor extension, and App Intents.
+- Syncs encrypted macOS Screen Time snapshots to a paired iPhone over Bonjour on the local network. The sync uses X25519 key agreement and AES-GCM, so it is safe on public Wi-Fi.
+- Provides an iOS app with Mac Sync, a Screen Time report extension, a threshold monitor extension, and App Intents.
 - Exposes usage through:
   - a CLI: `libre-screen-time`
   - an MCP server over standard input and output, and over HTTP at `POST /mcp`
@@ -71,6 +72,7 @@ Libre Screen Time provides three App Intents for Shortcuts and Siri on macOS and
 | Check Screen Time | boolean | Check whether Screen Time today is more than a time limit |
 | Get Screen Time | integer minutes | Get the total for today in minutes |
 | Get Screen Time Summary | text | Get a readable summary of today |
+| Refresh Screen Time Sync | text | Pull the latest encrypted snapshot from paired Macs on iPhone, or refresh the local snapshot on Mac |
 
 Each intent accepts these filters:
 
@@ -86,7 +88,20 @@ Example Shortcut:
 2. Add an **If** action that tests the result.
 3. If the result is true, turn on a Focus mode or show a notification.
 
-On macOS, the intents read exact local data and synced device data. On iOS, the intents read exact data when Data Access is active. Without Data Access, the intents answer from the DeviceActivity threshold ladder, which is an estimate with a configurable step, 5 minutes by default. See [docs/shortcuts.md](docs/shortcuts.md) and [docs/ios.md](docs/ios.md).
+On macOS, the intents read exact local data and synced device data. On iOS, the intents read exact data when Data Access is active. Without Data Access, the intents answer from the DeviceActivity threshold ladder, or from synced Mac snapshots when a Mac is paired. The threshold ladder is an estimate with a configurable step, 5 minutes by default. See [docs/shortcuts.md](docs/shortcuts.md) and [docs/ios.md](docs/ios.md).
+
+## Mac to iPhone sync
+
+The Mac app can sync encrypted Screen Time snapshots to the iPhone over Bonjour on the local network. This gives the free-team iOS app real Screen Time data from the Mac and from devices synced to the Mac.
+
+1. In the Mac app's **iPhone Sync** section, keep **Sync with iPhone over Bonjour (encrypted)** on and click **Show Pairing Code**. The Mac shows a 6-digit code for 5 minutes and advertises `_libre-screen-time._tcp` on port 47130. Approve the macOS Local Network prompt if it appears.
+2. On the iPhone, open the **Mac Sync** tab, tap **Find Macs**, then **Pair** beside the Mac and enter the code. If Bonjour is blocked, enter the Mac address and port manually.
+3. The iPhone pulls an encrypted snapshot of the last 7 days. The Today tab shows the synced Mac data, and App Intents and the HTTP API answer from it.
+4. Refresh from the **Mac Sync** tab or with the **Refresh Screen Time Sync** App Intent (also an App Shortcut phrase).
+
+Encryption: pairing and sync use X25519 key agreement and AES-GCM with per-request nonces, authenticated additional data, timestamps, and replay rejection. The Mac sync server serves only `/v1/sync/info`, `/v1/sync/pair`, and `/v1/sync/pull`; Screen Time data never crosses the network in plaintext. The pairing code is single-use and expires after 5 minutes. Bonjour exposes the service name on the local network, and public Wi-Fi users can see that encrypted sync traffic exists.
+
+Limits: the Mac app must run, and both devices must reach each other on the same LAN (or use the manual address). Sync runs when the iPhone app refreshes in the foreground or when the Refresh Screen Time Sync intent runs. Shortcuts use the last synced snapshot and show its sync time. Paired iPhone data in the Mac snapshot is included as a synced device.
 
 ## CLI
 
@@ -163,7 +178,7 @@ Read [docs/http-api.md](docs/http-api.md) for routes, parameters, and response s
 
 ## iOS app and free vs paid accounts
 
-The iOS app has three targets: `Libre Screen Time`, `LibreScreenTimeReport`, and `LibreScreenTimeMonitor`.
+The iOS app has three targets: `Libre Screen Time`, `LibreScreenTimeReport`, and `LibreScreenTimeMonitor`. It has three tabs: Today, Mac Sync, and Settings.
 
 Apple rules from the Screen Time frameworks:
 
@@ -176,7 +191,7 @@ Build modes:
 | command | configuration | entitlements | use |
 | --- | --- | --- | --- |
 | `scripts/build-ios.sh` | Debug | none, unsigned | Simulator compile check |
-| `scripts/build-ios.sh --device` | Debug | none | Free Personal Team sideload. Free teams cannot sign App Groups or Family Controls. Runs the app shell, settings, App Intents, and HTTP API, with a clear message that Screen Time needs Family Controls. |
+| `scripts/build-ios.sh --device` | Debug | none | Free Personal Team sideload. Runs the app shell, Mac Sync, settings, App Intents, and HTTP API. Shows synced Mac Screen Time data. iPhone's own Screen Time data needs Family Controls. |
 | `scripts/build-ios.sh --family-controls` | Release | Family Controls and App Group | Paid team sideload with Screen Time report, threshold ladder, and intents |
 
 For device builds, enable Developer Mode on the iPhone first: Settings > Privacy & Security > Developer Mode. Then connect the iPhone, trust the computer, and run one of the device commands. Add `--install` to install and launch on the connected iPhone. For a free Personal Team build, open Settings > General > VPN & Device Management on the iPhone (not the top-level Settings > VPN row), select the Apple Development certificate, and tap Trust before the first launch.

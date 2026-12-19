@@ -10,6 +10,18 @@ The HTTP API exposes Screen Time over HTTP on the local machine.
 
 Change the port or token in the app's Automation section. `libre-screen-time serve` runs a standalone server from a terminal process; that process uses the file access of its parent. The iOS app can run the same server while the app is open. The iOS server binds all local interfaces and shows a local network permission prompt.
 
+## iPhone sync server
+
+The Mac app also runs a separate local-network listener on port 47130 when **Sync with iPhone** is on. It advertises `_libre-screen-time._tcp` over Bonjour and serves only encrypted sync routes:
+
+| method | path | purpose |
+| --- | --- | --- |
+| GET | `/v1/sync/info` | Protocol version, Mac X25519 public key, and pairing availability. No user data. |
+| POST | `/v1/sync/pair` | Pair an iPhone with a single-use 6-digit code. Authenticated with HMAC-SHA256. |
+| POST | `/v1/sync/pull` | Pull an encrypted Screen Time snapshot (AES-GCM, X25519 shared key, replay check). |
+
+All Screen Time content is end-to-end encrypted. The sync listener rejects other paths. Do not expose port 47130 to the internet. See [ios.md](ios.md) for the protocol details.
+
 ## routes
 
 | method | path | purpose |

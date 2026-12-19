@@ -2,16 +2,24 @@ import Foundation
 import Network
 
 public final class HTTPServer: @unchecked Sendable {
-	public let router: HTTPRouter
+	private let respondHandler: @Sendable (HTTPRequest) async -> HTTPResponse
 	public let host: String
 	public let port: UInt16
+	public let bonjourServiceName: String?
+	public let bonjourServiceType: String
 	private let queue = DispatchQueue(label: "libre-screen-time.http-server")
 	private var listener: NWListener?
 
-	public init(router: HTTPRouter, host: String = "127.0.0.1", port: UInt16 = UInt16(LibreScreenTimeVersion.defaultHTTPPort)) {
-		self.router = router
+	public convenience init(router: HTTPRouter, host: String = "127.0.0.1", port: UInt16 = UInt16(LibreScreenTimeVersion.defaultHTTPPort)) {
+		self.init(handler: { await router.respond(to: $0) }, host: host, port: port)
+	}
+
+	public init(handler: @escaping @Sendable (HTTPRequest) async -> HTTPResponse, host: String = "127.0.0.1", port: UInt16 = UInt16(LibreScreenTimeVersion.defaultHTTPPort), bonjourServiceName: String? = nil, bonjourServiceType: String = SyncCrypto.serviceType) {
+		self.respondHandler = handler
 		self.host = host
 		self.port = port
+		self.bonjourServiceName = bonjourServiceName
+		self.bonjourServiceType = bonjourServiceType
 	}
 
 	public func start() throws {
@@ -33,6 +41,9 @@ public final class HTTPServer: @unchecked Sendable {
 			}
 		} catch {
 			throw LibreScreenTimeError.serverFailure(error.localizedDescription)
+		}
+		if let bonjourServiceName {
+			listener.service = NWListener.Service(name: bonjourServiceName, type: bonjourServiceType)
 		}
 		listener.newConnectionHandler = { [weak self] connection in
 			self?.handle(connection)
@@ -91,7 +102,7 @@ public final class HTTPServer: @unchecked Sendable {
 					let (path, query) = HTTPResponse.parseTarget(parsed.target)
 					let request = HTTPRequest(method: parsed.method, path: path, query: query, headers: parsed.headers, body: body)
 					Task {
-						let response = await self.router.respond(to: request)
+						let response = await self.respondHandler(request)
 						connection.send(content: response.serialized(), completion: .contentProcessed { _ in connection.cancel() })
 					}
 					return

@@ -28,6 +28,10 @@ Get total Screen Time today in whole minutes. It accepts Device, Applications, W
 
 Get a readable text summary of today with the same filters. Result: text.
 
+### Refresh Screen Time Sync
+
+Pull the latest encrypted Screen Time snapshot from paired Macs on iPhone, or refresh the local snapshot on Mac. It takes no parameters. Result: a text summary of what was synced.
+
 ## Siri phrases
 
 The app declares these App Shortcut phrases:
@@ -37,6 +41,8 @@ The app declares these App Shortcut phrases:
 - "Get my screen time in Libre Screen Time"
 - "How much screen time today in Libre Screen Time"
 - "Get my screen time summary in Libre Screen Time"
+- "Refresh my screen time sync in Libre Screen Time"
+- "Sync my screen time in Libre Screen Time"
 
 ## example Shortcut
 
@@ -66,7 +72,8 @@ Entity suggestions come from the active provider. On macOS they include installe
 | --- | --- | --- | --- |
 | macOS | Reads local Biome and knowledgeC data, including synced devices. | Device, application, and website filters work. | Exact. |
 | iOS with Data Access | Reads DeviceActivity data directly. | Device, application, and website filters work. | Exact. |
-| iOS without Data Access | Uses the DeviceActivity threshold ladder. | All applications only. Filtered checks return an error. | Estimate with the configured step. |
+| iOS with a paired Mac and no own data | Uses the synced encrypted Mac snapshot. | Device, application, and website filters work on synced data. | Exact for the snapshot time; “as of” the last sync. |
+| iOS without Data Access or paired Mac | Uses the DeviceActivity threshold ladder. | All applications only. Filtered checks return an error. | Estimate with the configured step. |
 
 ## macOS requirements
 
@@ -74,8 +81,8 @@ The macOS app needs folder-scoped Full Disk Access for two folders: `~/Library/B
 
 ## iOS requirements
 
-The iOS app needs the Family Controls entitlement and Screen Time authorization. A free Personal Team sideload build has no Family Controls entitlement, so intents return an explanation. A paid team build with `scripts/build-ios.sh --family-controls` enables Screen Time. Without Data Access, enable threshold monitoring in the app's Settings tab first. With Data Access, the app must hold `.approvedWithDataAccess`, which Apple limits to EU accounts and devices for customer installs. See [ios.md](ios.md).
+The iOS app needs the Family Controls entitlement and Screen Time authorization for iPhone's own Screen Time. A free Personal Team sideload build has no Family Controls entitlement, so it uses synced Mac snapshots when a Mac is paired. Pair in the Mac Sync tab first. A paid team build with `scripts/build-ios.sh --family-controls` enables iPhone Screen Time. Without Data Access, enable threshold monitoring in Settings first. With Data Access, the app must hold `.approvedWithDataAccess`, which Apple limits to EU accounts and devices for customer installs. See [ios.md](ios.md).
 
 ## privacy
 
-All intent data is read and evaluated on the device. Nothing is uploaded.
+All intent data is read and evaluated on the device. Nothing is uploaded. Mac snapshots arrive over the local network with X25519 and AES-GCM encryption.

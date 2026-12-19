@@ -26,10 +26,16 @@
 	<string>27.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_libre-screen-time._tcp</string>
+	</array>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026 Benjamin Lupton. Licensed under RPL-1.5.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Libre Screen Time advertises an encrypted sync service on your local network for your paired iPhone.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

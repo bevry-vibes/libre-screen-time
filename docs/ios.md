@@ -11,7 +11,7 @@ The iOS app targets iOS 27 only. It contains three targets:
 | command | configuration | entitlements | result |
 | --- | --- | --- | --- |
 | `scripts/build-ios.sh` | Debug | none, unsigned | Simulator compile check |
-| `scripts/build-ios.sh --device` | Debug | none | Free Personal Team sideload. Free teams cannot sign App Groups or Family Controls. The app shell runs. Screen Time data shows an entitlement explanation. |
+| `scripts/build-ios.sh --device` | Debug | none | Free Personal Team sideload. Free teams cannot sign App Groups or Family Controls. Runs the app shell, Mac Sync, App Intents, and HTTP API over synced Mac data. |
 | `scripts/build-ios.sh --family-controls` | Release | Family Controls and App Group | Paid team sideload with report, threshold ladder, and intents |
 | add `--install` | same | same | Install and launch on the connected iPhone |
 
@@ -21,7 +21,7 @@ FamilyControls and DeviceActivity do not work on the simulator. Run the app on a
 
 A free Apple Account gives Xcode a Personal Team. It can sign apps for your own devices with these limits: 7-day profiles, 3 devices, 10 App IDs, and 3 apps per device.
 
-Apple does not allow Personal Teams to use the Family Controls capability, and the Personal Team provisioning profile does not include App Groups. A free-signed build therefore uses empty sideload entitlements and runs the app shell, settings, App Intents, and optional HTTP API, but Screen Time data is unavailable. The Today tab explains this and the settings tab shows the entitlement state. The macOS app has full Screen Time data.
+Apple does not allow Personal Teams to use the Family Controls capability, and the Personal Team provisioning profile does not include App Groups. A free-signed build therefore uses empty sideload entitlements. It runs the app shell, settings, App Intents, optional HTTP API, and Mac Sync. With Mac Sync, the iPhone shows macOS Screen Time data and answers App Intents from the encrypted synced snapshot. Without a paired Mac, Screen Time data is unavailable; the Today tab explains this.
 
 Steps for a free sideload:
 
@@ -48,6 +48,43 @@ The Release configuration uses `Apps/IOS/Entitlements/`:
 - Monitor extension: Family Controls and App Group.
 
 TestFlight and App Store builds are not required for sideloading. If you later want TestFlight, request Family Controls distribution approval for the app and both extensions at [Family Controls distribution](https://developer.apple.com/contact/request/family-controls-distribution).
+
+## Mac Sync on the iPhone
+
+The **Mac Sync** tab pairs the iPhone with the Libre Screen Time Mac app and pulls encrypted Screen Time snapshots over the local network.
+
+Pairing steps:
+
+1. On the Mac, open Libre Screen Time and find the **iPhone Sync** section. Keep the sync toggle on and click **Show Pairing Code**.
+2. On the iPhone, open **Mac Sync** and tap **Find Macs**. Grant Local Network permission when iOS asks.
+3. Tap **Pair** beside the Mac and enter the 6-digit code. The code is valid for 5 minutes and works once.
+4. The iPhone pulls the last 7 days and shows today's Mac data in the Today tab.
+5. If Bonjour is blocked on the network, use **Pair Manually** with the Mac IP address and port 47130 plus the code.
+
+Refresh:
+
+- Tap **Refresh Sync** in the Mac Sync tab.
+- Run the **Refresh Screen Time Sync** App Intent or the Siri phrase "Refresh my screen time sync in Libre Screen Time".
+
+How requests use synced data:
+
+- When the iPhone has no own Screen Time data (free-team build, or Screen Time not authorized), `report`, App Intents, and the HTTP API use the synced Mac snapshots.
+- Synced Mac data covers the Mac and the devices synced to the Mac. Mac devices use ids such as `mac-<prefix>`; synced remote devices keep their ids. Device, application, and website filters work on the synced data.
+- When the iPhone has its own data (paid Family Controls build with authorization), the iPhone uses its own data first and falls back to synced Mac data when an estimate is unavailable.
+
+Encryption:
+
+- Pairing authenticates a single-use 6-digit code with HMAC-SHA256 and exchanges X25519 public keys.
+- Both sides derive a shared AES-256-GCM key with HKDF-SHA256 from the X25519 shared secret and the sorted public keys.
+- Each pull request and response is sealed with AES-GCM, a fresh nonce, authenticated additional data that binds both public keys and the request id, and a timestamp window of 5 minutes. The Mac rejects replayed request ids.
+- The Mac sync server serves only `/v1/sync/info`, `/v1/sync/pair`, and `/v1/sync/pull`. All Screen Time content is encrypted. Safe on public Wi-Fi; Bonjour still reveals the Mac service name.
+
+Limits:
+
+- The Mac app must run and both devices must be on the same local network, or use the manual address.
+- The iPhone refreshes only when the app or the refresh intent runs. iOS background limits apply.
+- The snapshot holds up to 14 days. The default is 7 days.
+- The iPhone stores paired Mac keys and snapshots in its app container with file protection enabled.
 
 ## first run on iPhone with a Family Controls build
 

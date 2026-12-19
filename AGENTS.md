@@ -45,8 +45,12 @@ this process is documented in the upstream repo's [local tweaks pattern](https:/
 - Keep App Intents in `Sources/LibreScreenTimeCore/Intents`. Keep the `AppShortcutsProvider` in each app target, because a static package library drops the provider metadata.
 - Run `xcodegen generate` after adding or removing files in an app target. Commit `LibreScreenTime.xcodeproj` with `project.yml`.
 - Unset `LIBRARY_PATH`, `LDFLAGS`, and `CPPFLAGS` for iOS `xcodebuild` calls. The Dorothy environment sets macOS SDK library paths that break iOS links.
-- Read `DESIGN.md` before changing a data source, a usage rule, or an iOS data access path.
+- Read `DESIGN.md` before changing a data source, a usage rule, the sync protocol, or an iOS data access path.
 - `docs/` is tracked. The base `.gitignore` ignores it, so the custom section re-includes it.
 - Version 0.2.0 renamed the project from Open Screen Time to Libre Screen Time. Keep the new names everywhere.
+- Mac to iPhone sync must stay end-to-end encrypted. Keep X25519 + HKDF-SHA256 + AES-GCM, authenticated additional data, per-request nonces, timestamp windows, and replay rejection. Never add a plaintext sync data endpoint. Pairing codes are single-use and expire after 5 minutes.
+- Keep the sync server on port 47130 and Bonjour service type `_libre-screen-time._tcp`. It must serve only `/v1/sync/info`, `/v1/sync/pair`, and `/v1/sync/pull`.
+- Keep `RefreshScreenTimeSyncIntent` and the App Shortcut phrases registered in both app targets. Keep `NSBonjourServices` and the Local Network purpose string in the iOS Info.plist.
+- Keep the iOS free-team path working: Mac Sync uses the app container and no App Group or Family Controls entitlement.
 - Device builds need Developer Mode enabled on the iPhone, a concrete device destination (`-destination 'platform=iOS,id=<udid>'`) so xcodebuild can register the device with the team, and a one-time trust of the Apple Development certificate in Settings > General > VPN & Device Management on the iPhone. State clearly that this is not the top-level Settings > VPN row.
 - Keep `NSExtension` with `NSExtensionPointIdentifier = com.apple.deviceactivityui.report-extension` and `NSExtensionAttributes.DeviceActivityReportExtension.ContextIdentifiers` in the report extension Info.plist. Do not add `NSExtensionPrincipalClass`; the extension point rejects it.
