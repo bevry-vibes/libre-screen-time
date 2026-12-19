@@ -723,15 +723,21 @@ private struct EditableDeviceName: NSViewRepresentable {
 		field.setContentHuggingPriority(.required, for: .horizontal)
 		field.setContentCompressionResistancePriority(.required, for: .horizontal)
 		field.setAccessibilityLabel("Device name")
+		context.coordinator.startMonitoring(field: field)
 		return field
 	}
 
 	func updateNSView(_ nsView: EditableNameField, context: Context) {
 		context.coordinator.parent = self
+		context.coordinator.startMonitoring(field: nsView)
 		nsView.placeholderString = text
 		if nsView.currentEditor() == nil && nsView.stringValue != text {
 			nsView.stringValue = text
 		}
+	}
+
+	static func dismantleNSView(_ nsView: EditableNameField, coordinator: Coordinator) {
+		coordinator.stopMonitoring()
 	}
 
 	func sizeThatFits(_ proposal: ProposedViewSize, nsView: EditableNameField, context: Context) -> CGSize? {
@@ -745,9 +751,49 @@ private struct EditableDeviceName: NSViewRepresentable {
 
 	final class Coordinator: NSObject, NSTextFieldDelegate {
 		var parent: EditableDeviceName
+		private var eventMonitor: Any?
+		private var keyObserver: NSObjectProtocol?
+		private weak var observedWindow: NSWindow?
 
 		init(_ parent: EditableDeviceName) {
 			self.parent = parent
+		}
+
+		deinit {
+			stopMonitoring()
+		}
+
+		func startMonitoring(field: EditableNameField) {
+			if eventMonitor == nil {
+				eventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak field] event in
+					guard let field, field.currentEditor() != nil, let window = field.window, event.window === window else { return event }
+					let point = field.convert(event.locationInWindow, from: nil)
+					if !field.bounds.contains(point) {
+						window.makeFirstResponder(nil)
+					}
+					return event
+				}
+			}
+			if let window = field.window, observedWindow !== window {
+				if let keyObserver { NotificationCenter.default.removeObserver(keyObserver) }
+				observedWindow = window
+				keyObserver = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: window, queue: .main) { [weak field] _ in
+					Task { @MainActor in
+						field?.window?.makeFirstResponder(nil)
+					}
+				}
+			}
+		}
+
+		func stopMonitoring() {
+			if let eventMonitor {
+				NSEvent.removeMonitor(eventMonitor)
+				self.eventMonitor = nil
+			}
+			if let keyObserver {
+				NotificationCenter.default.removeObserver(keyObserver)
+				self.keyObserver = nil
+			}
 		}
 
 		func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
