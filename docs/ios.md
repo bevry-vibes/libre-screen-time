@@ -55,11 +55,11 @@ The **Mac Sync** tab pairs the iPhone with the Libre Screen Time Mac app and pul
 
 Pairing steps:
 
-1. On the Mac, open Libre Screen Time and find the **iPhone Sync** section. Keep the sync toggle on and click **Show Pairing Code**.
+1. On the Mac, open Libre Screen Time and find the **iPhone Sync** section. Keep the sync toggle on. You can also click **Show Pairing Code** there.
 2. On the iPhone, open **Mac Sync** and tap **Find Macs**. Grant Local Network permission when iOS asks.
-3. Tap **Pair** beside the Mac and enter the 6-digit code. The code is valid for 10 minutes and works once.
-4. The iPhone pulls the last 7 days and shows today's Mac data in the Today tab.
-5. If Bonjour is blocked on the network, use **Pair Manually** with the Mac IP address and port 47130 plus the code.
+3. Tap **Pair** beside the Mac. The Mac opens a **Pair with iPhone** window with a 6-digit code valid for 10 minutes, and the iPhone asks for the code. Enter the code on the iPhone. The code works once.
+4. After pairing, the Mac leaves the discovered list and appears under **Paired Macs** on the iPhone. The iPhone pulls the last 7 days and shows today's Mac data in the Today tab.
+5. If Bonjour is blocked on the network, use **Pair Manually** with the Mac IP address and port 47130 plus a code from **Show Pairing Code**.
 
 Refresh:
 
@@ -77,7 +77,7 @@ Encryption:
 - Pairing authenticates a single-use 6-digit code with HMAC-SHA256 and exchanges X25519 public keys.
 - Both sides derive a shared AES-256-GCM key with HKDF-SHA256 from the X25519 shared secret and the sorted public keys.
 - Each pull request and response is sealed with AES-GCM, a fresh nonce, authenticated additional data that binds both public keys and the request id, and a timestamp window of 5 minutes. The Mac rejects replayed request ids.
-- The Mac sync server serves only `/v1/sync/info`, `/v1/sync/pair`, and `/v1/sync/pull`. All Screen Time content is encrypted. Safe on public Wi-Fi; Bonjour still reveals the Mac service name.
+- The Mac sync server serves only `/v1/sync/info`, `/v1/sync/pair`, and `/v1/sync/pull`. `GET /v1/sync/info?requestPairing=1` asks the Mac app to show its local pairing window and never returns the code. All Screen Time content is encrypted. Safe on public Wi-Fi; Bonjour still reveals the Mac service name.
 
 Limits:
 

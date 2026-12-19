@@ -74,8 +74,12 @@ public struct SyncHTTPClient: Sendable {
 		return response
 	}
 
-	public func info() async throws -> SyncInfo {
-		let response = try await send(HTTPRequest(method: "GET", path: "/v1/sync/info"))
+	public func info(requestPairing: Bool = false) async throws -> SyncInfo {
+		var query: [String: String] = [:]
+		if requestPairing {
+			query["requestPairing"] = "1"
+		}
+		let response = try await send(HTTPRequest(method: "GET", path: "/v1/sync/info", query: query))
 		guard let info = try? JSONCoding.decoder().decode(SyncInfo.self, from: response.body) else {
 			throw SyncError.invalidPayload
 		}
@@ -83,6 +87,10 @@ public struct SyncHTTPClient: Sendable {
 			throw SyncError.protocolMismatch
 		}
 		return info
+	}
+
+	public func requestPairing() async throws -> SyncInfo {
+		try await info(requestPairing: true)
 	}
 
 	public func pair(code: String, iphoneIdentity: SyncKeyPair, iphoneName: String, macName: String, manualAddress: String? = nil) async throws -> PairedMac {

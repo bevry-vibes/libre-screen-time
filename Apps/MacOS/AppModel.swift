@@ -84,6 +84,11 @@ final class AppModel: ObservableObject {
 			}
 		)
 		self.pairedPhones = syncService.phones()
+		syncService.setPairingRequestHandler { [weak self] in
+			Task { @MainActor in
+				self?.handleRemotePairingRequest()
+			}
+		}
 	}
 
 	isolated deinit {
@@ -271,6 +276,22 @@ final class AppModel: ObservableObject {
 	func showPairingCode() {
 		pairingCode = syncService.startPairing()
 		pairedPhones = syncService.phones()
+		startSyncTimer()
+	}
+
+	private func handleRemotePairingRequest() {
+		guard syncRunning else { return }
+		if let active = syncService.activePairingCode() {
+			pairingCode = active
+		} else {
+			pairingCode = syncService.startPairing()
+		}
+		pairedPhones = syncService.phones()
+		startSyncTimer()
+		PairingWindowController.shared.show(model: self)
+	}
+
+	private func startSyncTimer() {
 		syncTimer?.invalidate()
 		syncTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
 			Task { @MainActor in

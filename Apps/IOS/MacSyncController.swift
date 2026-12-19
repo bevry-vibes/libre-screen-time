@@ -24,16 +24,29 @@ final class MacSyncController: ObservableObject {
 	func reload() {
 		pairedMacs = store.pairedMacs()
 		snapshots = store.snapshots()
+		discovered = SyncPairingFilter.unpaired(discovered: discovered, paired: pairedMacs)
 	}
 
 	func discover() async {
 		isDiscovering = true
 		statusMessage = nil
 		let found = await BonjourSyncBrowser().discover(timeout: 3)
-		discovered = found
+		let unpaired = SyncPairingFilter.unpaired(discovered: found, paired: pairedMacs)
+		discovered = unpaired
 		isDiscovering = false
 		if found.isEmpty {
-			statusMessage = "No Macs found. Turn on iPhone Sync in the Mac app, show a pairing code, keep both devices on the same Wi-Fi, and try again."
+			statusMessage = "No Macs found. Turn on iPhone Sync in the Mac app, keep both devices on the same Wi-Fi, and try again."
+		} else if unpaired.isEmpty {
+			statusMessage = "Every discovered Mac is already paired."
+		}
+	}
+
+	func requestPairing(for mac: DiscoveredMac) async {
+		let client = SyncHTTPClient(transport: NWConnectionSyncTransport(endpoint: mac.endpoint, timeout: 3))
+		do {
+			_ = try await client.requestPairing()
+		} catch {
+			statusMessage = "Could not ask the Mac to show its pairing code. Click Show Pairing Code in the Mac app."
 		}
 	}
 

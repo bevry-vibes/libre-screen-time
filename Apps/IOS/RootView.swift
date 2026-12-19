@@ -431,6 +431,7 @@ struct MacSyncTab: View {
 							Button("Pair") {
 								pairingCode = ""
 								pairingTarget = mac
+								Task { await controller.requestPairing(for: mac) }
 							}
 							.disabled(controller.isSyncing)
 						}
@@ -485,7 +486,7 @@ struct MacSyncTab: View {
 				}
 				Button("Cancel", role: .cancel) { pairingTarget = nil }
 			} message: {
-				Text("Enter the 6-digit code shown in the Libre Screen Time Mac app.")
+				Text("Enter the 6-digit code shown in the pairing window on the Mac. If no window appears, click Show Pairing Code in the Mac app.")
 			}
 			.onAppear { controller.reload() }
 		}

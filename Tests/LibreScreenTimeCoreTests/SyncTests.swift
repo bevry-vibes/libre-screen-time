@@ -18,6 +18,23 @@ struct InProcessSyncTransport: SyncTransport {
 		init(_ now: Date) { self.now = now }
 	}
 
+	final class Counter: @unchecked Sendable {
+		private let lock = NSLock()
+		private var count = 0
+
+		func increment() {
+			lock.lock()
+			count += 1
+			lock.unlock()
+		}
+
+		var value: Int {
+			lock.lock()
+			defer { lock.unlock() }
+			return count
+		}
+	}
+
 	func makeService(clock: Clock) -> MacSyncService {
 		let stateURL = FileManager.default.temporaryDirectory.appendingPathComponent("lst-sync-state-\(UUID().uuidString).json")
 		let devices = [DeviceInfo(id: "mac-abc12345", name: "Test Mac", model: "Mac", platform: "macOS", isLocal: false)]
@@ -183,6 +200,34 @@ struct InProcessSyncTransport: SyncTransport {
 		#expect(reloaded.combinedSnapshot() == nil)
 	}
 
+	@Test func pairingRequestHintNotifiesMacWithoutReturningCode() async throws {
+		let clock = Clock(TestSupport.date("2026-12-19T10:00:00Z"))
+		let service = makeService(clock: clock)
+		let requests = Counter()
+		service.setPairingRequestHandler { requests.increment() }
+		let client = SyncHTTPClient(transport: InProcessSyncTransport { await service.respond(to: $0) })
+		let info = try await client.requestPairing()
+		#expect(info.protocolVersion == SyncCrypto.protocolVersion)
+		#expect(info.pairingAvailable == false)
+		#expect(requests.value == 1)
+		_ = try await client.info()
+		#expect(requests.value == 1)
+		clock.now = clock.now.addingTimeInterval(2)
+		_ = try await client.requestPairing()
+		#expect(requests.value == 2)
+	}
+
+	@Test func pairedMacsAreRemovedFromDiscoveredList() {
+		let endpoint = NWEndpoint.hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: 47130)!)
+		let paired = [PairedMac(macPublicKey: "paired-key", name: "Paired Mac")]
+		let discovered = [
+			DiscoveredMac(id: "paired-key", name: "Paired Mac", endpoint: endpoint, info: SyncInfo(publicKey: "paired-key", pairingAvailable: false)),
+			DiscoveredMac(id: "new-key", name: "New Mac", endpoint: endpoint, info: SyncInfo(publicKey: "new-key", pairingAvailable: false)),
+		]
+		let unpaired = SyncPairingFilter.unpaired(discovered: discovered, paired: paired)
+		#expect(unpaired.map(\.id) == ["new-key"])
+	}
+
 	@Test func realHTTPServerWithNWConnectionTransport() async throws {
 		let clock = Clock(TestSupport.date("2026-12-19T10:00:00Z"))
 		let service = makeService(clock: clock)
@@ -202,6 +247,13 @@ struct InProcessSyncTransport: SyncTransport {
 			try await Task.sleep(for: .milliseconds(100))
 		}
 		#expect(ready)
+		let requests = Counter()
+		service.setPairingRequestHandler { requests.increment() }
+		let requested = try await client.requestPairing()
+		#expect(requested.publicKey == service.info().publicKey)
+		#expect(requests.value == 1)
+		_ = try await client.info()
+		#expect(requests.value == 1)
 		let code = service.startPairing().code
 		let iphone = SyncKeyPair.generate()
 		let paired = try await client.pair(code: code, iphoneIdentity: iphone, iphoneName: "Test iPhone", macName: "Test Mac")

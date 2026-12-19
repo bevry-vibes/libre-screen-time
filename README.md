@@ -96,12 +96,12 @@ On macOS, the intents read exact local data and synced device data. On iOS, the 
 
 The Mac app can sync encrypted Screen Time snapshots to the iPhone over Bonjour on the local network. This gives the free-team iOS app real Screen Time data from the Mac and from devices synced to the Mac.
 
-1. In the Mac app's **iPhone Sync** section, keep **Sync with iPhone over Bonjour (encrypted)** on and click **Show Pairing Code**. The Mac shows a 6-digit code for 10 minutes and advertises `_libre-screen-time._tcp` on port 47130. Approve the macOS Local Network prompt if it appears.
-2. On the iPhone, open the **Mac Sync** tab, tap **Find Macs**, then **Pair** beside the Mac and enter the code. If Bonjour is blocked, enter the Mac address and port manually.
-3. The iPhone pulls an encrypted snapshot of the last 7 days. The Today tab shows the synced Mac data, and App Intents and the HTTP API answer from it.
+1. In the Mac app's **iPhone Sync** section, keep **Sync with iPhone over Bonjour (encrypted)** on. The Mac advertises `_libre-screen-time._tcp` on port 47130. Approve the macOS Local Network prompt if it appears.
+2. On the iPhone, open the **Mac Sync** tab, tap **Find Macs**, then **Pair** beside the Mac. The Mac opens a **Pair with iPhone** window with a single-use 6-digit code valid for 10 minutes. Enter the code on the iPhone. You can also click **Show Pairing Code** in the Mac app first. If Bonjour is blocked, use **Pair Manually** with the Mac address, port 47130, and the code.
+3. After pairing, the Mac moves from the discovered list into **Paired Macs** on the iPhone. The iPhone pulls an encrypted snapshot of the last 7 days. The Today tab shows the synced Mac data, and App Intents and the HTTP API answer from it.
 4. Refresh from the **Mac Sync** tab or with the **Refresh Screen Time Sync** App Intent (also an App Shortcut phrase).
 
-Encryption: pairing and sync use X25519 key agreement and AES-GCM with per-request nonces, authenticated additional data, timestamps, and replay rejection. The Mac sync server serves only `/v1/sync/info`, `/v1/sync/pair`, and `/v1/sync/pull`; Screen Time data never crosses the network in plaintext. The pairing code is single-use and expires after 10 minutes. Bonjour exposes the service name on the local network, and public Wi-Fi users can see that encrypted sync traffic exists.
+Encryption: pairing and sync use X25519 key agreement and AES-GCM with per-request nonces, authenticated additional data, timestamps, and replay rejection. The Mac sync server serves only `/v1/sync/info`, `/v1/sync/pair`, and `/v1/sync/pull`; `GET /v1/sync/info?requestPairing=1` asks the Mac app to show its pairing window without returning the code, and Screen Time data never crosses the network in plaintext. The pairing code is single-use and expires after 10 minutes. Bonjour exposes the service name on the local network, and public Wi-Fi users can see that encrypted sync traffic exists.
 
 Limits: the Mac app must run, and both devices must reach each other on the same LAN (or use the manual address). Sync runs when the iPhone app refreshes in the foreground or when the Refresh Screen Time Sync intent runs. Shortcuts use the last synced snapshot and show its sync time. Paired iPhone data in the Mac snapshot is included as a synced device.
 

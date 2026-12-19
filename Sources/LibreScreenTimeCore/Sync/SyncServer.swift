@@ -18,6 +18,8 @@ public final class MacSyncService: @unchecked Sendable {
 	private var pairingCode: String?
 	private var pairingExpiresAt: Date?
 	private var seenRequests: [String: Date] = [:]
+	private var pairingRequestHandler: (@Sendable () -> Void)?
+	private var lastPairingRequestNotified: Date?
 
 	public init(stateURL: URL = LibreScreenTimePaths.applicationSupportDirectory().appendingPathComponent("sync-state.json"), snapshotProvider: @escaping SnapshotProvider, now: @escaping @Sendable () -> Date = { Date() }) {
 		self.stateURL = stateURL
@@ -80,6 +82,25 @@ public final class MacSyncService: @unchecked Sendable {
 		pairingCode = nil
 		pairingExpiresAt = nil
 		lock.unlock()
+	}
+
+	public func setPairingRequestHandler(_ handler: (@Sendable () -> Void)?) {
+		lock.lock()
+		pairingRequestHandler = handler
+		lock.unlock()
+	}
+
+	private func notifyPairingRequested() {
+		lock.lock()
+		let current = now()
+		if let last = lastPairingRequestNotified, current.timeIntervalSince(last) < 1 {
+			lock.unlock()
+			return
+		}
+		lastPairingRequestNotified = current
+		let handler = pairingRequestHandler
+		lock.unlock()
+		handler?()
 	}
 
 	public func phones() -> [PairedPhone] {
@@ -163,6 +184,9 @@ public final class MacSyncService: @unchecked Sendable {
 		do {
 			switch (request.method, request.path) {
 			case ("GET", "/v1/sync/info"):
+				if request.query["requestPairing"] == "1" {
+					notifyPairingRequested()
+				}
 				return .json(info())
 			case ("POST", "/v1/sync/pair"):
 				let pairRequest = try JSONCoding.decoder().decode(SyncPairRequest.self, from: request.body)

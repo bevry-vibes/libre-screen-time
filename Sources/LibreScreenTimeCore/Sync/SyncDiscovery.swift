@@ -15,6 +15,13 @@ public final class DiscoveredMac: @unchecked Sendable, Identifiable {
 	}
 }
 
+public enum SyncPairingFilter {
+	public static func unpaired(discovered: [DiscoveredMac], paired: [PairedMac]) -> [DiscoveredMac] {
+		let pairedKeys = Set(paired.map(\.macPublicKey))
+		return discovered.filter { !pairedKeys.contains($0.info.publicKey) }
+	}
+}
+
 public struct NWConnectionSyncTransport: SyncTransport {
 	public let endpoint: NWEndpoint
 	public let timeout: TimeInterval

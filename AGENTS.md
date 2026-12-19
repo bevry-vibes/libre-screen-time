@@ -49,7 +49,7 @@ this process is documented in the upstream repo's [local tweaks pattern](https:/
 - `docs/` is tracked. The base `.gitignore` ignores it, so the custom section re-includes it.
 - Version 0.2.0 renamed the project from Open Screen Time to Libre Screen Time. Keep the new names everywhere.
 - Mac to iPhone sync must stay end-to-end encrypted. Keep X25519 + HKDF-SHA256 + AES-GCM, authenticated additional data, per-request nonces, timestamp windows, and replay rejection. Never add a plaintext sync data endpoint. Pairing codes are single-use and expire after 10 minutes.
-- Keep the sync server on port 47130 and Bonjour service type `_libre-screen-time._tcp`. It must serve only `/v1/sync/info`, `/v1/sync/pair`, and `/v1/sync/pull`.
+- Keep the sync server on port 47130 and Bonjour service type `_libre-screen-time._tcp`. It must serve only `/v1/sync/info`, `/v1/sync/pair`, and `/v1/sync/pull`. `GET /v1/sync/info?requestPairing=1` asks the Mac app to open its local pairing-code window and must never return the code over the network. Hide already-paired Macs from the iPhone discovered list.
 - Keep `RefreshScreenTimeSyncIntent` and the App Shortcut phrases registered in both app targets. Keep `NSBonjourServices` and the Local Network purpose string in the iOS Info.plist.
 - Keep the iOS free-team path working: Mac Sync uses the app container and no App Group or Family Controls entitlement.
 - Device builds need Developer Mode enabled on the iPhone, a concrete device destination (`-destination 'platform=iOS,id=<udid>'`) so xcodebuild can register the device with the team, and a one-time trust of the Apple Development certificate in Settings > General > VPN & Device Management on the iPhone. State clearly that this is not the top-level Settings > VPN row.
