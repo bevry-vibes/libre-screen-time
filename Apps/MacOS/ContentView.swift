@@ -287,6 +287,8 @@ struct ContentView: View {
 					.contentShape(Rectangle())
 			}
 			.buttonStyle(.plain)
+			.focusEffectDisabled()
+			.focusable(false)
 			.help(isClicked ? "Click to remove \(device.deviceName) from the filter" : "Click to filter bars and totals to \(device.deviceName)")
 			if isActive {
 				Rectangle()
