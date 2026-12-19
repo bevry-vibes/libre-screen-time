@@ -7,6 +7,8 @@ struct ContentView: View {
 	@State private var hoverPreviewDeviceID: String?
 	@State private var clickedDeviceIDs: Set<String> = []
 	@State private var hoverPreviewTask: Task<Void, Never>?
+	@State private var hoverRowID: String?
+	@State private var hoverPreviewActive = false
 
 	var body: some View {
 		ScrollView {
@@ -165,18 +167,38 @@ struct ContentView: View {
 		return names.isEmpty ? nil : names.joined(separator: " + ")
 	}
 
-	private func handleDeviceHover(_ deviceID: String, hovering: Bool) {
+	private func handleDevicesHover(_ inside: Bool) {
+		guard !inside else { return }
 		hoverPreviewTask?.cancel()
 		hoverPreviewTask = nil
+		hoverPreviewDeviceID = nil
+		hoverPreviewActive = false
+		hoverRowID = nil
+	}
+
+	private func handleDeviceRowHover(_ deviceID: String, hovering: Bool) {
 		if hovering {
+			hoverRowID = deviceID
 			guard clickedDeviceIDs.isEmpty else { return }
+			if hoverPreviewActive {
+				hoverPreviewTask?.cancel()
+				hoverPreviewTask = nil
+				hoverPreviewDeviceID = deviceID
+				return
+			}
+			hoverPreviewTask?.cancel()
 			hoverPreviewTask = Task { @MainActor in
 				try? await Task.sleep(for: .seconds(2))
-				guard !Task.isCancelled, clickedDeviceIDs.isEmpty else { return }
+				guard !Task.isCancelled, clickedDeviceIDs.isEmpty, hoverRowID == deviceID else { return }
+				hoverPreviewActive = true
 				hoverPreviewDeviceID = deviceID
 			}
-		} else if hoverPreviewDeviceID == deviceID {
-			hoverPreviewDeviceID = nil
+		} else if hoverRowID == deviceID {
+			hoverRowID = nil
+			if !hoverPreviewActive {
+				hoverPreviewTask?.cancel()
+				hoverPreviewTask = nil
+			}
 		}
 	}
 
@@ -184,6 +206,8 @@ struct ContentView: View {
 		hoverPreviewTask?.cancel()
 		hoverPreviewTask = nil
 		hoverPreviewDeviceID = nil
+		hoverPreviewActive = false
+		hoverRowID = nil
 		if clickedDeviceIDs.contains(deviceID) {
 			clickedDeviceIDs.remove(deviceID)
 		} else {
@@ -237,9 +261,14 @@ struct ContentView: View {
 		return VStack(alignment: .leading, spacing: 10) {
 			Text("Devices")
 				.font(.title3.bold())
-			ForEach(report.devices) { device in
-				deviceRow(device, active: active)
-				Divider()
+			VStack(spacing: 0) {
+				ForEach(report.devices) { device in
+					deviceRow(device, active: active)
+					Divider()
+				}
+			}
+			.onHover { inside in
+				handleDevicesHover(inside)
 			}
 		}
 	}
@@ -260,7 +289,7 @@ struct ContentView: View {
 			.buttonStyle(.plain)
 			.help(isClicked ? "Click to remove \(device.deviceName) from the filter" : "Click to filter bars and totals to \(device.deviceName)")
 			if isActive {
-				RoundedRectangle(cornerRadius: 6)
+				Rectangle()
 					.fill(color.opacity(0.10))
 					.allowsHitTesting(false)
 			}
@@ -299,12 +328,12 @@ struct ContentView: View {
 					.fontWeight(.medium)
 					.allowsHitTesting(false)
 			}
-			.padding(.vertical, 4)
+			.padding(.vertical, 6)
 			.padding(.horizontal, 6)
 		}
 		.frame(minHeight: 44)
 		.onHover { hovering in
-			handleDeviceHover(device.deviceID, hovering: hovering)
+			handleDeviceRowHover(device.deviceID, hovering: hovering)
 		}
 	}
 
