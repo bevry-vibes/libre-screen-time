@@ -89,7 +89,7 @@ import Testing
 		#expect(!snapshot.samples.isEmpty)
 	}
 
-	@Test func biomeDevicePlatformsAndFallbackNames() throws {
+	@Test func biomeDevicePlatformsAndFallbackNames() async throws {
 		#expect(BiomeProvider.platformName(1) == "iPadOS")
 		#expect(BiomeProvider.platformName(2) == "iOS")
 		#expect(BiomeProvider.platformName(3) == "macOS")
@@ -126,6 +126,26 @@ import Testing
 		#expect(devices.first { $0.id == "BB66DDD8-4A08-4B98-A894-81173E63161C" }?.platform == "tvOS")
 		#expect(devices.first { $0.id == "11111111-1111-1111-1111-111111111111" }?.name == "Ben iPad")
 		#expect(devices.first { $0.id == "11111111-1111-1111-1111-111111111111" }?.platform == "iPadOS")
+
+		let knowledgeURL = home.appendingPathComponent("Library/Application Support/Knowledge/knowledgeC.db")
+		try SQLiteFixture.createKnowledgeDatabase(at: knowledgeURL, statements: [
+			"CREATE TABLE ZOBJECT (Z_PK INTEGER PRIMARY KEY, ZSTREAMNAME TEXT, ZVALUESTRING TEXT, ZSTARTDATE REAL, ZENDDATE REAL, ZSTRUCTUREDMETADATA INTEGER, ZSOURCE INTEGER)",
+			"CREATE TABLE ZSOURCE (Z_PK INTEGER PRIMARY KEY, ZBUNDLEID TEXT, ZDEVICEID TEXT)",
+			"CREATE TABLE ZSTRUCTUREDMETADATA (Z_PK INTEGER PRIMARY KEY, Z_DKDIGITALHEALTHMETADATAKEY__WEBDOMAIN TEXT)",
+		])
+		let tvID = "BB66DDD8-4A08-4B98-A894-81173E63161C"
+		let now: @Sendable () -> Date = { TestSupport.date("2026-12-19T12:00:00Z") }
+		let service = MacUsageService(home: home, now: now)
+		try service.setDeviceAlias("Living Room TV", for: tvID)
+		#expect(service.deviceAlias(for: tvID) == "Living Room TV")
+		let renamed = try await service.devices()
+		#expect(renamed.first { $0.id == tvID }?.name == "Living Room TV")
+		let collection = try service.collect(in: DateInterval(start: TestSupport.date("2026-12-19T00:00:00Z"), end: TestSupport.date("2026-12-20T00:00:00Z")), readingRemoteDevices: false)
+		#expect(collection.devices.first { $0.id == tvID }?.name == "Living Room TV")
+		let reloaded = MacUsageService(home: home, now: now)
+		#expect(try await reloaded.devices().first { $0.id == tvID }?.name == "Living Room TV")
+		try service.setDeviceAlias("   ", for: tvID)
+		#expect(try await service.devices().first { $0.id == tvID }?.name == "Synced Apple TV BB66DDD8")
 	}
 
 	@Test func snapshotStoreRoundTripAndReporting() async throws {

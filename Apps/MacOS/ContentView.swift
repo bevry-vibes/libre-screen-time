@@ -3,6 +3,8 @@ import LibreScreenTimeCore
 
 struct ContentView: View {
 	@EnvironmentObject var model: AppModel
+	@State private var renameTargetID: String?
+	@State private var renameText = ""
 
 	var body: some View {
 		ScrollView {
@@ -34,6 +36,20 @@ struct ContentView: View {
 				}
 				.disabled(model.isLoading)
 			}
+		}
+		.alert("Rename Device", isPresented: Binding(get: { renameTargetID != nil }, set: { if !$0 { renameTargetID = nil } })) {
+			TextField("Device name", text: $renameText)
+			Button("Save") {
+				let id = renameTargetID
+				let name = renameText
+				renameTargetID = nil
+				if let id {
+					Task { await model.renameDevice(id: id, to: name) }
+				}
+			}
+			Button("Cancel", role: .cancel) { renameTargetID = nil }
+		} message: {
+			Text("Enter a new name for this device. Leave it empty to use the default name.")
 		}
 	}
 
@@ -156,23 +172,50 @@ struct ContentView: View {
 			Text("Devices")
 				.font(.title3.bold())
 			ForEach(report.devices) { device in
-				HStack {
-					Image(systemName: device.deviceID == DeviceInfo.localID ? "laptopcomputer" : "iphone")
+				HStack(alignment: .center, spacing: 10) {
+					Image(systemName: deviceSymbol(for: device))
+						.font(.system(size: 16))
 						.foregroundStyle(.secondary)
+						.frame(width: 24, height: 24, alignment: .center)
+						.accessibilityHidden(true)
 					VStack(alignment: .leading, spacing: 2) {
 						Text(device.deviceName)
+							.lineLimit(1)
 						Text(device.platform + (device.isEstimate ? " · estimate" : ""))
 							.font(.caption)
 							.foregroundStyle(.secondary)
 					}
-					Spacer()
+					Spacer(minLength: 12)
 					Text(TimeSupport.formatDuration(device.seconds))
 						.monospacedDigit()
 						.fontWeight(.medium)
+					Button {
+						renameText = device.deviceName
+						renameTargetID = device.deviceID
+					} label: {
+						Image(systemName: "pencil")
+					}
+					.buttonStyle(.borderless)
+					.foregroundStyle(.secondary)
+					.help("Rename \(device.deviceName)")
+					.accessibilityLabel("Rename \(device.deviceName)")
 				}
 				.padding(.vertical, 4)
 				Divider()
 			}
+		}
+	}
+
+	private func deviceSymbol(for device: DeviceUsage) -> String {
+		switch device.platform {
+		case "macOS": return "desktopcomputer"
+		case "iOS": return "iphone"
+		case "iPadOS": return "ipad"
+		case "tvOS": return "appletv"
+		case "watchOS": return "applewatch"
+		case "visionOS": return "visionpro"
+		case "HomePod": return "homepod"
+		default: return "questionmark.circle"
 		}
 	}
 

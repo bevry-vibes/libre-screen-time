@@ -56,6 +56,10 @@ public enum LibreScreenTimePaths {
 	public static func defaultConfigURL() -> URL {
 		applicationSupportDirectory().appendingPathComponent("config.json")
 	}
+
+	public static func defaultDeviceAliasesURL(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
+		home.appendingPathComponent("Library/Application Support/LibreScreenTime/device-aliases.json", isDirectory: false)
+	}
 }
 
 public enum SnapshotStore {

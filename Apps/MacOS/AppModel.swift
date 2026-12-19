@@ -323,6 +323,16 @@ final class AppModel: ObservableObject {
 		pairedPhones = syncService.phones()
 	}
 
+	func renameDevice(id: String, to name: String) async {
+		do {
+			try service.setDeviceAlias(name, for: id)
+		} catch {
+			self.errorMessage = "Could not save the device name: \(error.localizedDescription)"
+			return
+		}
+		await refresh()
+	}
+
 	func openFilesAndFoldersSettings() {
 		// Probe the folders first so access state is fresh before opening Files & Folders.
 		folders = MacPermissions.folders()

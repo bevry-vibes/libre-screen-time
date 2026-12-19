@@ -7,12 +7,14 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 	public let now: @Sendable () -> Date
 	public let biome: BiomeProvider
 	public let knowledge: KnowledgeCProvider
+	public let deviceAliases: DeviceAliasStore
 
-	public init(home: URL = FileManager.default.homeDirectoryForCurrentUser, now: @escaping @Sendable () -> Date = { Date() }) {
+	public init(home: URL = FileManager.default.homeDirectoryForCurrentUser, now: @escaping @Sendable () -> Date = { Date() }, deviceAliases: DeviceAliasStore? = nil) {
 		self.home = home
 		self.now = now
 		self.biome = BiomeProvider(home: home)
 		self.knowledge = KnowledgeCProvider(home: home)
+		self.deviceAliases = deviceAliases ?? DeviceAliasStore(url: LibreScreenTimePaths.defaultDeviceAliasesURL(home: home))
 	}
 
 	public struct Collection: Sendable {
@@ -77,11 +79,11 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 		var devices: [DeviceInfo]
 		var deviceError: LibreScreenTimeError?
 		do {
-			devices = try biome.deviceDirectory(now: current)
+			devices = applyingAliases(to: try biome.deviceDirectory(now: current))
 		} catch let error as LibreScreenTimeError {
 			deviceError = error
 			let localName = Host.current().localizedName ?? ProcessInfo.processInfo.hostName
-			devices = [DeviceInfo(id: DeviceInfo.localID, name: localName, model: "Mac", platform: "macOS", isLocal: true)]
+			devices = applyingAliases(to: [DeviceInfo(id: DeviceInfo.localID, name: localName, model: "Mac", platform: "macOS", isLocal: true)])
 		}
 		let deviceNames = Dictionary(uniqueKeysWithValues: devices.map { ($0.id, $0) })
 
@@ -274,7 +276,26 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 	}
 
 	public func devices() async throws -> [DeviceInfo] {
-		try biome.deviceDirectory(now: now())
+		try applyingAliases(to: try biome.deviceDirectory(now: now()))
+	}
+
+	private func applyingAliases(to devices: [DeviceInfo]) -> [DeviceInfo] {
+		let aliases = deviceAliases.aliases()
+		guard !aliases.isEmpty else { return devices }
+		return devices.map { device in
+			guard let alias = aliases[device.id] else { return device }
+			var copy = device
+			copy.name = alias
+			return copy
+		}
+	}
+
+	public func setDeviceAlias(_ name: String?, for deviceID: String) throws {
+		try deviceAliases.setAlias(name, for: deviceID)
+	}
+
+	public func deviceAlias(for deviceID: String) -> String? {
+		deviceAliases.alias(for: deviceID)
 	}
 
 	public func status() async -> [SourceStatus] {

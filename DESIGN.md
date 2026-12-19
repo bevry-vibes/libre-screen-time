@@ -77,7 +77,7 @@ Only written entries with a valid CRC-32 are read.
 - Website usage: knowledgeC `/app/webUsage` when it has records in the query range; otherwise Biome `App.WebUsage`.
 - Pseudo applications `com.apple.loginwindow`, `com.apple.IdleScreen`, `com.apple.springboard`, and `com.apple.backboardd` are excluded.
 - Foreground spells pair start and stop events. A new start closes any other open application. A spell with no end is closed at the next application start, at 30 minutes, or now, whichever comes first.
-- Device names: the local Mac uses its host name. Remote devices use `DevicePeer.name` when present, then a platform-aware fallback with the first 8 characters of the UUID such as "Synced iPhone 96C9457C" or "Synced Apple TV BB66DDD8". Apple leaves `DevicePeer.name` empty on current builds, so the fallback is the normal result. Friendly rename of synced devices is an open item.
+- Device names: the local Mac uses its host name. Remote devices use `DevicePeer.name` when present, then a platform-aware fallback with the first 8 characters of the UUID such as "Synced iPhone 96C9457C" or "Synced Apple TV BB66DDD8". Apple leaves `DevicePeer.name` empty on current builds, so the fallback is the normal result. User aliases in `~/Library/Application Support/LibreScreenTime/device-aliases.json` (0600) override names for the dashboard, reports, CLI, HTTP API, snapshots, and iPhone sync; an empty alias resets to the default name.
 - Application names: a built-in table covers common Apple and third-party bundle identifiers. Installed Mac apps fill the remaining names from their Info.plist. Unknown bundle identifiers, including many synced iPhone third-party apps, display as the bundle identifier.
 
 ## Data sources on iOS
@@ -213,7 +213,6 @@ The free Personal Team build has no Family Controls entitlement. Mac Sync sends 
 - Decide on paid Apple Developer Program membership for Screen Time data on iPhone. Family Controls is not available to Personal Teams. Queued for the owner.
 - Verify the Release Family Controls build, report rendering, threshold callback recording, and intent results on a physical iPhone after a paid team is available.
 - Verify Data Access on an EU device or Apple-provided development profile. It also needs the opt-in `com.apple.developer.family-controls.app-and-website-usage` entitlement.
-- Friendly names for synced devices on macOS. Without the optional sync folder they show as "Synced device <prefix>". A user-managed alias map would fix this.
 - Third-party iOS application names on macOS. Unknown bundle identifiers display as the identifier.
 - Threshold ladder event count and registration time at 1-minute and 5-minute steps on device.
 - Verify Mac Sync on the physical iPhone over Bonjour and on public Wi-Fi with a paired Mac. Automated tests cover crypto, replay, pairing, server routes, and NWConnection transport against a real local HTTPServer.
