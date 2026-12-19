@@ -12,7 +12,7 @@ The app reads Screen Time from these folders:
 | `~/Library/Application Support/Knowledge` | yes | `knowledgeC.db` website usage |
 | `~/Library/Biome/sync` | no | `sync.db` device names, models, and platforms for synced devices |
 
-The app does not ask for Full Disk Access to all files.
+The settings pane is named Full Disk Access, but the app does not ask for all-files access. Use Choose Folders so macOS grants only the folders you select.
 
 On macOS 27.3 or later, Full Disk Access offers folder-scoped grants. On macOS 27, access to these folders is protected by `kTCCServiceSystemPolicyPrivateFolders`; a bundle-ID app is refused without a grant and the system does not prompt.
 

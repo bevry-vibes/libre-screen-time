@@ -20,7 +20,7 @@ Libre Screen Time is a pure Swift app and library. All data stays on your device
 
 ## exact permissions on macOS
 
-Libre Screen Time reads Screen Time from two folders only. It does not ask for Full Disk Access to all files.
+Libre Screen Time reads Screen Time from two folders only. On macOS 27.3 the settings pane is still named Full Disk Access, but Choose Folders limits the app to the folders you select. Do not enable all-files access.
 
 - `~/Library/Biome/streams/restricted` — application usage from Screen Time, including usage synced from other devices.
 - `~/Library/Application Support/Knowledge` — website usage from `knowledgeC.db`.
