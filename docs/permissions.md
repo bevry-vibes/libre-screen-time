@@ -8,7 +8,7 @@ The app reads Screen Time from these folders:
 
 | folder | required | contents |
 | --- | --- | --- |
-| `~/Library/Biome` | yes | `streams/restricted` (`ScreenTime.AppUsage`, `App.InFocus` local and synced device streams, `App.WebUsage` fallback) and `sync/sync.db` (device names, models, platforms) |
+| `~/Library/Biome` | yes | `streams/restricted` (`ScreenTime.AppUsage`, `App.InFocus` local and synced device streams, `App.WebUsage` fallback) and `sync/sync.db` (device platforms and OS builds; Apple leaves names empty, so the app labels devices by platform and identifier prefix) |
 | `~/Library/Application Support/Knowledge` | yes | `knowledgeC.db` website usage |
 
 The app grants these folders in System Settings > Privacy & Security > Files & Folders and does not ask for Full Disk Access or all-files access. The `~/Library/Biome` parent covers both the Biome streams and the sync metadata, so no subfolder grants are needed.

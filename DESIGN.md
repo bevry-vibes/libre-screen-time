@@ -52,7 +52,7 @@ macOS keeps Screen Time observations in two places, both protected by TCC folder
    - `ScreenTime.AppUsage/local`: SEGB v2 files. Each protobuf payload has field 1 = start flag (1 start, 0 stop), field 2 = fixed64 Unix seconds, field 3 = bundle identifier, field 5 = trusted flag.
    - `App.InFocus/local` and `App.InFocus/remote/<uuid>`: SEGB v2 files. Payload has field 3 = start flag, field 4 = fixed64 Core Data seconds (since 2001), field 6 = bundle identifier. Remote folders hold usage synced from other devices on the Apple Account. Only folders with at least one written record are listed as devices.
    - `App.WebUsage/local`: SEGB v2 files. Payload has field 1 = visit UUID, field 2 = Core Data time, field 3 = event type (1, 2, or 3), field 4 = URL, field 5 = domain, field 6 = browser bundle identifier. A visit runs from the first type 3 event, or the first event, to the last type 1 event.
-   - `~/Library/Biome/sync/sync.db` table `DevicePeer`: device identifier, optional name, model code, and platform code. Platform 3 is macOS and platform 5 is iOS. The parent `~/Library/Biome` grant covers this database; if it is missing, labels unmatched synced devices as "Synced device <prefix>".
+   - `~/Library/Biome/sync/sync.db` table `DevicePeer`: device identifier, `name` (empty on current macOS and iOS builds), OS build in `model`, and platform code: 1 iPad, 2 iPhone, 3 Mac desktop, 4 Mac portable, 5 Apple TV, 6 Apple Watch, 7 HomePod, 8 Vision. The parent `~/Library/Biome` grant covers this database. When `name` is empty, label remote devices by platform and identifier prefix, such as "Synced iPhone 96C9457C" or "Synced Apple TV BB66DDD8".
 2. **knowledgeC.db** at `~/Library/Application Support/Knowledge/knowledgeC.db`:
    - `/app/usage` rows: `ZVALUESTRING` = bundle identifier, `ZSTARTDATE` and `ZENDDATE` = Core Data seconds.
    - `/app/webUsage` rows joined to `ZSTRUCTUREDMETADATA`: web domain and URL. `ZVALUESTRING` holds the browser bundle identifier.
@@ -77,7 +77,7 @@ Only written entries with a valid CRC-32 are read.
 - Website usage: knowledgeC `/app/webUsage` when it has records in the query range; otherwise Biome `App.WebUsage`.
 - Pseudo applications `com.apple.loginwindow`, `com.apple.IdleScreen`, `com.apple.springboard`, and `com.apple.backboardd` are excluded.
 - Foreground spells pair start and stop events. A new start closes any other open application. A spell with no end is closed at the next application start, at 30 minutes, or now, whichever comes first.
-- Device names: the local Mac uses its host name. Remote devices use `DevicePeer.name` when present and the optional sync folder is readable, then "Synced device <first 8 characters of the UUID>". Friendly rename of synced devices is an open item.
+- Device names: the local Mac uses its host name. Remote devices use `DevicePeer.name` when present, then a platform-aware fallback with the first 8 characters of the UUID such as "Synced iPhone 96C9457C" or "Synced Apple TV BB66DDD8". Apple leaves `DevicePeer.name` empty on current builds, so the fallback is the normal result. Friendly rename of synced devices is an open item.
 - Application names: a built-in table covers common Apple and third-party bundle identifiers. Installed Mac apps fill the remaining names from their Info.plist. Unknown bundle identifiers, including many synced iPhone third-party apps, display as the bundle identifier.
 
 ## Data sources on iOS

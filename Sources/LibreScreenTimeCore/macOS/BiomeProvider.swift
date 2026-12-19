@@ -302,8 +302,8 @@ public struct BiomeProvider: Sendable {
 		var peers: [String: (name: String?, model: String?, platform: Int?)] = [:]
 		try? snapshot.query("SELECT device_identifier, name, model, platform FROM DevicePeer") { row in
 			guard let identifier = row.column(0).string, !identifier.isEmpty else { return }
-			let name = row.column(1).string
-			let model = row.column(2).string
+			let name = row.column(1).string?.trimmingCharacters(in: .whitespacesAndNewlines)
+			let model = row.column(2).string?.trimmingCharacters(in: .whitespacesAndNewlines)
 			let platform = row.column(3).int.map { Int($0) }
 			peers[identifier] = (name: (name?.isEmpty ?? true) ? nil : name, model: (model?.isEmpty ?? true) ? nil : model, platform: platform)
 		}
@@ -312,9 +312,28 @@ public struct BiomeProvider: Sendable {
 
 	public static func platformName(_ code: Int?) -> String {
 		switch code {
-		case 3: return "macOS"
-		case 5: return "iOS"
+		case 1: return "iPadOS"
+		case 2: return "iOS"
+		case 3, 4: return "macOS"
+		case 5: return "tvOS"
+		case 6: return "watchOS"
+		case 7: return "HomePod"
+		case 8: return "visionOS"
 		default: return "Device"
+		}
+	}
+
+	public static func fallbackDeviceName(platform code: Int?, identifier: String) -> String {
+		let prefix = String(identifier.prefix(8))
+		switch code {
+		case 1: return "Synced iPad \(prefix)"
+		case 2: return "Synced iPhone \(prefix)"
+		case 3, 4: return "Synced Mac \(prefix)"
+		case 5: return "Synced Apple TV \(prefix)"
+		case 6: return "Synced Apple Watch \(prefix)"
+		case 7: return "Synced HomePod \(prefix)"
+		case 8: return "Synced Vision device \(prefix)"
+		default: return "Synced device \(prefix)"
 		}
 	}
 
@@ -325,7 +344,7 @@ public struct BiomeProvider: Sendable {
 		let remoteIDs = try remoteDeviceIDs()
 		for id in remoteIDs {
 			let peer = peers[id]
-			let name = peer?.name ?? "Synced device \(String(id.prefix(8)))"
+			let name = peer?.name ?? Self.fallbackDeviceName(platform: peer?.platform, identifier: id)
 			let platform = Self.platformName(peer?.platform)
 			let model = peer?.model ?? "Unknown"
 			devices.append(DeviceInfo(id: id, name: name, model: model, platform: platform, isLocal: false))

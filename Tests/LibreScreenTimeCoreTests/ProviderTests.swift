@@ -89,6 +89,45 @@ import Testing
 		#expect(!snapshot.samples.isEmpty)
 	}
 
+	@Test func biomeDevicePlatformsAndFallbackNames() throws {
+		#expect(BiomeProvider.platformName(1) == "iPadOS")
+		#expect(BiomeProvider.platformName(2) == "iOS")
+		#expect(BiomeProvider.platformName(3) == "macOS")
+		#expect(BiomeProvider.platformName(4) == "macOS")
+		#expect(BiomeProvider.platformName(5) == "tvOS")
+		#expect(BiomeProvider.platformName(6) == "watchOS")
+		#expect(BiomeProvider.platformName(7) == "HomePod")
+		#expect(BiomeProvider.platformName(8) == "visionOS")
+		#expect(BiomeProvider.platformName(999) == "Device")
+		#expect(BiomeProvider.fallbackDeviceName(platform: 2, identifier: "96C9457C-A59E-4A8E-8773-E5EAFEBD1A6F") == "Synced iPhone 96C9457C")
+		#expect(BiomeProvider.fallbackDeviceName(platform: 5, identifier: "BB66DDD8-4A08-4B98-A894-81173E63161C") == "Synced Apple TV BB66DDD8")
+
+		let home = FileManager.default.temporaryDirectory.appendingPathComponent("ost-biome-devices-\(UUID().uuidString)", isDirectory: true)
+		defer { try? FileManager.default.removeItem(at: home) }
+		let syncURL = home.appendingPathComponent("Library/Biome/sync/sync.db")
+		try SQLiteFixture.createKnowledgeDatabase(at: syncURL, statements: [
+			"CREATE TABLE DevicePeer (device_identifier TEXT NOT NULL, name TEXT, model TEXT, platform INTEGER)",
+			"INSERT INTO DevicePeer VALUES ('96C9457C-A59E-4A8E-8773-E5EAFEBD1A6F', '', '24C69', 2)",
+			"INSERT INTO DevicePeer VALUES ('BB66DDD8-4A08-4B98-A894-81173E63161C', '', '23L781', 5)",
+			"INSERT INTO DevicePeer VALUES ('11111111-1111-1111-1111-111111111111', 'Ben iPad', '24C69', 1)",
+		])
+		let remoteRoot = home.appendingPathComponent("Library/Biome/streams/restricted/App.InFocus/remote")
+		let data = SEGBBuilder.build(entries: [.init(payload: Data([1, 2, 3]), state: 1, stamp: 0)], creation: Date(timeIntervalSinceReferenceDate: 800_000_000))
+		for id in ["96C9457C-A59E-4A8E-8773-E5EAFEBD1A6F", "BB66DDD8-4A08-4B98-A894-81173E63161C", "11111111-1111-1111-1111-111111111111"] {
+			let directory = remoteRoot.appendingPathComponent(id, isDirectory: true)
+			try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+			try data.write(to: directory.appendingPathComponent("800000000000000"))
+		}
+		let devices = try BiomeProvider(home: home).deviceDirectory(now: TestSupport.date("2026-12-19T12:00:00Z"))
+		#expect(devices.count == 4)
+		#expect(devices.first { $0.id == "96C9457C-A59E-4A8E-8773-E5EAFEBD1A6F" }?.name == "Synced iPhone 96C9457C")
+		#expect(devices.first { $0.id == "96C9457C-A59E-4A8E-8773-E5EAFEBD1A6F" }?.platform == "iOS")
+		#expect(devices.first { $0.id == "BB66DDD8-4A08-4B98-A894-81173E63161C" }?.name == "Synced Apple TV BB66DDD8")
+		#expect(devices.first { $0.id == "BB66DDD8-4A08-4B98-A894-81173E63161C" }?.platform == "tvOS")
+		#expect(devices.first { $0.id == "11111111-1111-1111-1111-111111111111" }?.name == "Ben iPad")
+		#expect(devices.first { $0.id == "11111111-1111-1111-1111-111111111111" }?.platform == "iPadOS")
+	}
+
 	@Test func snapshotStoreRoundTripAndReporting() async throws {
 		let url = FileManager.default.temporaryDirectory.appendingPathComponent("ost-snapshot-\(UUID().uuidString).json")
 		defer { try? FileManager.default.removeItem(at: url) }
