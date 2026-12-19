@@ -1,9 +1,11 @@
 # MCP server
 
-Open Screen Time runs a Model Context Protocol server in two modes:
+Libre Screen Time exposes a Model Context Protocol server in two modes:
 
-- **stdio:** `open-screentime mcp`
-- **HTTP:** `POST http://127.0.0.1:47129/mcp` while the HTTP API runs
+- **HTTP:** `POST http://127.0.0.1:47129/mcp` while the app runs
+- **stdio:** `libre-screen-time mcp`
+
+The HTTP endpoint runs in the app process and uses the folder grants of `Libre Screen Time.app`. When the app runs, the stdio command proxies each message to the HTTP endpoint, so an MCP client that starts the CLI needs no terminal file access. If the app is not running, the CLI reads local files directly through its parent process.
 
 The server speaks JSON-RPC 2.0. It supports `initialize`, `ping`, `tools/list`, and `tools/call`. It uses protocol version `2025-06-18`. Notifications receive no response.
 
@@ -12,15 +14,15 @@ The server speaks JSON-RPC 2.0. It supports `initialize`, `ping`, `tools/list`, 
 ```json
 {
   "mcpServers": {
-    "open-screentime": {
-      "command": "/Users/you/.local/bin/open-screentime",
+    "libre-screen-time": {
+      "command": "/Users/you/.local/bin/libre-screen-time",
       "args": ["mcp"]
     }
   }
 }
 ```
 
-The CLI needs Full Disk Access through its parent process. When an MCP client starts the CLI, that client becomes the parent process. Prefer the HTTP MCP endpoint served by the signed app when the client supports HTTP. The app bundle holds the Full Disk Access grant itself.
+If your MCP client supports HTTP, use `http://127.0.0.1:47129/mcp` directly. Add `Authorization: Bearer <token>` when a token is set in the app.
 
 ## tools
 
@@ -75,7 +77,7 @@ printf '%s\n' \
   '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
   '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
   '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"check_screen_time","arguments":{"threshold_minutes":120}}}' \
-  | open-screentime mcp
+  | libre-screen-time mcp
 ```
 
 ## errors

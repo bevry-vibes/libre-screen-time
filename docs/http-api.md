@@ -3,11 +3,12 @@
 The HTTP API exposes Screen Time over HTTP on the local machine.
 
 - Default binding: `127.0.0.1:47129`.
+- Runs in the macOS app process. The app holds the folder grants for Screen Time data. The login agent opens the app with `open -g`.
 - Default auth: none on loopback.
-- Optional auth: set `--token <token>` or `OPEN_SCREENTIME_TOKEN`. Every route except `GET /health` then requires `Authorization: Bearer <token>`.
+- Optional auth: set a token in the app's Automation section, or use `--token` / `LIBRE_SCREEN_TIME_TOKEN` with `libre-screen-time serve`. Every route except `GET /health` then requires `Authorization: Bearer <token>`.
 - Response encoding: JSON unless `format=text`.
 
-The macOS LaunchAgent runs `open-screentime serve --port 47129` from inside `Open Screen Time.app`. The iOS app can run the same server while the app is open. The iOS server binds all local interfaces and shows a local network permission prompt.
+Change the port or token in the app's Automation section. `libre-screen-time serve` runs a standalone server from a terminal process; that process uses the file access of its parent. The iOS app can run the same server while the app is open. The iOS server binds all local interfaces and shows a local network permission prompt.
 
 ## routes
 
@@ -94,7 +95,7 @@ A usage report contains:
 | 204 | CORS preflight response. |
 | 400 | Invalid query or JSON body. |
 | 401 | Missing or invalid bearer token. |
-| 403 | Full Disk Access is required, or iOS Data Access is unavailable for this query. |
+| 403 | Folder access is required, or iOS Screen Time data access is unavailable for this query. |
 | 404 | Unknown route. |
 | 413 | Request body is larger than 10 MB. |
 | 503 | No data source or no snapshot is available. |

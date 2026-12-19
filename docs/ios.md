@@ -2,51 +2,60 @@
 
 The iOS app targets iOS 27 only. It contains three targets:
 
-- `Open Screen Time` app
-- `OpenScreenTimeReport` DeviceActivityReport extension
-- `OpenScreenTimeMonitor` DeviceActivityMonitor extension
+- `Libre Screen Time` app
+- `LibreScreenTimeReport` DeviceActivityReport extension
+- `LibreScreenTimeMonitor` DeviceActivityMonitor extension
 
-## build without signing
+## build modes
 
-```sh
-scripts/build-ios.sh
-scripts/build-ios.sh --device
-```
+| command | configuration | entitlements | result |
+| --- | --- | --- | --- |
+| `scripts/build-ios.sh` | Debug | none, unsigned | Simulator compile check |
+| `scripts/build-ios.sh --device` | Debug | App Group only | Free Personal Team sideload. The app shell runs. Screen Time data shows an entitlement explanation. |
+| `scripts/build-ios.sh --family-controls` | Release | Family Controls and App Group | Paid team sideload with report, threshold ladder, and intents |
+| add `--install` | same | same | Install and launch on the connected iPhone |
 
-The simulator build is a compile check. FamilyControls and DeviceActivity do not work on the simulator, so run the app on a physical device.
+FamilyControls and DeviceActivity do not work on the simulator. Run the app on a physical iPhone.
 
-## signing and entitlements
+## free Personal Team sideload
 
-The app and both extensions carry these entitlements:
+A free Apple Account gives Xcode a Personal Team. It can sign apps for your own devices with these limits: 7-day profiles, 3 devices, 10 App IDs, and 3 apps per device.
 
-- `com.apple.developer.family-controls`
-- `com.apple.security.application-groups` with `group.com.bevry.open-screentime`
+Apple does not allow Personal Teams to use the Family Controls capability. A free-signed build therefore runs the app shell, settings, App Intents, and optional HTTP API, but Screen Time data is unavailable. The Today tab explains this and the settings tab shows the entitlement state. The macOS app has full Screen Time data.
 
-The main app also carries:
+Steps for a free sideload:
 
-- `com.apple.developer.family-controls.app-and-website-usage`
+1. Enable Developer Mode on the iPhone: Settings > Privacy & Security > Developer Mode, turn it on, and restart the phone.
+2. Connect the iPhone to the Mac and trust the computer.
+3. Run `scripts/build-ios.sh --device --install`.
+4. On the iPhone, if prompted, trust the developer certificate in Settings > General > VPN & Device Management.
+5. The app opens. Screen Time data requires a paid team build.
 
-Steps for a device build with your Apple Developer team:
+The script finds the team from `DEVELOPMENT_TEAM` or the OU field of the Apple Development certificate. Use `DEVICE_ID` to choose a device.
 
-1. Request the Family Controls entitlement for the app, the report extension, and the monitor extension at [Family Controls distribution](https://developer.apple.com/contact/request/family-controls-distribution). Approval is required before distribution. Development provisioning profiles for the App IDs can work before final approval when the capability is enabled on the App IDs.
-2. Register the App Group `group.com.bevry.open-screentime` and enable it for all three App IDs.
-3. Set your team:
+## paid team sideload with Screen Time
 
-   ```sh
-   DEVELOPMENT_TEAM=YOURTEAMID scripts/build-ios.sh --device
-   ```
+For Screen Time data on iPhone, join the Apple Developer Program. Then:
 
-4. Or open `OpenScreenTime.xcodeproj` in Xcode, select the `OpenScreenTimeIOS` target, set the team, and run on the connected iPhone.
+1. Set `DEVELOPMENT_TEAM` to your paid team ID if it is not detected.
+2. Run `scripts/build-ios.sh --family-controls --install`.
+3. Or open `LibreScreenTime.xcodeproj`, select the `LibreScreenTimeIOS` target, set the team, select the Release configuration, and run on the iPhone.
 
-If your team cannot enable the Family Controls capabilities, the build fails at signing. Remove the two Family Controls keys from the entitlements files for a local UI-only build; the report and threshold features will not run.
+The Release configuration uses `Apps/IOS/Entitlements/`:
 
-## first run on iPhone
+- App: Family Controls and App Group.
+- Report extension: Family Controls only.
+- Monitor extension: Family Controls and App Group.
+
+TestFlight and App Store builds are not required for sideloading. If you later want TestFlight, request Family Controls distribution approval for the app and both extensions at [Family Controls distribution](https://developer.apple.com/contact/request/family-controls-distribution).
+
+## first run on iPhone with a Family Controls build
 
 1. Open the app.
 2. Tap **Allow Screen Time Access**. The system asks for Screen Time authorization.
 3. The **Today** tab shows the Screen Time report from the report extension.
 4. Open **Settings** and tap **Enable Threshold Monitoring** to enable Shortcuts threshold checks. Pick a granularity of 5, 10, 15, or 30 minutes. The default is 5 minutes.
-5. Optional: enable the local HTTP API in Settings. The app shows its port. Other devices on the same network can reach `http://<iphone-ip>:<port>/v1/usage?date=today`.
+5. Optional: enable the local HTTP API in Settings. Other devices on the same network can reach `http://<iphone-ip>:<port>/v1/usage?date=today`.
 
 ## how each path works
 
@@ -66,7 +75,7 @@ For all-application today checks, the app reports an estimate:
 
 Shortcuts checks compare the estimate with the limit and mark the result as an estimate.
 
-### Data Access
+### Data Access (optional)
 
 When the authorization status is `.approvedWithDataAccess`, the app reads `DeviceActivityData.activityData(filteredBy:using:)` directly with hourly segments for the requested range. It writes a snapshot to the App Group for the App Intents and serves exact reports to the HTTP API with full device, application, and website filters.
 
@@ -75,6 +84,7 @@ Data Access rules from Apple:
 - customer installs: EU devices with an EU Apple Account only
 - development and testing: any region with an Apple-provided provisioning profile
 - one app per device can hold the status; another app grants itself and your status resets
+- the app needs `com.apple.developer.family-controls.app-and-website-usage`, which is not in the default entitlements files
 
 Verify these links before release:
 

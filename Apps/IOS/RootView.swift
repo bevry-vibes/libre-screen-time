@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 @preconcurrency import FamilyControls
 @preconcurrency import DeviceActivity
-import OpenScreenTimeCore
+import LibreScreenTimeCore
 
 struct RootView: View {
 	var body: some View {
@@ -22,6 +22,7 @@ struct TodayTab: View {
 	@State private var refreshToken = 0
 	@State private var ladderReached = ThresholdLadder.reachedMinutes()
 	@State private var ladderRegistered = ThresholdLadder.isRegistered()
+	private let hasEntitlement = IOSUsageRuntime.hasFamilyControlsEntitlement
 
 	private var todayInterval: DateInterval {
 		let calendar = Calendar.current
@@ -35,7 +36,7 @@ struct TodayTab: View {
 				VStack(alignment: .leading, spacing: 18) {
 					authorizationCard
 
-					if center.authorizationStatus == .approved || center.authorizationStatus == .approvedWithDataAccess {
+					if hasEntitlement && (center.authorizationStatus == .approved || center.authorizationStatus == .approvedWithDataAccess) {
 						VStack(alignment: .leading, spacing: 8) {
 							Text("Screen Time Report")
 								.font(.headline)
@@ -51,14 +52,14 @@ struct TodayTab: View {
 						.background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
 					}
 
-					thresholdCard
+					if hasEntitlement { thresholdCard }
 					if let message = statusMessage {
 						Text(message).font(.caption).foregroundStyle(.secondary)
 					}
 				}
 				.padding()
 			}
-			.navigationTitle("Open Screen Time")
+			.navigationTitle("Libre Screen Time")
 			.onAppear { refreshLocalState() }
 		}
 	}
@@ -67,6 +68,15 @@ struct TodayTab: View {
 		VStack(alignment: .leading, spacing: 10) {
 			Text("Screen Time Access")
 				.font(.headline)
+			if !hasEntitlement {
+				Label("Screen Time entitlement is not in this build", systemImage: "exclamationmark.triangle")
+					.foregroundStyle(.orange)
+				Text("This sideload build does not include the Family Controls entitlement. Apple does not grant Family Controls to free Personal Teams, so the iPhone app cannot read Screen Time data in this build. The macOS app provides full Screen Time data on this Mac.")
+					.font(.subheadline)
+				Text("For Screen Time on iPhone, sign with a paid Apple Developer Program team and build with scripts/build-ios.sh --family-controls.")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+			} else {
 			switch center.authorizationStatus {
 			case .notDetermined:
 				Text("Allow Screen Time access to show your report and answer Shortcuts checks.")
@@ -95,6 +105,7 @@ struct TodayTab: View {
 					.foregroundStyle(.green)
 			@unknown default:
 				Text("Unknown authorization status.")
+			}
 			}
 			if let authError {
 				Text(authError).font(.caption).foregroundStyle(.red)
@@ -160,7 +171,7 @@ struct TodayTab: View {
 final class SettingsModel: ObservableObject {
 	@Published var serverRunning = false
 	@Published var serverError: String?
-	@Published var port: String = String(OpenScreenTimeVersion.defaultHTTPPort)
+	@Published var port: String = String(LibreScreenTimeVersion.defaultHTTPPort)
 	@Published var token: String = ""
 	@Published var message: String?
 	@Published var stepMinutes: Int = ThresholdLadder.stepMinutes()
@@ -216,12 +227,23 @@ struct SettingsTab: View {
 			Form {
 				Section("Screen Time") {
 					HStack {
+						Text("Family Controls entitlement")
+						Spacer()
+						Text(IOSUsageRuntime.hasFamilyControlsEntitlement ? "Present" : "Missing")
+							.foregroundStyle(.secondary)
+					}
+					if !IOSUsageRuntime.hasFamilyControlsEntitlement {
+						Text("Free Personal Teams cannot sign the Family Controls entitlement. This sideload build runs the app shell and options only. Use the macOS app for Screen Time data, or a paid team with scripts/build-ios.sh --family-controls for iPhone data.")
+							.font(.caption)
+							.foregroundStyle(.secondary)
+					}
+					HStack {
 						Text("Authorization")
 						Spacer()
 						Text(IOSUsageRuntime.describe(center.authorizationStatus))
 							.foregroundStyle(.secondary)
 					}
-					if center.authorizationStatus == .notDetermined {
+					if IOSUsageRuntime.hasFamilyControlsEntitlement && center.authorizationStatus == .notDetermined {
 						Button("Allow Screen Time Access") {
 							Task { try? await AuthorizationCenter.shared.requestAuthorization(for: .individual) }
 						}
@@ -231,6 +253,7 @@ struct SettingsTab: View {
 						.foregroundStyle(.secondary)
 				}
 
+				if IOSUsageRuntime.hasFamilyControlsEntitlement {
 				Section("Shortcuts Threshold Estimate") {
 					Picker("Granularity", selection: $model.stepMinutes) {
 						Text("5 minutes").tag(5)
@@ -243,6 +266,7 @@ struct SettingsTab: View {
 					if let message = model.message {
 						Text(message).font(.caption).foregroundStyle(.secondary)
 					}
+				}
 				}
 
 				Section("Local HTTP API") {

@@ -1,12 +1,16 @@
 # CLI
 
-The `open-screentime` CLI reads Screen Time on macOS. It uses the same core engine as the app, the HTTP API, the MCP server, and the App Intents.
+The `libre-screen-time` CLI reads Screen Time on macOS. It uses the same core engine as the app, the HTTP API, the MCP server, and the App Intents.
 
 ## install
 
-Run `scripts/install.sh` to install the CLI at `~/.local/bin/open-screentime`. For a one-off run, use `build/open-screentime` or `.build/release/open-screentime`.
+Run `scripts/install.sh` to install the CLI at `~/.local/bin/libre-screen-time`. For a one-off run, use `build/libre-screen-time` or `.build/release/libre-screen-time`.
 
-The CLI inherits the Full Disk Access grant of the app that starts it. When you run it from a terminal, grant Full Disk Access to that terminal app. The app bundle and LaunchAgent carry their own grant for `Open Screen Time.app`.
+## data source
+
+By default, the CLI uses the running app API at `http://127.0.0.1:47129`. The app bundle holds the folder grants, so the terminal needs no file access.
+
+If the app is not running, the CLI reads local files directly and uses the file access of its parent process. To force a direct read, pass `--direct`.
 
 ## general options
 
@@ -21,6 +25,14 @@ The CLI inherits the Full Disk Access grant of the app that starts it. When you 
 | `--json` | Print JSON. |
 | `--text` | Print text. This is the default. |
 
+## client options
+
+| option | meaning |
+| --- | --- |
+| `--server <url>` | App API URL. Default `http://127.0.0.1:47129`. The `LIBRE_SCREEN_TIME_API` environment variable is also accepted. |
+| `--token <token>` | Bearer token. Defaults to `LIBRE_SCREEN_TIME_TOKEN`. |
+| `--direct` | Read local files directly and skip the app API. |
+
 ## commands
 
 | command | purpose |
@@ -32,9 +44,9 @@ The CLI inherits the Full Disk Access grant of the app that starts it. When you 
 | `websites` | List website usage by domain for the range. |
 | `devices` | List devices with data. |
 | `status` | Show data source availability and readability. |
-| `snapshot` | Write a cached usage snapshot. Default path: `~/Library/Application Support/OpenScreenTime/snapshot.json`. Use `--out <path>` to change it. |
-| `serve` | Run the HTTP API server. Options: `--host` (default `127.0.0.1`), `--port` (default 47129), `--token`. The token also reads from `OPEN_SCREENTIME_TOKEN`. |
-| `mcp` | Run the MCP server over standard input and output. |
+| `snapshot` | Write a cached usage snapshot from local files. Default path: `~/Library/Application Support/LibreScreenTime/snapshot.json`. Use `--out <path>` to change it. |
+| `serve` | Run a standalone HTTP API server from this process. Options: `--host` (default `127.0.0.1`), `--port` (default 47129), `--token`. The token also reads from `LIBRE_SCREEN_TIME_TOKEN`. |
+| `mcp` | Run the MCP server over standard input and output. It proxies to the app API when the app runs. |
 | `version` | Print the version. |
 | `help` | Print the help text. |
 
@@ -53,27 +65,26 @@ The CLI inherits the Full Disk Access grant of the app that starts it. When you 
 | 0 | Success. For `check --exit-code`, the limit was exceeded. |
 | 1 | `check --exit-code` found that the limit was not exceeded, or an unexpected error occurred. |
 | 2 | Invalid query, such as an invalid date or timestamp. |
-| 13 | Full Disk Access is required. |
+| 13 | Folder access is required. |
 | 64 | Invalid command-line usage. |
 
 ## examples
 
 ```sh
-open-screentime today
-open-screentime today --json
-open-screentime today --device "My iPhone"
-open-screentime today --app Safari
-open-screentime today --website https://github.com/org/repo
-open-screentime check --over 2h
-open-screentime check --minutes 90 --app com.apple.Safari --website github.com
-open-screentime check --date 2026-12-18 --hours 2 --no-synced --exit-code
-open-screentime apps --date yesterday
-open-screentime websites --date 2026-12-18
-open-screentime devices
-open-screentime status
-open-screentime snapshot --date today
-open-screentime serve --port 47129
-open-screentime mcp
+libre-screen-time today
+libre-screen-time today --json
+libre-screen-time today --device "My iPhone"
+libre-screen-time today --app Safari
+libre-screen-time today --website https://github.com/org/repo
+libre-screen-time check --over 2h
+libre-screen-time check --minutes 90 --app com.apple.Safari --website github.com
+libre-screen-time check --date 2026-12-18 --hours 2 --no-synced --exit-code
+libre-screen-time apps --date yesterday
+libre-screen-time websites --date 2026-12-18
+libre-screen-time devices
+libre-screen-time status
+libre-screen-time serve --port 47129
+libre-screen-time mcp
 ```
 
 ## text report format

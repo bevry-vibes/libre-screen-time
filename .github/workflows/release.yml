@@ -36,20 +36,20 @@ jobs:
           scripts/build-cli.sh
           xcodegen generate
           env -u LIBRARY_PATH -u LDFLAGS -u CPPFLAGS -u CGO_LDFLAGS -u CGO_CPPFLAGS \
-            xcodebuild -project OpenScreenTime.xcodeproj -scheme OpenScreenTimeMac \
+            xcodebuild -project LibreScreenTime.xcodeproj -scheme LibreScreenTimeMac \
               -configuration Release -derivedDataPath build/DerivedData \
               -destination 'platform=macOS' build
           mkdir -p build/artifacts
-          APP="build/artifacts/Open Screen Time.app"
+          APP="build/artifacts/Libre Screen Time.app"
           rm -rf "$APP"
-          ditto "build/DerivedData/Build/Products/Release/Open Screen Time.app" "$APP"
+          ditto "build/DerivedData/Build/Products/Release/Libre Screen Time.app" "$APP"
           mkdir -p "$APP/Contents/Helpers"
-          cp build/open-screentime "$APP/Contents/Helpers/open-screentime"
-          chmod +x "$APP/Contents/Helpers/open-screentime"
-          codesign --force --sign - "$APP/Contents/Helpers/open-screentime"
+          cp build/libre-screen-time "$APP/Contents/Helpers/libre-screen-time"
+          chmod +x "$APP/Contents/Helpers/libre-screen-time"
+          codesign --force --sign - "$APP/Contents/Helpers/libre-screen-time"
           codesign --force --sign - "$APP"
-          ditto -c -k --keepParent "$APP" build/artifacts/open-screentime-macos-arm64.zip
-          shasum -a 256 build/artifacts/open-screentime-macos-arm64.zip | awk '{print $1}' > build/artifacts/open-screentime-macos-arm64.zip.sha256
+          ditto -c -k --keepParent "$APP" build/artifacts/libre-screen-time-macos-arm64.zip
+          shasum -a 256 build/artifacts/libre-screen-time-macos-arm64.zip | awk '{print $1}' > build/artifacts/libre-screen-time-macos-arm64.zip.sha256
       - name: publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -59,8 +59,8 @@ jobs:
           title="${GITHUB_REF_NAME} — ${headline}"
           printf '%s\n' "$notes" > .release-notes.md
           assets=(
-            build/artifacts/open-screentime-macos-arm64.zip
-            build/artifacts/open-screentime-macos-arm64.zip.sha256
+            build/artifacts/libre-screen-time-macos-arm64.zip
+            build/artifacts/libre-screen-time-macos-arm64.zip.sha256
           )
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber

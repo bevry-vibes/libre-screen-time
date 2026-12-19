@@ -1,40 +1,57 @@
-# Open Screen Time
+# Libre Screen Time
 
 Read macOS and iOS Screen Time, and expose it to a CLI, an MCP server, a local HTTP API, and Apple Shortcuts.
 
-**Status:** early release 0.1.0. Tested on macOS 27.3 and built for iOS 27. The iOS app compiles but device verification and Apple entitlement approval are pending.
+**Status:** early release 0.2.0. Tested on macOS 27.3. The iOS app compiles for iOS 27 and includes both Screen Time extensions. Device sideloading with a free Personal Team runs the app shell; iPhone Screen Time data needs the Family Controls entitlement.
 
-Open Screen Time is a pure Swift app and library. All data stays on your devices. It has no accounts, no telemetry, and no network upload.
+Libre Screen Time is a pure Swift app and library. All data stays on your devices. It has no accounts, no telemetry, and no network upload.
 
 ## what it does
 
 - Reads Screen Time on this Mac from the local Biome streams and the `knowledgeC.db` database.
 - Reads application usage synced from other devices on the same Apple Account, such as your iPhone.
-- Provides a menu-bar app and a dashboard on macOS.
+- Provides a macOS menu-bar app and dashboard that holds the folder grants and serves the HTTP API and MCP endpoint in the app process.
 - Provides an iOS app with a Screen Time report extension, a threshold monitor extension, and App Intents.
 - Exposes usage through:
-  - a CLI: `open-screentime`
+  - a CLI: `libre-screen-time`
   - an MCP server over standard input and output, and over HTTP at `POST /mcp`
   - a local HTTP API: `http://127.0.0.1:47129`
   - Apple Shortcuts intents for threshold checks, totals, and summaries
 
+## exact permissions on macOS
+
+Libre Screen Time reads Screen Time from two folders only. It does not ask for Full Disk Access to all files.
+
+- `~/Library/Biome/streams/restricted` — application usage from Screen Time, including usage synced from other devices.
+- `~/Library/Application Support/Knowledge` — website usage from `knowledgeC.db`.
+
+An optional third folder, `~/Library/Biome/sync`, adds device names, models, and platforms for synced devices. The app works without it.
+
+Grant the folders on macOS 27.3 or later:
+
+1. Open System Settings > Privacy & Security > Full Disk Access.
+2. Click + and select `Libre Screen Time.app`.
+3. Click **Choose Folders**. Do not choose Bypass System Protections.
+4. Add only the two required folders above. Add the optional folder only if you want synced device metadata.
+5. Click Done, quit Libre Screen Time, and open it again.
+
+Do not grant access to a terminal or to an agent host. The app bundle holds the folder grants. The app serves the HTTP API and MCP endpoint in its own process. The CLI uses the app API when the app is running, so the terminal needs no file access. You can also edit folder grants later from the info button beside the app in Files & Folders.
+
 ## quick start on macOS
 
-1. Build and install the app, CLI, and HTTP API.
+1. Build and install the app, CLI, and login agent.
 
    ```sh
    scripts/install.sh --build
    ```
 
-2. Grant Full Disk Access to `Open Screen Time.app` in System Settings > Privacy & Security > Full Disk Access.
-
-   Do not grant Full Disk Access to a terminal or to an agent host. The app bundle needs the grant. The CLI inherits the grant of its parent process when you run it from a terminal.
+2. Grant the two folders to `Libre Screen Time.app` in System Settings > Privacy & Security > Full Disk Access as described above.
 
 3. Relaunch the app and verify the CLI.
 
    ```sh
-   open-screentime status
-   open-screentime today
+   libre-screen-time status
+   libre-screen-time today
    ```
 
 4. Check the HTTP API.
@@ -43,9 +60,11 @@ Open Screen Time is a pure Swift app and library. All data stays on your devices
    curl 'http://127.0.0.1:47129/v1/usage?date=today&format=text'
    ```
 
+The login agent opens the app at login with `open -g`. The app starts the HTTP API and MCP endpoint automatically. Disable the server in the app's Automation section if you do not want it.
+
 ## Apple Shortcuts intents
 
-Open Screen Time provides three App Intents for Shortcuts and Siri on macOS and iOS:
+Libre Screen Time provides three App Intents for Shortcuts and Siri on macOS and iOS:
 
 | intent | result | use |
 | --- | --- | --- |
@@ -67,43 +86,48 @@ Example Shortcut:
 2. Add an **If** action that tests the result.
 3. If the result is true, turn on a Focus mode or show a notification.
 
-On macOS, the intents read exact local data and synced device data. On iOS, the intents read exact data when Data Access is active. Without Data Access, the intents answer from the DeviceActivity threshold ladder. The threshold ladder is an estimate with a configurable step, 5 minutes by default. See [docs/shortcuts.md](docs/shortcuts.md) and [docs/ios.md](docs/ios.md).
+On macOS, the intents read exact local data and synced device data. On iOS, the intents read exact data when Data Access is active. Without Data Access, the intents answer from the DeviceActivity threshold ladder, which is an estimate with a configurable step, 5 minutes by default. See [docs/shortcuts.md](docs/shortcuts.md) and [docs/ios.md](docs/ios.md).
 
 ## CLI
 
 ```sh
-open-screentime today
-open-screentime today --device "My iPhone"
-open-screentime today --app com.apple.Safari --json
-open-screentime today --website github.com
-open-screentime check --over 2h
-open-screentime check --minutes 90 --app Safari --exit-code
-open-screentime apps --date yesterday
-open-screentime websites --date 2026-12-18
-open-screentime devices
-open-screentime status
-open-screentime snapshot
-open-screentime serve --port 47129
-open-screentime mcp
+libre-screen-time today
+libre-screen-time today --device "My iPhone"
+libre-screen-time today --app com.apple.Safari --json
+libre-screen-time today --website github.com
+libre-screen-time check --over 2h
+libre-screen-time check --minutes 90 --app Safari --exit-code
+libre-screen-time apps --date yesterday
+libre-screen-time websites --date 2026-12-18
+libre-screen-time devices
+libre-screen-time status
+libre-screen-time serve --port 47129
+libre-screen-time mcp
 ```
 
-Read [docs/cli.md](docs/cli.md) for all commands and options.
+The CLI tries the running app at `http://127.0.0.1:47129` first. If the app is not running, the CLI reads local files directly and uses the file access of its parent process. Use `--direct` to force a direct read. Read [docs/cli.md](docs/cli.md) for all commands and options.
 
 ## MCP server
 
-Start the stdio server:
+Use the HTTP MCP endpoint while the app runs:
 
-```sh
-open-screentime mcp
+```
+http://127.0.0.1:47129/mcp
 ```
 
-Example MCP client configuration:
+Or start the stdio server:
+
+```sh
+libre-screen-time mcp
+```
+
+When the app runs, the stdio server proxies to the app API and needs no terminal file access. Example MCP client configuration:
 
 ```json
 {
   "mcpServers": {
-    "open-screentime": {
-      "command": "/Users/you/.local/bin/open-screentime",
+    "libre-screen-time": {
+      "command": "/Users/you/.local/bin/libre-screen-time",
       "args": ["mcp"]
     }
   }
@@ -112,11 +136,11 @@ Example MCP client configuration:
 
 Tools: `get_screen_time`, `check_screen_time`, `list_apps`, `list_websites`, `list_devices`, `get_status`.
 
-The HTTP API also serves MCP at `POST /mcp`. Read [docs/mcp.md](docs/mcp.md).
+Read [docs/mcp.md](docs/mcp.md).
 
 ## HTTP API
 
-The HTTP API listens on `127.0.0.1:47129` by default. Use `--host` and `--port` to change the binding, and `--token` or `OPEN_SCREENTIME_TOKEN` to require a bearer token.
+The app serves the HTTP API on `127.0.0.1:47129` by default. Change the port or token in the app's Automation section. A standalone server is also available with `libre-screen-time serve --host 127.0.0.1 --port 47129`; that process uses the file access of its parent.
 
 ```sh
 curl 'http://127.0.0.1:47129/v1/usage?date=today'
@@ -137,32 +161,27 @@ Read [docs/http-api.md](docs/http-api.md) for routes, parameters, and response s
 - With both filters, the total is the union. Website usage inside a selected browser application is not counted twice.
 - Device filters apply to all queries. Application filters match bundle identifiers or application names. Website filters match domains, subdomains, and URLs.
 
-## permissions and limits
+## iOS app and free vs paid accounts
 
-- **macOS:** The app reads `~/Library/Biome/streams/restricted` and `~/Library/Application Support/Knowledge/knowledgeC.db`. Both need Full Disk Access for `Open Screen Time.app`. The CLI reads the same files through the Full Disk Access grant of its parent app.
-- **macOS synced devices:** Synced device application usage comes from the Biome `App.InFocus` remote streams. Website usage for synced devices is not available on macOS.
-- **iOS Data Access:** Exact host-app usage data and filters need the Family Controls App and Website Usage capability and the `.approvedWithDataAccess` status. Apple limits customer installs to devices in the EU with an EU Apple Account. Development profiles can use it in other regions. See [docs/ios.md](docs/ios.md).
-- **iOS without Data Access:** The report extension shows exact totals and breakdowns inside the app. The report extension cannot export values to the app. Shortcuts checks use the DeviceActivity threshold ladder estimate for all applications. Application and website filters return an error.
-- **iOS simulator:** FamilyControls and DeviceActivity are not available on the simulator. Build and verify on a physical device.
+The iOS app has three targets: `Libre Screen Time`, `LibreScreenTimeReport`, and `LibreScreenTimeMonitor`.
 
-Read [docs/permissions.md](docs/permissions.md) for setup steps and entitlement links.
+Apple rules from the Screen Time frameworks:
 
-## iOS app
+- Screen Time APIs on iPhone need the `com.apple.developer.family-controls` entitlement.
+- Free Personal Teams cannot sign Family Controls. Xcode reports a signing error when a build requests it.
+- TestFlight and App Store builds need the paid Apple Developer Program. This project does not target App Store builds.
 
-The iOS app has these targets:
+Build modes:
 
-- `Open Screen Time`: SwiftUI app with the report, settings, threshold control, and optional local HTTP API.
-- `OpenScreenTimeReport`: DeviceActivityReport extension that renders today's report inside the app.
-- `OpenScreenTimeMonitor`: DeviceActivityMonitor extension that records threshold callbacks in the App Group.
+| command | configuration | entitlements | use |
+| --- | --- | --- | --- |
+| `scripts/build-ios.sh` | Debug | none, unsigned | Simulator compile check |
+| `scripts/build-ios.sh --device` | Debug | App Group only | Free Personal Team sideload. Runs the app shell, settings, App Intents, and HTTP API. Shows a clear message that Screen Time needs Family Controls. |
+| `scripts/build-ios.sh --family-controls` | Release | Family Controls and App Group | Paid team sideload with Screen Time report, threshold ladder, and intents |
 
-Build the iOS app without signing:
+For device builds, enable Developer Mode on the iPhone first: Settings > Privacy & Security > Developer Mode. Then connect the iPhone, trust the computer, and run one of the device commands. Add `--install` to install and launch on the connected iPhone.
 
-```sh
-scripts/build-ios.sh
-scripts/build-ios.sh --device
-```
-
-Read [docs/ios.md](docs/ios.md) for signing, entitlements, and device install steps.
+Read [docs/ios.md](docs/ios.md) and [docs/permissions.md](docs/permissions.md).
 
 ## development
 
@@ -170,15 +189,15 @@ Read [docs/ios.md](docs/ios.md) for signing, entitlements, and device install st
 - `scripts/build-cli.sh` builds the CLI.
 - `scripts/build-macos.sh` builds and signs the macOS app and helper CLI.
 - `scripts/build-ios.sh` builds the iOS app and extensions.
-- `scripts/install.sh` installs the app, CLI, and HTTP API LaunchAgent.
-- `scripts/uninstall.sh` removes the app, CLI, and LaunchAgent. Add `--purge` to remove caches and logs.
+- `scripts/install.sh` installs the app, CLI, and login agent.
+- `scripts/uninstall.sh` removes the app, CLI, and login agent. Add `--purge` to remove preferences, caches, and logs.
 
 Layout:
 
-- `Sources/OpenScreenTimeCore`: models, query engine, macOS data providers, snapshot store, HTTP router and server, MCP handler, App Intents.
-- `Sources/OpenScreenTimeCLI`: the `open-screentime` command-line tool.
+- `Sources/LibreScreenTimeCore`: models, query engine, macOS data providers, folder permission checks, snapshot store, HTTP router, server, API client, MCP handler, App Intents.
+- `Sources/LibreScreenTimeCLI`: the `libre-screen-time` command-line tool.
 - `Apps/MacOS`: macOS menu-bar app and dashboard.
-- `Apps/IOS`: iOS app, report extension, and monitor extension.
+- `Apps/IOS`: iOS app, report extension, monitor extension, entitlements.
 - `Apps/Shared/ThresholdLadder.swift`: shared threshold ladder code for the app and monitor extension.
 - `project.yml`: XcodeGen project definition. Run `xcodegen generate` after adding files.
 - `DESIGN.md`: architecture, data source facts, decisions, and open items.
@@ -188,14 +207,14 @@ Read [DESIGN.md](DESIGN.md) before changing a data source or a usage rule.
 
 ## prior art
 
-Open Screen Time builds on local findings and open work from these projects:
+Libre Screen Time builds on local findings and open work from these projects:
 
 - Dorothy's `screentime` command for `knowledgeC.db` queries.
 - [arraypress/swift-app-usage](https://github.com/arraypress/swift-app-usage) for the documented macOS 27 Biome SEGB and ScreenTime.AppUsage layout.
 - [Siddhu7007/screen-time-api-agent-skill](https://github.com/Siddhu7007/screen-time-api-agent-skill) for the Screen Time API evidence baseline.
 - [tomoyanakano/screentime-mcp-server](https://github.com/tomoyanakano/screentime-mcp-server), [adityapidaparti/tempo-cli](https://github.com/adityapidaparti/tempo-cli), and [0Itsuki0/SwiftUI_DeviceActivityReportDemo](https://github.com/0Itsuki0/SwiftUI_DeviceActivityReportDemo) for prior work on MCP, merged local sources, and report extensions.
 
-Open Screen Time is not affiliated with Apple. Screen Time, Family Controls, DeviceActivity, and Shortcuts are Apple technologies.
+Libre Screen Time is not affiliated with Apple. Screen Time, Family Controls, DeviceActivity, and Shortcuts are Apple technologies.
 
 <!-- LICENSE/ -->
 

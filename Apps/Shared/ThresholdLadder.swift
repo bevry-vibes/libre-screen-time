@@ -2,8 +2,8 @@ import Foundation
 @preconcurrency import DeviceActivity
 
 public enum ThresholdLadder {
-	public static let appGroupIdentifier = "group.com.bevry.open-screentime"
-	public static var activityName: DeviceActivityName { DeviceActivityName("open-screentime.daily") }
+	public static let appGroupIdentifier = "group.com.bevry.libre-screen-time"
+	public static var activityName: DeviceActivityName { DeviceActivityName("libre-screen-time.daily") }
 	public static let stepKey = "ladder.stepMinutes"
 	public static let registeredAtKey = "ladder.registeredAt"
 	public static let defaultStepMinutes = 5

@@ -1,5 +1,5 @@
 import SwiftUI
-import OpenScreenTimeCore
+import LibreScreenTimeCore
 
 struct ContentView: View {
 	@EnvironmentObject var model: AppModel
@@ -8,7 +8,9 @@ struct ContentView: View {
 		ScrollView {
 			VStack(alignment: .leading, spacing: 20) {
 				header
-				if let error = model.errorMessage {
+				if model.needsPermissionSetup {
+					permissionsCard
+				} else if let error = model.errorMessage {
 					errorCard(error)
 				}
 				if let report = model.report {
@@ -37,7 +39,7 @@ struct ContentView: View {
 	private var header: some View {
 		HStack(alignment: .firstTextBaseline) {
 			VStack(alignment: .leading, spacing: 4) {
-				Text("Open Screen Time")
+				Text("Libre Screen Time")
 					.font(.largeTitle.bold())
 				Text("Screen Time observations from this Mac and synced devices.")
 					.foregroundStyle(.secondary)
@@ -51,19 +53,69 @@ struct ContentView: View {
 		}
 	}
 
+	private var permissionsCard: some View {
+		VStack(alignment: .leading, spacing: 12) {
+			Label("Folder access needed", systemImage: "folder.badge.plus")
+				.font(.headline)
+			Text("Libre Screen Time reads Screen Time from two folders only. Grant these folders to Libre Screen Time.app, not to a terminal. Do not turn on Full Disk Access for all files.")
+				.fixedSize(horizontal: false, vertical: true)
+			VStack(alignment: .leading, spacing: 8) {
+				ForEach(model.folders) { folder in
+					HStack(alignment: .firstTextBaseline, spacing: 8) {
+						Image(systemName: folder.readable ? "checkmark.circle.fill" : (folder.required ? "xmark.circle.fill" : "circle.dashed"))
+							.foregroundStyle(folder.readable ? .green : (folder.required ? .orange : .secondary))
+						VStack(alignment: .leading, spacing: 2) {
+							Text(folder.title + (folder.required ? "" : " — optional"))
+								.font(.callout.weight(.medium))
+							Text(folder.path)
+								.font(.system(.caption, design: .monospaced))
+								.textSelection(.enabled)
+								.foregroundStyle(.secondary)
+							Text(folder.purpose)
+								.font(.caption)
+								.foregroundStyle(.secondary)
+						}
+					}
+				}
+			}
+			.padding(10)
+			.frame(maxWidth: .infinity, alignment: .leading)
+			.background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))
+
+			Text("Steps")
+				.font(.callout.weight(.semibold))
+			VStack(alignment: .leading, spacing: 4) {
+				Text("1. Open Full Disk Access settings, click +, and select Libre Screen Time.app.")
+				Text("2. Click Choose Folders. Add only the two required folders above.")
+				Text("3. Click Done, quit Libre Screen Time, and open it again.")
+				Text("4. Click Check Again. The HTTP API and MCP server start in the app process.")
+			}
+			.font(.callout)
+
+			HStack {
+				Button("Open Full Disk Access Settings") { model.openFullDiskAccessSettings() }
+					.buttonStyle(.borderedProminent)
+				Button("Open Files & Folders") { model.openFilesAndFoldersSettings() }
+				Button("Copy Folder Paths") {
+					model.copyToPasteboard(model.requiredFolderPaths.joined(separator: "\n"))
+				}
+				Button("Check Again") { Task { await model.refresh() } }
+			}
+		}
+		.padding(16)
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+	}
+
 	private func errorCard(_ message: String) -> some View {
 		VStack(alignment: .leading, spacing: 10) {
-			Label("Screen Time data is not readable", systemImage: "lock.trianglebadge.exclamationmark")
+			Label("Screen Time data is unavailable", systemImage: "exclamationmark.triangle")
 				.font(.headline)
 			Text(message)
 				.textSelection(.enabled)
-			if model.needsFullDiskAccess {
-				Text("Grant Full Disk Access to Open Screen Time.app in System Settings > Privacy & Security > Full Disk Access. Do not grant Full Disk Access to a terminal. Then click Check Again.")
-					.foregroundStyle(.secondary)
-				HStack {
-					Button("Open Full Disk Access Settings") { model.openFullDiskAccessSettings() }
-					Button("Check Again") { Task { await model.refresh() } }
-				}
+			HStack {
+				Button("Open Full Disk Access Settings") { model.openFullDiskAccessSettings() }
+				Button("Check Again") { Task { await model.refresh() } }
 			}
 		}
 		.padding(16)
@@ -95,11 +147,9 @@ struct ContentView: View {
 			}
 			Spacer()
 			VStack(alignment: .trailing, spacing: 4) {
-				Text("Sessions")
-					.font(.caption)
-					.foregroundStyle(.secondary)
 				Text("Share via Shortcuts, HTTP API, or MCP.")
 					.font(.caption)
+					.foregroundStyle(.secondary)
 			}
 		}
 		.padding(20)
@@ -157,31 +207,42 @@ struct ContentView: View {
 			Text("Automation")
 				.font(.title3.bold())
 			VStack(alignment: .leading, spacing: 8) {
-				Text("HTTP API")
+				Text("HTTP API and MCP")
 					.font(.headline)
+				Toggle("Serve HTTP API and MCP from the app", isOn: Binding(get: { model.serverEnabled }, set: { model.setServerEnabled($0) }))
 				HStack {
-					if model.serverRunning {
-						Button("Stop HTTP API") { model.stopServer() }
-					} else {
-						Button("Start HTTP API") { model.startServer() }
-					}
 					TextField("Port", text: $model.serverPort)
 						.frame(width: 80)
 						.textFieldStyle(.roundedBorder)
 					TextField("Optional bearer token", text: $model.serverToken)
 						.frame(maxWidth: 220)
 						.textFieldStyle(.roundedBorder)
+					Button("Apply") {
+						if model.serverEnabled { model.startServer() }
+					}
+				}
+				HStack(spacing: 8) {
+					Circle()
+						.fill(model.serverRunning ? Color.green : Color.secondary)
+						.frame(width: 8, height: 8)
+					Text(model.serverRunning ? "Serving at \(model.serverURL)" : "Server stopped")
+						.font(.caption)
+						.foregroundStyle(.secondary)
 				}
 				if let serverError = model.serverError {
 					Text(serverError).foregroundStyle(.red).font(.caption)
 				}
+				Text("The server runs in the app process. It uses the folder grants of Libre Screen Time.app, so the CLI and MCP clients need no terminal file access.")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+					.fixedSize(horizontal: false, vertical: true)
 				Text("curl '\(model.serverURL)/v1/usage?date=today&format=text'")
 					.font(.system(.caption, design: .monospaced))
 					.textSelection(.enabled)
 				Button("Copy curl command") {
 					model.copyToPasteboard("curl '\(model.serverURL)/v1/usage?date=today&format=text'")
 				}
-				Text("MCP server config (stdio):")
+				Text("MCP server config (stdio, proxies to the app when it runs):")
 					.font(.caption)
 					.foregroundStyle(.secondary)
 				Text(model.mcpConfig)
@@ -190,6 +251,9 @@ struct ContentView: View {
 					.padding(8)
 					.frame(maxWidth: .infinity, alignment: .leading)
 					.background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))
+				Text("HTTP MCP endpoint: \(model.serverURL)/mcp")
+					.font(.system(.caption, design: .monospaced))
+					.textSelection(.enabled)
 			}
 			.padding(14)
 			.frame(maxWidth: .infinity, alignment: .leading)
@@ -198,7 +262,7 @@ struct ContentView: View {
 			VStack(alignment: .leading, spacing: 8) {
 				Text("Apple Shortcuts")
 					.font(.headline)
-				Text("Open Screen Time provides App Intents for Shortcuts and Siri: Check Screen Time (Boolean), Get Screen Time (minutes), and Get Screen Time Summary (text). Filter by device, applications, and websites.")
+				Text("Libre Screen Time provides App Intents for Shortcuts and Siri: Check Screen Time (Boolean), Get Screen Time (minutes), and Get Screen Time Summary (text). Filter by device, applications, and websites.")
 				Button("Open Shortcuts") { model.openShortcuts() }
 				Text("Example: if Check Screen Time (Time Limit 2 hours) is true, turn on a Focus mode.")
 					.font(.caption)

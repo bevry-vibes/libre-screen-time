@@ -1,7 +1,7 @@
 import AppIntents
-import OpenScreenTimeCore
+import LibreScreenTimeCore
 
-struct OpenScreenTimeAppShortcuts: AppShortcutsProvider {
+struct LibreScreenTimeAppShortcuts: AppShortcutsProvider {
 	static var appShortcuts: [AppShortcut] {
 		AppShortcut(
 			intent: CheckScreenTimeIntent(),

@@ -1,4 +1,4 @@
-name: OpenScreenTime
+name: LibreScreenTime
 options:
   bundleIdPrefix: com.bevry
   deploymentTarget:
@@ -9,13 +9,13 @@ options:
   groupSortPosition: top
 
 packages:
-  OpenScreenTime:
+  LibreScreenTime:
     path: .
 
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "0.2.0"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Manual
@@ -23,7 +23,7 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: NO
 
 targets:
-  OpenScreenTimeMac:
+  LibreScreenTimeMac:
     type: application
     platform: macOS
     deploymentTarget: "27.0"
@@ -32,13 +32,13 @@ targets:
         excludes:
           - Info.plist
     dependencies:
-      - package: OpenScreenTime
-        product: OpenScreenTimeCore
+      - package: LibreScreenTime
+        product: LibreScreenTimeCore
     info:
       path: Apps/MacOS/Info.plist
       properties:
-        CFBundleDisplayName: Open Screen Time
-        CFBundleName: Open Screen Time
+        CFBundleDisplayName: Libre Screen Time
+        CFBundleName: Libre Screen Time
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         LSMinimumSystemVersion: "27.0"
@@ -49,14 +49,14 @@ targets:
         NSHumanReadableCopyright: "Copyright © 2026 Benjamin Lupton. Licensed under RPL-1.5."
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.bevry.open-screentime
-        PRODUCT_NAME: Open Screen Time
+        PRODUCT_BUNDLE_IDENTIFIER: com.bevry.libre-screen-time
+        PRODUCT_NAME: Libre Screen Time
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_HARDENED_RUNTIME: NO
         ENABLE_APP_SANDBOX: NO
         CODE_SIGN_ENTITLEMENTS: ""
 
-  OpenScreenTimeIOS:
+  LibreScreenTimeIOS:
     type: application
     platform: iOS
     deploymentTarget: "27.0"
@@ -64,7 +64,7 @@ targets:
       - path: Apps/IOS
         excludes:
           - Info.plist
-          - OpenScreenTime.entitlements
+          - Entitlements
           - ReportExtension
           - MonitorExtension
           - Assets.xcassets
@@ -72,23 +72,23 @@ targets:
         buildPhase: resources
       - path: Apps/Shared/ThresholdLadder.swift
     dependencies:
-      - package: OpenScreenTime
-        product: OpenScreenTimeCore
-      - target: OpenScreenTimeReport
+      - package: LibreScreenTime
+        product: LibreScreenTimeCore
+      - target: LibreScreenTimeReport
         embed: true
-      - target: OpenScreenTimeMonitor
+      - target: LibreScreenTimeMonitor
         embed: true
     info:
       path: Apps/IOS/Info.plist
       properties:
-        CFBundleDisplayName: Open Screen Time
-        CFBundleName: Open Screen Time
+        CFBundleDisplayName: Libre Screen Time
+        CFBundleName: Libre Screen Time
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         LSMinimumSystemVersion: "27.0"
         ITSAppUsesNonExemptEncryption: false
-        NSFamilyControlsUsageDescription: "Open Screen Time reads Screen Time usage to show your activity report and answer Shortcuts checks."
-        NSLocalNetworkUsageDescription: "Open Screen Time can serve a local HTTP API for automations on your local network."
+        NSFamilyControlsUsageDescription: "Libre Screen Time reads Screen Time usage to show your activity report and answer Shortcuts checks."
+        NSLocalNetworkUsageDescription: "Libre Screen Time can serve a local HTTP API for automations on your local network."
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -100,23 +100,21 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         NSHumanReadableCopyright: "Copyright © 2026 Benjamin Lupton. Licensed under RPL-1.5."
-    entitlements:
-      path: Apps/IOS/OpenScreenTime.entitlements
-      properties:
-        com.apple.developer.family-controls: true
-        com.apple.developer.family-controls.app-and-website-usage: true
-        com.apple.security.application-groups:
-          - group.com.bevry.open-screentime
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.bevry.open-screentime
-        PRODUCT_NAME: Open Screen Time
+        PRODUCT_BUNDLE_IDENTIFIER: com.bevry.libre-screen-time
+        PRODUCT_NAME: Libre Screen Time
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Automatic
-        CODE_SIGN_IDENTITY: ""
+        CODE_SIGN_IDENTITY: "Apple Development"
+      configs:
+        Debug:
+          CODE_SIGN_ENTITLEMENTS: Apps/IOS/Entitlements/LibreScreenTime-Sideload.entitlements
+        Release:
+          CODE_SIGN_ENTITLEMENTS: Apps/IOS/Entitlements/LibreScreenTime.entitlements
 
-  OpenScreenTimeReport:
+  LibreScreenTimeReport:
     type: app-extension
     platform: iOS
     deploymentTarget: "27.0"
@@ -125,26 +123,25 @@ targets:
     info:
       path: Apps/IOS/ReportExtension/Info.plist
       properties:
-        CFBundleDisplayName: Open Screen Time Report
+        CFBundleDisplayName: Libre Screen Time Report
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         EXAppExtensionAttributes:
           EXExtensionPointIdentifier: com.apple.deviceactivityui.report-extension
-    entitlements:
-      path: Apps/IOS/ReportExtension/OpenScreenTimeReport.entitlements
-      properties:
-        com.apple.developer.family-controls: true
-        com.apple.security.application-groups:
-          - group.com.bevry.open-screentime
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.bevry.open-screentime.report
-        PRODUCT_NAME: OpenScreenTimeReport
+        PRODUCT_BUNDLE_IDENTIFIER: com.bevry.libre-screen-time.report
+        PRODUCT_NAME: LibreScreenTimeReport
         SKIP_INSTALL: YES
         CODE_SIGN_STYLE: Automatic
-        CODE_SIGN_IDENTITY: ""
+        CODE_SIGN_IDENTITY: "Apple Development"
+      configs:
+        Debug:
+          CODE_SIGN_ENTITLEMENTS: Apps/IOS/Entitlements/LibreScreenTimeReport-Sideload.entitlements
+        Release:
+          CODE_SIGN_ENTITLEMENTS: Apps/IOS/Entitlements/LibreScreenTimeReport.entitlements
 
-  OpenScreenTimeMonitor:
+  LibreScreenTimeMonitor:
     type: app-extension
     platform: iOS
     deploymentTarget: "27.0"
@@ -154,22 +151,21 @@ targets:
     info:
       path: Apps/IOS/MonitorExtension/Info.plist
       properties:
-        CFBundleDisplayName: Open Screen Time Monitor
+        CFBundleDisplayName: Libre Screen Time Monitor
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.deviceactivity.monitor-extension
           NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).DeviceActivityMonitorExtension"
-    entitlements:
-      path: Apps/IOS/MonitorExtension/OpenScreenTimeMonitor.entitlements
-      properties:
-        com.apple.developer.family-controls: true
-        com.apple.security.application-groups:
-          - group.com.bevry.open-screentime
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.bevry.open-screentime.monitor
-        PRODUCT_NAME: OpenScreenTimeMonitor
+        PRODUCT_BUNDLE_IDENTIFIER: com.bevry.libre-screen-time.monitor
+        PRODUCT_NAME: LibreScreenTimeMonitor
         SKIP_INSTALL: YES
         CODE_SIGN_STYLE: Automatic
-        CODE_SIGN_IDENTITY: ""
+        CODE_SIGN_IDENTITY: "Apple Development"
+      configs:
+        Debug:
+          CODE_SIGN_ENTITLEMENTS: Apps/IOS/Entitlements/LibreScreenTimeMonitor-Sideload.entitlements
+        Release:
+          CODE_SIGN_ENTITLEMENTS: Apps/IOS/Entitlements/LibreScreenTimeMonitor.entitlements

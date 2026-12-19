@@ -2,29 +2,29 @@
 import PackageDescription
 
 let package = Package(
-	name: "OpenScreenTime",
+	name: "LibreScreenTime",
 	platforms: [.macOS(.v27), .iOS(.v27)],
 	products: [
-		.library(name: "OpenScreenTimeCore", targets: ["OpenScreenTimeCore"]),
-		.executable(name: "open-screentime", targets: ["OpenScreenTimeCLI"]),
+		.library(name: "LibreScreenTimeCore", targets: ["LibreScreenTimeCore"]),
+		.executable(name: "libre-screen-time", targets: ["LibreScreenTimeCLI"]),
 	],
 	targets: [
 		.target(
-			name: "OpenScreenTimeCore",
-			path: "Sources/OpenScreenTimeCore",
+			name: "LibreScreenTimeCore",
+			path: "Sources/LibreScreenTimeCore",
 			linkerSettings: [
 				.linkedFramework("Network"),
 			]
 		),
 		.executableTarget(
-			name: "OpenScreenTimeCLI",
-			dependencies: ["OpenScreenTimeCore"],
-			path: "Sources/OpenScreenTimeCLI"
+			name: "LibreScreenTimeCLI",
+			dependencies: ["LibreScreenTimeCore"],
+			path: "Sources/LibreScreenTimeCLI"
 		),
 		.testTarget(
-			name: "OpenScreenTimeCoreTests",
-			dependencies: ["OpenScreenTimeCore"],
-			path: "Tests/OpenScreenTimeCoreTests"
+			name: "LibreScreenTimeCoreTests",
+			dependencies: ["LibreScreenTimeCore"],
+			path: "Tests/LibreScreenTimeCoreTests"
 		),
 	]
 )

@@ -1,0 +1,787 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0B54B6A2D7AFBE076705B071 /* LibreScreenTimeCore in Frameworks */ = {isa = PBXBuildFile; productRef = 94B56EF09B1290D8904BD9CE /* LibreScreenTimeCore */; };
+		1567C4FA8C44A2C9C67B122A /* LibreScreenTimeMonitor.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 67DFAAE38413D8FD07BF30BA /* LibreScreenTimeMonitor.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		15EE32CB587677D1B2042062 /* TodayReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A80CD91B0BA8B4C8C71B5EF3 /* TodayReportView.swift */; };
+		24F9C6C06E68AFC22764DB83 /* DeviceActivityReportContext+Today.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE3558C83F677C5574933B37 /* DeviceActivityReportContext+Today.swift */; };
+		26271CA6C985E60EF10FB69C /* MenuBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65E9538585CB0BDA3EF25A4F /* MenuBarView.swift */; };
+		2B7349446211E5A8C175C0C3 /* LibreScreenTimeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F86A87E4572D5ABEDF8A5C76 /* LibreScreenTimeApp.swift */; };
+		31590E8EF4EC72137C645067 /* LibreScreenTimeMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAE0BCBDF684860ED2122F63 /* LibreScreenTimeMacApp.swift */; };
+		417CD97942766EFD89C70B41 /* DeviceActivityReportContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = 239B568B7F8C20B27FC32DE0 /* DeviceActivityReportContext.swift */; };
+		47AAD558584CBAC7B51A9D0B /* DeviceActivityMonitorExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B3B05B4729B6FD5CB7A4863 /* DeviceActivityMonitorExtension.swift */; };
+		47AEE9DC5B2458318FEE0C04 /* ThresholdLadder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 077F4FB80560DEB643DF4F44 /* ThresholdLadder.swift */; };
+		498F87A4C27ABCA63CF0BC33 /* LibreScreenTimeCore in Frameworks */ = {isa = PBXBuildFile; productRef = 01C494CB78A0D101D35FC5DD /* LibreScreenTimeCore */; };
+		4EF516D20789D9C3B5D23090 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB2186A8F8180DC89E3408E7 /* Assets.xcassets */; };
+		61197484D06F9BB4A78DA023 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0DAFE66859A9447AE0D52106 /* Assets.xcassets */; };
+		67BDD69E851E7FEA115B0686 /* ThresholdLadder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 077F4FB80560DEB643DF4F44 /* ThresholdLadder.swift */; };
+		7EA29E8B4CFFF38361FF22F6 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 427F319D11E8968844A58CA0 /* AppModel.swift */; };
+		8088619301BB1044432DE102 /* AppShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = C89B3F68A89B8E356E3B1E6B /* AppShortcuts.swift */; };
+		846C4BFF85956232B6FF41F5 /* LibreScreenTimeReportExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C638FFF135F3E76166F4496 /* LibreScreenTimeReportExtension.swift */; };
+		887A771E9B92CE2B5D209F4A /* TodayReportScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA9CCAE83E8E5E8A7787EFBF /* TodayReportScene.swift */; };
+		A8D5F4026A014C3C6BB084FF /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B16ECDF24AFBD1CAD883F50 /* RootView.swift */; };
+		BF185D9FA72291DBBBB1C2C8 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33F17C61CF3178FFBD67FF6A /* ContentView.swift */; };
+		BF98C6BF15D577CDCD356D14 /* AppShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29260B43A3363F2C22EA7C85 /* AppShortcuts.swift */; };
+		D462DA91B690A36A94C990D2 /* IOSUsageRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = B844A837BBDA182B7A976B4C /* IOSUsageRuntime.swift */; };
+		DF54F0E0FF929F457E930319 /* LibreScreenTimeReport.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 22830604E1A8F08E0A756349 /* LibreScreenTimeReport.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		3745DB68F5DC5F637D938B61 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B0A6A392D384B1930F7F44BD /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1ED19D620196A2AB012264E2;
+			remoteInfo = LibreScreenTimeReport;
+		};
+		6061177A02C04C42F80C326A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B0A6A392D384B1930F7F44BD /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D27EFD15B3CE73834C420038;
+			remoteInfo = LibreScreenTimeMonitor;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		0F2303F93E0420C58CB996B0 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				DF54F0E0FF929F457E930319 /* LibreScreenTimeReport.appex in Embed Foundation Extensions */,
+				1567C4FA8C44A2C9C67B122A /* LibreScreenTimeMonitor.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		077F4FB80560DEB643DF4F44 /* ThresholdLadder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThresholdLadder.swift; sourceTree = "<group>"; };
+		0DAFE66859A9447AE0D52106 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		12C59C9BA1AAD69659E6A9CA /* libre-screen-time */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "libre-screen-time"; path = .; sourceTree = SOURCE_ROOT; };
+		22830604E1A8F08E0A756349 /* LibreScreenTimeReport.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = LibreScreenTimeReport.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		239B568B7F8C20B27FC32DE0 /* DeviceActivityReportContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceActivityReportContext.swift; sourceTree = "<group>"; };
+		29260B43A3363F2C22EA7C85 /* AppShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppShortcuts.swift; sourceTree = "<group>"; };
+		33F17C61CF3178FFBD67FF6A /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		3B3B05B4729B6FD5CB7A4863 /* DeviceActivityMonitorExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceActivityMonitorExtension.swift; sourceTree = "<group>"; };
+		3C638FFF135F3E76166F4496 /* LibreScreenTimeReportExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibreScreenTimeReportExtension.swift; sourceTree = "<group>"; };
+		427F319D11E8968844A58CA0 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		65E9538585CB0BDA3EF25A4F /* MenuBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarView.swift; sourceTree = "<group>"; };
+		67DFAAE38413D8FD07BF30BA /* LibreScreenTimeMonitor.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = LibreScreenTimeMonitor.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		6B53C46F42922BE9919EA852 /* LibreScreenTimeMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LibreScreenTimeMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		79D6B6D4CA20B70DB7C6A927 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		8B16ECDF24AFBD1CAD883F50 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		A80CD91B0BA8B4C8C71B5EF3 /* TodayReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayReportView.swift; sourceTree = "<group>"; };
+		AA9CCAE83E8E5E8A7787EFBF /* TodayReportScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayReportScene.swift; sourceTree = "<group>"; };
+		B844A837BBDA182B7A976B4C /* IOSUsageRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSUsageRuntime.swift; sourceTree = "<group>"; };
+		BB2186A8F8180DC89E3408E7 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		C89B3F68A89B8E356E3B1E6B /* AppShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppShortcuts.swift; sourceTree = "<group>"; };
+		DAE0BCBDF684860ED2122F63 /* LibreScreenTimeMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibreScreenTimeMacApp.swift; sourceTree = "<group>"; };
+		DC214BE038FDD1D06F03D6E5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		DE3558C83F677C5574933B37 /* DeviceActivityReportContext+Today.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DeviceActivityReportContext+Today.swift"; sourceTree = "<group>"; };
+		F86A87E4572D5ABEDF8A5C76 /* LibreScreenTimeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibreScreenTimeApp.swift; sourceTree = "<group>"; };
+		FD004180CC5DAA75739074D1 /* LibreScreenTimeIOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = LibreScreenTimeIOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		50F09405FF3B558C8D9B3259 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				498F87A4C27ABCA63CF0BC33 /* LibreScreenTimeCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D65EE8BDA5A8395EF8114070 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0B54B6A2D7AFBE076705B071 /* LibreScreenTimeCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		05C853F824CFA9CE5494557E /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				12C59C9BA1AAD69659E6A9CA /* libre-screen-time */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		50CEF5E409CD2220B4A589D2 /* Apps */ = {
+			isa = PBXGroup;
+			children = (
+				C95E800644A215F70980B84A /* IOS */,
+				B73C9E501103DB4A7E4212EE /* MacOS */,
+				CC097ED23440AD2EF3630A36 /* Shared */,
+			);
+			path = Apps;
+			sourceTree = "<group>";
+		};
+		5AD6CDDB3D340B2A21997054 = {
+			isa = PBXGroup;
+			children = (
+				50CEF5E409CD2220B4A589D2 /* Apps */,
+				05C853F824CFA9CE5494557E /* Packages */,
+				F1F6A750969876EE3E8C801F /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		62BB7D870F347476EE2E86A0 /* MonitorExtension */ = {
+			isa = PBXGroup;
+			children = (
+				3B3B05B4729B6FD5CB7A4863 /* DeviceActivityMonitorExtension.swift */,
+				79D6B6D4CA20B70DB7C6A927 /* Info.plist */,
+			);
+			path = MonitorExtension;
+			sourceTree = "<group>";
+		};
+		A61346A3A1B9CB980A390D56 /* ReportExtension */ = {
+			isa = PBXGroup;
+			children = (
+				DE3558C83F677C5574933B37 /* DeviceActivityReportContext+Today.swift */,
+				DC214BE038FDD1D06F03D6E5 /* Info.plist */,
+				3C638FFF135F3E76166F4496 /* LibreScreenTimeReportExtension.swift */,
+				AA9CCAE83E8E5E8A7787EFBF /* TodayReportScene.swift */,
+				A80CD91B0BA8B4C8C71B5EF3 /* TodayReportView.swift */,
+			);
+			path = ReportExtension;
+			sourceTree = "<group>";
+		};
+		B73C9E501103DB4A7E4212EE /* MacOS */ = {
+			isa = PBXGroup;
+			children = (
+				427F319D11E8968844A58CA0 /* AppModel.swift */,
+				29260B43A3363F2C22EA7C85 /* AppShortcuts.swift */,
+				0DAFE66859A9447AE0D52106 /* Assets.xcassets */,
+				33F17C61CF3178FFBD67FF6A /* ContentView.swift */,
+				DAE0BCBDF684860ED2122F63 /* LibreScreenTimeMacApp.swift */,
+				65E9538585CB0BDA3EF25A4F /* MenuBarView.swift */,
+			);
+			path = MacOS;
+			sourceTree = "<group>";
+		};
+		C95E800644A215F70980B84A /* IOS */ = {
+			isa = PBXGroup;
+			children = (
+				62BB7D870F347476EE2E86A0 /* MonitorExtension */,
+				A61346A3A1B9CB980A390D56 /* ReportExtension */,
+				C89B3F68A89B8E356E3B1E6B /* AppShortcuts.swift */,
+				BB2186A8F8180DC89E3408E7 /* Assets.xcassets */,
+				239B568B7F8C20B27FC32DE0 /* DeviceActivityReportContext.swift */,
+				B844A837BBDA182B7A976B4C /* IOSUsageRuntime.swift */,
+				F86A87E4572D5ABEDF8A5C76 /* LibreScreenTimeApp.swift */,
+				8B16ECDF24AFBD1CAD883F50 /* RootView.swift */,
+			);
+			path = IOS;
+			sourceTree = "<group>";
+		};
+		CC097ED23440AD2EF3630A36 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				077F4FB80560DEB643DF4F44 /* ThresholdLadder.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		F1F6A750969876EE3E8C801F /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				FD004180CC5DAA75739074D1 /* LibreScreenTimeIOS.app */,
+				6B53C46F42922BE9919EA852 /* LibreScreenTimeMac.app */,
+				67DFAAE38413D8FD07BF30BA /* LibreScreenTimeMonitor.appex */,
+				22830604E1A8F08E0A756349 /* LibreScreenTimeReport.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		1ED19D620196A2AB012264E2 /* LibreScreenTimeReport */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5901E2E700B0BF910CC6A7F3 /* Build configuration list for PBXNativeTarget "LibreScreenTimeReport" */;
+			buildPhases = (
+				A082E91CD11D8FA16310841D /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LibreScreenTimeReport;
+			packageProductDependencies = (
+			);
+			productName = LibreScreenTimeReport;
+			productReference = 22830604E1A8F08E0A756349 /* LibreScreenTimeReport.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		8A8821CFA5E3158339A60036 /* LibreScreenTimeIOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4E57ADBF65BE79B4BF1C10BE /* Build configuration list for PBXNativeTarget "LibreScreenTimeIOS" */;
+			buildPhases = (
+				C098C424AF4B891A28A4612B /* Sources */,
+				CB95C0ED422154CB0C88E1E0 /* Resources */,
+				50F09405FF3B558C8D9B3259 /* Frameworks */,
+				0F2303F93E0420C58CB996B0 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				CB12B4DD4D99CD3F9F352122 /* PBXTargetDependency */,
+				DA7334ED42AE2CE4B523F4D5 /* PBXTargetDependency */,
+			);
+			name = LibreScreenTimeIOS;
+			packageProductDependencies = (
+				01C494CB78A0D101D35FC5DD /* LibreScreenTimeCore */,
+			);
+			productName = LibreScreenTimeIOS;
+			productReference = FD004180CC5DAA75739074D1 /* LibreScreenTimeIOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+		9F3C3789704FEB67D59A4EAA /* LibreScreenTimeMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E9261BEEB4D852CC57F444FF /* Build configuration list for PBXNativeTarget "LibreScreenTimeMac" */;
+			buildPhases = (
+				43AA47EE59D0F0F285369343 /* Sources */,
+				9A7ED9506DB024BC06B0185E /* Resources */,
+				D65EE8BDA5A8395EF8114070 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LibreScreenTimeMac;
+			packageProductDependencies = (
+				94B56EF09B1290D8904BD9CE /* LibreScreenTimeCore */,
+			);
+			productName = LibreScreenTimeMac;
+			productReference = 6B53C46F42922BE9919EA852 /* LibreScreenTimeMac.app */;
+			productType = "com.apple.product-type.application";
+		};
+		D27EFD15B3CE73834C420038 /* LibreScreenTimeMonitor */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6097F3B8F1B914C561C59271 /* Build configuration list for PBXNativeTarget "LibreScreenTimeMonitor" */;
+			buildPhases = (
+				406051FF941F9B8D63C6C1C8 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LibreScreenTimeMonitor;
+			packageProductDependencies = (
+			);
+			productName = LibreScreenTimeMonitor;
+			productReference = 67DFAAE38413D8FD07BF30BA /* LibreScreenTimeMonitor.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		B0A6A392D384B1930F7F44BD /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 2730;
+				TargetAttributes = {
+					1ED19D620196A2AB012264E2 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+					8A8821CFA5E3158339A60036 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+					9F3C3789704FEB67D59A4EAA = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Manual;
+					};
+					D27EFD15B3CE73834C420038 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 2E0835A4A86A410A653393D8 /* Build configuration list for PBXProject "LibreScreenTime" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 5AD6CDDB3D340B2A21997054;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				95D359BAA0D75C4743DE7BEF /* XCLocalSwiftPackageReference "." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = F1F6A750969876EE3E8C801F /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				9F3C3789704FEB67D59A4EAA /* LibreScreenTimeMac */,
+				8A8821CFA5E3158339A60036 /* LibreScreenTimeIOS */,
+				1ED19D620196A2AB012264E2 /* LibreScreenTimeReport */,
+				D27EFD15B3CE73834C420038 /* LibreScreenTimeMonitor */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		9A7ED9506DB024BC06B0185E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				61197484D06F9BB4A78DA023 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CB95C0ED422154CB0C88E1E0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4EF516D20789D9C3B5D23090 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		406051FF941F9B8D63C6C1C8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				47AAD558584CBAC7B51A9D0B /* DeviceActivityMonitorExtension.swift in Sources */,
+				67BDD69E851E7FEA115B0686 /* ThresholdLadder.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		43AA47EE59D0F0F285369343 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7EA29E8B4CFFF38361FF22F6 /* AppModel.swift in Sources */,
+				BF98C6BF15D577CDCD356D14 /* AppShortcuts.swift in Sources */,
+				BF185D9FA72291DBBBB1C2C8 /* ContentView.swift in Sources */,
+				31590E8EF4EC72137C645067 /* LibreScreenTimeMacApp.swift in Sources */,
+				26271CA6C985E60EF10FB69C /* MenuBarView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A082E91CD11D8FA16310841D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				24F9C6C06E68AFC22764DB83 /* DeviceActivityReportContext+Today.swift in Sources */,
+				846C4BFF85956232B6FF41F5 /* LibreScreenTimeReportExtension.swift in Sources */,
+				887A771E9B92CE2B5D209F4A /* TodayReportScene.swift in Sources */,
+				15EE32CB587677D1B2042062 /* TodayReportView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C098C424AF4B891A28A4612B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8088619301BB1044432DE102 /* AppShortcuts.swift in Sources */,
+				417CD97942766EFD89C70B41 /* DeviceActivityReportContext.swift in Sources */,
+				D462DA91B690A36A94C990D2 /* IOSUsageRuntime.swift in Sources */,
+				2B7349446211E5A8C175C0C3 /* LibreScreenTimeApp.swift in Sources */,
+				A8D5F4026A014C3C6BB084FF /* RootView.swift in Sources */,
+				47AEE9DC5B2458318FEE0C04 /* ThresholdLadder.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		CB12B4DD4D99CD3F9F352122 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1ED19D620196A2AB012264E2 /* LibreScreenTimeReport */;
+			targetProxy = 3745DB68F5DC5F637D938B61 /* PBXContainerItemProxy */;
+		};
+		DA7334ED42AE2CE4B523F4D5 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D27EFD15B3CE73834C420038 /* LibreScreenTimeMonitor */;
+			targetProxy = 6061177A02C04C42F80C326A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		09E429589F0FA35F98590F65 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "Apps/IOS/Entitlements/LibreScreenTimeReport-Sideload.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = Apps/IOS/ReportExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.bevry.libre-screen-time.report";
+				PRODUCT_NAME = LibreScreenTimeReport;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		24140FF921E42E5A966ADFDF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "Apps/IOS/Entitlements/LibreScreenTimeMonitor-Sideload.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = Apps/IOS/MonitorExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.bevry.libre-screen-time.monitor";
+				PRODUCT_NAME = LibreScreenTimeMonitor;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		535D0A1998E2628FC50AEF71 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 0.2.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		744520FC2CFA5C7652F5B72D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "Apps/IOS/Entitlements/LibreScreenTime-Sideload.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = Apps/IOS/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.bevry.libre-screen-time";
+				PRODUCT_NAME = "Libre Screen Time";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		8E1103430DDD4278286B078F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "";
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = NO;
+				INFOPLIST_FILE = Apps/MacOS/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.bevry.libre-screen-time";
+				PRODUCT_NAME = "Libre Screen Time";
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		955FCA65E77E894F80A7A6DF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 0.2.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		9E3E671D04BCB479AB84058D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Apps/IOS/Entitlements/LibreScreenTimeReport.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = Apps/IOS/ReportExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.bevry.libre-screen-time.report";
+				PRODUCT_NAME = LibreScreenTimeReport;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		B9FB1667839C5489D74A2B0F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Apps/IOS/Entitlements/LibreScreenTime.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = Apps/IOS/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.bevry.libre-screen-time";
+				PRODUCT_NAME = "Libre Screen Time";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		CB5A23386461E64A9A12B4EC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Apps/IOS/Entitlements/LibreScreenTimeMonitor.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = Apps/IOS/MonitorExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.bevry.libre-screen-time.monitor";
+				PRODUCT_NAME = LibreScreenTimeMonitor;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		FE2A424CC2F4776045F32CEC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "";
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = NO;
+				INFOPLIST_FILE = Apps/MacOS/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.bevry.libre-screen-time";
+				PRODUCT_NAME = "Libre Screen Time";
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2E0835A4A86A410A653393D8 /* Build configuration list for PBXProject "LibreScreenTime" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				955FCA65E77E894F80A7A6DF /* Debug */,
+				535D0A1998E2628FC50AEF71 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		4E57ADBF65BE79B4BF1C10BE /* Build configuration list for PBXNativeTarget "LibreScreenTimeIOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				744520FC2CFA5C7652F5B72D /* Debug */,
+				B9FB1667839C5489D74A2B0F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		5901E2E700B0BF910CC6A7F3 /* Build configuration list for PBXNativeTarget "LibreScreenTimeReport" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				09E429589F0FA35F98590F65 /* Debug */,
+				9E3E671D04BCB479AB84058D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		6097F3B8F1B914C561C59271 /* Build configuration list for PBXNativeTarget "LibreScreenTimeMonitor" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				24140FF921E42E5A966ADFDF /* Debug */,
+				CB5A23386461E64A9A12B4EC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E9261BEEB4D852CC57F444FF /* Build configuration list for PBXNativeTarget "LibreScreenTimeMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FE2A424CC2F4776045F32CEC /* Debug */,
+				8E1103430DDD4278286B078F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		95D359BAA0D75C4743DE7BEF /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = .;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		01C494CB78A0D101D35FC5DD /* LibreScreenTimeCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LibreScreenTimeCore;
+		};
+		94B56EF09B1290D8904BD9CE /* LibreScreenTimeCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LibreScreenTimeCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = B0A6A392D384B1930F7F44BD /* Project object */;
+}

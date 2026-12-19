@@ -4,7 +4,7 @@ Assisted-by: OpenCode · DeepSeek V4.1 Flash <opencode-opencodego-deepseekv41fla
 
 ## Problem and goals
 
-People want to use their Screen Time observations in automations and tools. Apple shows Screen Time in Settings and provides a narrow API for parental controls. Open Screen Time collects the observations that are available locally and exposes them in four forms: a CLI, an MCP server, a local HTTP API, and Apple Shortcuts intents.
+People want to use their Screen Time observations in automations and tools. Apple shows Screen Time in Settings and provides a narrow API for parental controls. Libre Screen Time collects the observations that are available locally and exposes them in four forms: a CLI, an MCP server, a local HTTP API, and Apple Shortcuts intents.
 
 Goals:
 
@@ -17,28 +17,28 @@ Goals:
 
 Non-goals:
 
-- Blocking or shielding applications. Open Screen Time observes; it does not enforce limits. Cape and Habits First do enforcement.
+- Blocking or shielding applications. Libre Screen Time observes; it does not enforce limits. Cape and Habits First do enforcement.
 - Family Sharing management for children.
-- Cross-device sync of Open Screen Time's own data. It reads Apple's synced Screen Time data where macOS provides it.
+- Cross-device sync of Libre Screen Time's own data. It reads Apple's synced Screen Time data where macOS provides it.
 - Supporting older macOS or iOS releases.
 
 ## Architecture
 
 The repository has one Swift package and one XcodeGen project.
 
-- **OpenScreenTimeCore** (Swift package library, macOS 27 and iOS 27):
+- **LibreScreenTimeCore** (Swift package library, macOS 27 and iOS 27):
   - models: `UsageSample`, `DeviceInfo`, `UsageQuery`, `UsageReport`, `ThresholdEvaluation`, `SourceStatus`;
   - query engine: `UsageAnalytics` applies time clipping, device filters, content filters, aggregation, and threshold checks;
   - formats: SEGB v2 reader, minimal protobuf decoder, Apple time conversion, text formatting;
   - macOS providers: `BiomeProvider`, `KnowledgeCProvider`, `SQLiteSnapshot`, `MacUsageService`;
-  - snapshot store and provider registry: `SnapshotStore`, `SnapshotReporting`, `OpenScreenTimeRuntime`;
+  - snapshot store and provider registry: `SnapshotStore`, `SnapshotReporting`, `LibreScreenTimeRuntime`;
   - servers: `HTTPRouter`, `HTTPServer`, `MCPHandler`, `MCPStdioServer`;
   - App Intents: `CheckScreenTimeIntent`, `GetScreenTimeIntent`, `GetScreenTimeSummaryIntent`, plus entities and queries.
-- **open-screentime** (Swift package executable, macOS): the CLI, which also runs `serve` and `mcp`.
-- **Open Screen Time.app** (macOS app target): SwiftUI menu-bar app and dashboard. It registers `MacUsageService` with `OpenScreenTimeRuntime` and bundles the CLI at `Contents/Helpers/open-screentime`. The App Shortcuts provider lives in the app target.
-- **Open Screen Time.app** (iOS app target): SwiftUI app. It registers `IOSUsageRuntime` with `OpenScreenTimeRuntime`. It embeds the two extensions below. The App Shortcuts provider lives in the app target.
-- **OpenScreenTimeReport.appex**: `DeviceActivityReport` extension. It renders today's report inside the app.
-- **OpenScreenTimeMonitor.appex**: `DeviceActivityMonitor` extension. It records threshold callbacks in the App Group. `ThresholdLadder.swift` is compiled into both the app and the monitor extension.
+- **libre-screen-time** (Swift package executable, macOS): the CLI, which also runs `serve` and `mcp`.
+- **Libre Screen Time.app** (macOS app target): SwiftUI menu-bar app and dashboard. It registers `MacUsageService` with `LibreScreenTimeRuntime` and bundles the CLI at `Contents/Helpers/libre-screen-time`. The App Shortcuts provider lives in the app target.
+- **Libre Screen Time.app** (iOS app target): SwiftUI app. It registers `IOSUsageRuntime` with `LibreScreenTimeRuntime`. It embeds the two extensions below. The App Shortcuts provider lives in the app target. Debug builds use sideload entitlements (App Group only); Release builds add Family Controls.
+- **LibreScreenTimeReport.appex**: `DeviceActivityReport` extension. It renders today's report inside the app.
+- **LibreScreenTimeMonitor.appex**: `DeviceActivityMonitor` extension. It records threshold callbacks in the App Group. `ThresholdLadder.swift` is compiled into both the app and the monitor extension.
 
 The CLI, HTTP API, MCP server, and macOS App Intents all call `UsageReporting`. On macOS the provider is `MacUsageService`. On iOS the provider is `IOSUsageRuntime`. When no provider is registered, the runtime falls back to `SnapshotReporting`, which reads the snapshot file.
 
@@ -46,18 +46,18 @@ The CLI, HTTP API, MCP server, and macOS App Intents all call `UsageReporting`. 
 
 Native `FamilyControls`, `DeviceActivity`, and `ManagedSettings` are not usable for this purpose on macOS 27. The SDK marks `AuthorizationCenter`, `DeviceActivityCenter`, `DeviceActivityData`, and `DeviceActivityFilter` unavailable on native macOS. `DeviceActivityAuthorization` exists on macOS, but it does not expose usage data.
 
-macOS keeps Screen Time observations in two places, both protected by Full Disk Access:
+macOS keeps Screen Time observations in two places, both protected by TCC folder-scoped Full Disk Access. On macOS 27 a bundle-ID app without a grant receives EPERM. The system log names `kTCCServiceSystemPolicyPrivateFolders`. macOS 27.3 adds Choose Folders, so the user can grant only the two folders the app needs instead of all-files Full Disk Access: `~/Library/Biome/streams/restricted` and `~/Library/Application Support/Knowledge`.
 
 1. **Biome streams** under `~/Library/Biome/streams/restricted`:
    - `ScreenTime.AppUsage/local`: SEGB v2 files. Each protobuf payload has field 1 = start flag (1 start, 0 stop), field 2 = fixed64 Unix seconds, field 3 = bundle identifier, field 5 = trusted flag.
    - `App.InFocus/local` and `App.InFocus/remote/<uuid>`: SEGB v2 files. Payload has field 3 = start flag, field 4 = fixed64 Core Data seconds (since 2001), field 6 = bundle identifier. Remote folders hold usage synced from other devices on the Apple Account. Only folders with at least one written record are listed as devices.
    - `App.WebUsage/local`: SEGB v2 files. Payload has field 1 = visit UUID, field 2 = Core Data time, field 3 = event type (1, 2, or 3), field 4 = URL, field 5 = domain, field 6 = browser bundle identifier. A visit runs from the first type 3 event, or the first event, to the last type 1 event.
-   - `~/Library/Biome/sync/sync.db` table `DevicePeer`: device identifier, optional name, model code, and platform code. Platform 3 is macOS and platform 5 is iOS.
+   - `~/Library/Biome/sync/sync.db` table `DevicePeer`: device identifier, optional name, model code, and platform code. Platform 3 is macOS and platform 5 is iOS. This folder is optional. When it is readable, device metadata is enriched. When it is not granted, the app still works and labels unmatched synced devices as "Synced device <prefix>".
 2. **knowledgeC.db** at `~/Library/Application Support/Knowledge/knowledgeC.db`:
    - `/app/usage` rows: `ZVALUESTRING` = bundle identifier, `ZSTARTDATE` and `ZENDDATE` = Core Data seconds.
    - `/app/webUsage` rows joined to `ZSTRUCTUREDMETADATA`: web domain and URL. `ZVALUESTRING` holds the browser bundle identifier.
    - `ZSOURCE.ZDEVICEID` marks rows synced from another device.
-   - The database is live and uses a write-ahead log. Open Screen Time copies the database, `-wal`, and `-shm` files to a private temporary folder, reads the copy, and deletes the folder.
+   - The database is live and uses a write-ahead log. Libre Screen Time copies the database, `-wal`, and `-shm` files to a private temporary folder, reads the copy, and deletes the folder.
 
 SEGB v2 file layout, measured on macOS 27:
 
@@ -77,7 +77,7 @@ Only written entries with a valid CRC-32 are read.
 - Website usage: knowledgeC `/app/webUsage` when it has records in the query range; otherwise Biome `App.WebUsage`.
 - Pseudo applications `com.apple.loginwindow`, `com.apple.IdleScreen`, `com.apple.springboard`, and `com.apple.backboardd` are excluded.
 - Foreground spells pair start and stop events. A new start closes any other open application. A spell with no end is closed at the next application start, at 30 minutes, or now, whichever comes first.
-- Device names: the local Mac uses its host name. Remote devices use `DevicePeer.name` when present, then "Synced device <first 8 characters of the UUID>". Friendly rename of synced devices is an open item.
+- Device names: the local Mac uses its host name. Remote devices use `DevicePeer.name` when present and the optional sync folder is readable, then "Synced device <first 8 characters of the UUID>". Friendly rename of synced devices is an open item.
 - Application names: a built-in table covers common Apple and third-party bundle identifiers. Installed Mac apps fill the remaining names from their Info.plist. Unknown bundle identifiers, including many synced iPhone third-party apps, display as the bundle identifier.
 
 ## Data sources on iOS
@@ -125,8 +125,8 @@ The iOS app uses Apple's Screen Time frameworks. Three paths exist.
 
 ### HTTP API
 
-- Default bind: `127.0.0.1:47129`. The macOS LaunchAgent runs `serve` from the app bundle.
-- Optional bearer token from `--token` or `OPEN_SCREENTIME_TOKEN`.
+- Default bind: `127.0.0.1:47129`. The macOS app serves the API in its own process and starts it at launch unless the user turns it off. The login agent `com.bevry.libre-screen-time.login` runs `/usr/bin/open -g -a` for the installed app. `libre-screen-time serve` remains for standalone use and uses the file access of its parent.
+- Optional bearer token from `--token` or `LIBRE_SCREEN_TIME_TOKEN`.
 - `GET /health` stays open. Other routes require the token when set.
 - `POST /v1/check` accepts `threshold_minutes`, `threshold_seconds`, or `threshold` text, plus filters.
 - `POST /mcp` handles MCP JSON-RPC on the same port.
@@ -141,7 +141,7 @@ The iOS app uses Apple's Screen Time frameworks. Three paths exist.
 
 ### App Intents
 
-- Intents live in the shared package. `OpenScreenTimeIntentsPackage` is declared for dynamic linkage.
+- Intents live in the shared package. `LibreScreenTimeIntentsPackage` is declared for dynamic linkage.
 - Each app target declares its own `AppShortcutsProvider`. A static package library drops the provider from `extract.actionsdata`; the app-local provider fixes that.
 - Verified metadata in the built app contains: the three actions, the three entities and queries, and auto shortcuts with phrases.
 - Intents run in the app process. The macOS app and iOS app register their provider in `init`. When no provider is registered, intents read the snapshot file.
@@ -157,6 +157,10 @@ The iOS app uses Apple's Screen Time frameworks. Three paths exist.
 - **knowledgeC.db is live.** Read a copy of the database with its WAL and SHM files. Do not open the live database.
 - **Website usage overlaps browser application usage.** Safari time appears in both `/app/usage` and `/app/webUsage`. The default total counts applications only, and combined filters exclude website samples whose browser is a selected application.
 - **Biome remote device folders include deleted-only devices.** List only remote folders that contain a written record.
+- **Request only two folders, not all-files Full Disk Access.** A probe app signed with the Bevry identity was refused on Biome and knowledgeC paths with EPERM. The macOS 27 TCC log showed `kTCCServiceSystemPolicyPrivateFolders`. macOS 27.3 lets the user grant Full Disk Access with Choose Folders. Libre Screen Time 0.2.0 asks for `~/Library/Biome/streams/restricted` and `~/Library/Application Support/Knowledge` only, with `~/Library/Biome/sync` as an optional third folder for device metadata.
+- **The app process must hold the TCC identity.** A LaunchAgent that runs the bare helper binary inside the app bundle would get the helper's own TCC identity and need its own grant. The login agent now opens the app through LaunchServices. The app hosts the HTTP API and MCP endpoint in process. The CLI and stdio MCP server call the app API through `APIClient` when it runs, so the terminal needs no file access.
+- **Free Personal Teams cannot sign Family Controls.** Apple marks Family Controls unavailable to Personal Teams. A free-account sideload build uses Debug sideload entitlements (App Group only). It runs the app shell and explains the missing entitlement. The Release configuration adds `com.apple.developer.family-controls` for paid teams. TestFlight and App Store builds are out of scope. Device builds also need Developer Mode enabled on the iPhone and the device registered to the team.
+- **Data Access is an opt-in EU capability.** `com.apple.developer.family-controls.app-and-website-usage` is not in the default entitlements files. The code path remains for builds that add the entitlement and hold `.approvedWithDataAccess`.
 - **The Dorothy environment breaks iOS links.** `LIBRARY_PATH` and `LDFLAGS` point at MacOSX SDK libraries, so the iOS linker picks `libobjc.A.tbd` from the macOS SDK. Unset `LIBRARY_PATH`, `LDFLAGS`, `CPPFLAGS`, `CGO_LDFLAGS`, and `CGO_CPPFLAGS` for iOS `xcodebuild` calls.
 - **Report extension Swift 6 concurrency.** `TodayReportScene` needs `@preconcurrency` on the `DeviceActivityReportScene` conformance and `nonisolated` on `makeConfiguration` to compile under Swift 6. The extension Info.plist uses `EXAppExtensionAttributes` with `EXExtensionPointIdentifier = com.apple.deviceactivityui.report-extension`. The monitor extension uses the classic `NSExtension` dictionary.
 
@@ -174,16 +178,20 @@ The iOS app uses Apple's Screen Time frameworks. Three paths exist.
 | Default iOS ladder step is 5 minutes | The published threshold technique uses 5-minute steps. Finer steps add events. | Device testing shows 1-minute steps work well. |
 | App-local AppShortcutsProvider | Static package linkage drops the provider from metadata. | Xcode extracts package providers automatically. |
 | HTTP binds loopback on macOS and requires opt-in on iOS | Local agents need no auth on loopback, and the phone server crosses the local network. | A remote access requirement appears. |
-| Bundle identifiers use `com.bevry.open-screentime` | Bevry project naming convention. | The owner changes the identity. |
+| Bundle identifiers use `com.bevry.libre-screen-time` | Bevry project naming convention, renamed from Open Screen Time in 0.2.0. | The owner changes the identity. |
+| Folder-scoped Full Disk Access for two folders | Apple's folder picker matches the exact files the app reads. All-files access is broader than needed. | Apple exposes a scoped Screen Time API on macOS. |
+| App process serves HTTP API and MCP | Only the app bundle holds folder grants; a helper LaunchAgent would need its own grant. | A background service can inherit the app identity. |
+| CLI and stdio MCP use the app API first | The terminal needs no file access. Direct reads stay available for development. | A standalone CLI becomes the primary workflow. |
+| Debug sideload entitlements vs Release Family Controls | Free Personal Teams cannot sign Family Controls; paid teams can. | The owner buys a paid membership and wants Release as the default. |
+| No App Store or TestFlight build steps | The owner uses free-account sideloading. TestFlight needs a paid membership. | The owner changes distribution plans. |
 
 ## Open items
 
-- iOS device verification: install on a physical iPhone, confirm authorization, report rendering, threshold callback recording, and intent results. Queued for the owner because device installs need approval.
-- Family Controls entitlement requests: request distribution approval for the app, report extension, and monitor extension. Queued for the owner.
-- Apple Developer signing team for iOS device builds. Queued for the owner.
-- Data Access in the EU: verify the authorization prompt and `activityData(filteredBy:using:)` output on an EU device or an Apple-provided development profile.
-- Friendly names for synced devices on macOS. Today they show as "Synced device <prefix>". A user-managed alias map would fix this.
+- Enable Developer Mode on the connected iPhone, then run `scripts/build-ios.sh --device --install` to verify the free Personal Team sideload shell. Queued for the owner.
+- Decide on paid Apple Developer Program membership for Screen Time data on iPhone. Family Controls is not available to Personal Teams. Queued for the owner.
+- Verify the Release Family Controls build, report rendering, threshold callback recording, and intent results on a physical iPhone after a paid team is available.
+- Verify Data Access on an EU device or Apple-provided development profile. It also needs the opt-in `com.apple.developer.family-controls.app-and-website-usage` entitlement.
+- Friendly names for synced devices on macOS. Without the optional sync folder they show as "Synced device <prefix>". A user-managed alias map would fix this.
 - Third-party iOS application names on macOS. Unknown bundle identifiers display as the identifier.
 - Threshold ladder event count and registration time at 1-minute and 5-minute steps on device.
-- An App Store listing, privacy policy page, and screenshots for iOS distribution.
-- Optional: a shared device alias file and a config file for HTTP port and token.
+- Optional: a config file for the standalone server port and token.

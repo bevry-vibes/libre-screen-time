@@ -1,18 +1,22 @@
 import Foundation
 import SwiftUI
 import AppKit
-import OpenScreenTimeCore
+import LibreScreenTimeCore
 
 @MainActor
 final class AppModel: ObservableObject {
 	@Published var report: UsageReport?
 	@Published var devices: [DeviceInfo] = []
 	@Published var sources: [SourceStatus] = []
+	@Published var folders: [PermissionFolder] = MacPermissions.folders()
 	@Published var errorMessage: String?
 	@Published var isLoading = false
 	@Published var lastUpdated: Date?
 	@Published var serverRunning = false
 	@Published var serverError: String?
+	@Published var serverEnabled: Bool {
+		didSet { UserDefaults.standard.set(serverEnabled, forKey: "serverEnabled") }
+	}
 	@Published var serverPort: String {
 		didSet { UserDefaults.standard.set(serverPort, forKey: "serverPort") }
 	}
@@ -22,10 +26,16 @@ final class AppModel: ObservableObject {
 
 	private let service = MacUsageService()
 	private var server: HTTPServer?
+	private var didBootstrap = false
 
 	init() {
-		serverPort = UserDefaults.standard.string(forKey: "serverPort") ?? String(OpenScreenTimeVersion.defaultHTTPPort)
+		serverPort = UserDefaults.standard.string(forKey: "serverPort") ?? String(LibreScreenTimeVersion.defaultHTTPPort)
 		serverToken = UserDefaults.standard.string(forKey: "serverToken") ?? ""
+		if let saved = UserDefaults.standard.object(forKey: "serverEnabled") as? Bool {
+			serverEnabled = saved
+		} else {
+			serverEnabled = true
+		}
 	}
 
 	var menuBarTitle: String {
@@ -33,9 +43,16 @@ final class AppModel: ObservableObject {
 		return TimeSupport.formatDuration(report.totalSeconds) + (report.totalIsEstimate ? "~" : "")
 	}
 
-	var needsFullDiskAccess: Bool {
-		guard let errorMessage else { return false }
-		return errorMessage.localizedCaseInsensitiveContains("Full Disk Access")
+	var missingRequiredFolders: [PermissionFolder] {
+		folders.filter { $0.required && !$0.readable }
+	}
+
+	var needsPermissionSetup: Bool {
+		!missingRequiredFolders.isEmpty
+	}
+
+	var requiredFolderPaths: [String] {
+		folders.filter(\.required).map(\.path)
 	}
 
 	var serverURL: String {
@@ -43,11 +60,11 @@ final class AppModel: ObservableObject {
 	}
 
 	var mcpConfig: String {
-		let binary = Bundle.main.bundlePath + "/Contents/Helpers/open-screentime"
+		let binary = Bundle.main.bundlePath + "/Contents/Helpers/libre-screen-time"
 		return """
 		{
 		  "mcpServers": {
-		    "open-screentime": {
+		    "libre-screen-time": {
 		      "command": "\(binary)",
 		      "args": ["mcp"]
 		    }
@@ -56,9 +73,20 @@ final class AppModel: ObservableObject {
 		"""
 	}
 
+	func bootstrap() async {
+		guard !didBootstrap else { return }
+		didBootstrap = true
+		folders = MacPermissions.folders()
+		await refresh()
+		if serverEnabled && !serverRunning {
+			startServer()
+		}
+	}
+
 	func refresh() async {
 		isLoading = true
 		defer { isLoading = false }
+		folders = MacPermissions.folders()
 		do {
 			let now = Date()
 			let query = UsageQuery.today(now: now)
@@ -69,11 +97,22 @@ final class AppModel: ObservableObject {
 			self.errorMessage = nil
 			self.lastUpdated = now
 			if let snapshot = try? service.makeSnapshot(in: DateInterval(start: query.start, end: query.end)) {
-				try? SnapshotStore.write(snapshot, to: OpenScreenTimePaths.defaultSnapshotURL())
+				try? SnapshotStore.write(snapshot, to: LibreScreenTimePaths.defaultSnapshotURL())
 			}
 		} catch {
+			self.report = nil
 			self.errorMessage = error.localizedDescription
 			self.sources = await service.status()
+		}
+		folders = MacPermissions.folders()
+	}
+
+	func setServerEnabled(_ enabled: Bool) {
+		serverEnabled = enabled
+		if enabled {
+			startServer()
+		} else {
+			stopServer()
 		}
 	}
 
@@ -82,6 +121,7 @@ final class AppModel: ObservableObject {
 		serverError = nil
 		guard let port = UInt16(serverPort), port > 0 else {
 			serverError = "Enter a port between 1 and 65535."
+			serverRunning = false
 			return
 		}
 		let token = serverToken.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -105,6 +145,12 @@ final class AppModel: ObservableObject {
 
 	func openFullDiskAccessSettings() {
 		if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
+			NSWorkspace.shared.open(url)
+		}
+	}
+
+	func openFilesAndFoldersSettings() {
+		if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders") {
 			NSWorkspace.shared.open(url)
 		}
 	}

@@ -3,22 +3,37 @@ import UIKit
 @preconcurrency import DeviceActivity
 @preconcurrency import FamilyControls
 @preconcurrency import ManagedSettings
-import OpenScreenTimeCore
+import LibreScreenTimeCore
 
 final class IOSUsageRuntime: UsageReporting, @unchecked Sendable {
 	static let shared = IOSUsageRuntime()
 
 	private let snapshotURL: URL? = {
-		FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: OpenScreenTimeVersion.appGroupIdentifier)?.appendingPathComponent("snapshot.json")
+		FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: LibreScreenTimeVersion.appGroupIdentifier)?.appendingPathComponent("snapshot.json")
 	}()
 
 	private init() {}
 
+	static let hasFamilyControlsEntitlement: Bool = {
+		// A sideload build signed by a free Personal Team has no Family Controls entitlement.
+		// Read the embedded provisioning profile so the app can explain the missing capability.
+		guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+			let data = try? Data(contentsOf: url),
+			let start = data.range(of: Data("<?xml".utf8)),
+			let end = data.range(of: Data("</plist>".utf8), options: [], in: start.lowerBound..<data.endIndex) else { return false }
+		let plistData = data.subdata(in: start.lowerBound..<end.upperBound)
+		guard let plist = try? PropertyListSerialization.propertyList(from: plistData, options: [], format: nil) as? [String: Any],
+			let entitlements = plist["Entitlements"] as? [String: Any] else { return false }
+		if let value = entitlements["com.apple.developer.family-controls"] as? Bool { return value }
+		if let value = entitlements["com.apple.developer.family-controls"] as? Int { return value == 1 }
+		return false
+	}()
+
 	func bootstrap() {
 		if let snapshotURL {
-			OpenScreenTimeRuntime.shared.registerSnapshotURL(snapshotURL)
+			LibreScreenTimeRuntime.shared.registerSnapshotURL(snapshotURL)
 		}
-		OpenScreenTimeRuntime.shared.register(self)
+		LibreScreenTimeRuntime.shared.register(self)
 	}
 
 	static func localDevice() -> DeviceInfo {
@@ -26,10 +41,14 @@ final class IOSUsageRuntime: UsageReporting, @unchecked Sendable {
 	}
 
 	func authorizationStatus() async -> AuthorizationStatus {
-		await MainActor.run { AuthorizationCenter.shared.authorizationStatus }
+		guard Self.hasFamilyControlsEntitlement else { return .notDetermined }
+		return await MainActor.run { AuthorizationCenter.shared.authorizationStatus }
 	}
 
 	func report(for query: UsageQuery) async throws -> UsageReport {
+		guard Self.hasFamilyControlsEntitlement else {
+			throw LibreScreenTimeError.deviceAccessUnavailable("Screen Time data is unavailable in this sideload build: the Family Controls entitlement is missing. Apple does not grant Family Controls to free Personal Teams. Use the macOS app for Screen Time on this Mac, or sign with a paid Apple Developer Program team using scripts/build-ios.sh --family-controls.")
+		}
 		let status = await authorizationStatus()
 		let device = Self.localDevice()
 		if status == .approvedWithDataAccess {
@@ -49,7 +68,8 @@ final class IOSUsageRuntime: UsageReporting, @unchecked Sendable {
 		let ladderReached = ThresholdLadder.reachedMinutes()
 		let snapshotExists = snapshotURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
 		return [
-			SourceStatus(id: "familycontrols.authorization", path: "AuthorizationCenter", available: true, readable: status == .approved || status == .approvedWithDataAccess, note: Self.describe(status)),
+			SourceStatus(id: "familycontrols.entitlement", path: "com.apple.developer.family-controls", available: Self.hasFamilyControlsEntitlement, readable: Self.hasFamilyControlsEntitlement, note: Self.hasFamilyControlsEntitlement ? "Present in this build." : "Missing. Free Personal Teams cannot sign Family Controls."),
+			SourceStatus(id: "familycontrols.authorization", path: "AuthorizationCenter", available: Self.hasFamilyControlsEntitlement, readable: Self.hasFamilyControlsEntitlement && (status == .approved || status == .approvedWithDataAccess), note: Self.describe(status)),
 			SourceStatus(id: "deviceactivity.dataAccess", path: "DeviceActivityData.activityData", available: status == .approvedWithDataAccess, readable: status == .approvedWithDataAccess, note: "Exact values and filters require Data Access. Customer installs reach this status only in the EU."),
 			SourceStatus(id: "deviceactivity.thresholdLadder", path: "App Group threshold ladder", available: true, readable: ThresholdLadder.isRegistered(), recordCount: ladderReached, note: ThresholdLadder.isRegistered() ? "Reached \(ladderReached ?? 0) minutes today with a \(ThresholdLadder.stepMinutes())-minute step." : "Threshold monitoring is not enabled."),
 			SourceStatus(id: "snapshot", path: snapshotURL?.path ?? "unavailable", available: snapshotExists, readable: snapshotExists, note: snapshotExists ? "Cached snapshot for extensions and intents." : "No snapshot yet."),
@@ -61,7 +81,7 @@ final class IOSUsageRuntime: UsageReporting, @unchecked Sendable {
 		var apps: [UsageSuggestion] = []
 		var websites: [UsageSuggestion] = []
 		let status = await authorizationStatus()
-		if status == .approvedWithDataAccess {
+		if Self.hasFamilyControlsEntitlement && status == .approvedWithDataAccess {
 			if let installed = try? await FamilyActivityData.shared.installedApplications {
 				apps = installed.compactMap { application in
 					guard let identifier = application.bundleIdentifier else { return nil }
@@ -94,6 +114,7 @@ final class IOSUsageRuntime: UsageReporting, @unchecked Sendable {
 	}
 
 	func refreshSnapshot() async {
+		guard Self.hasFamilyControlsEntitlement else { return }
 		let now = Date()
 		let query = UsageQuery.today(now: now)
 		let device = Self.localDevice()
@@ -156,7 +177,7 @@ final class IOSUsageRuntime: UsageReporting, @unchecked Sendable {
 
 	private func estimateReport(for query: UsageQuery, device: DeviceInfo, status: AuthorizationStatus) throws -> UsageReport {
 		if query.hasContentFilter {
-			throw OpenScreenTimeError.deviceAccessUnavailable("Application and website filters on this iPhone need iOS 27 Data Access (.approvedWithDataAccess). Apple limits data access for customer installs to the EU. Without it, use the report in the app and all-application threshold checks.")
+			throw LibreScreenTimeError.deviceAccessUnavailable("Application and website filters on this iPhone need iOS 27 Data Access (.approvedWithDataAccess). Apple limits data access for customer installs to the EU. Without it, use the report in the app and all-application threshold checks.")
 		}
 		if query.hasDeviceFilter {
 			let allowed = query.deviceIDs.allSatisfy { value in
@@ -164,14 +185,14 @@ final class IOSUsageRuntime: UsageReporting, @unchecked Sendable {
 				return lower == "local" || lower == "this iphone" || lower == "iphone" || lower == device.name.lowercased()
 			}
 			if !allowed {
-				throw OpenScreenTimeError.deviceAccessUnavailable("This iPhone can only report its own usage.")
+				throw LibreScreenTimeError.deviceAccessUnavailable("This iPhone can only report its own usage.")
 			}
 		}
 		guard status == .approved || status == .approvedWithDataAccess else {
-			throw OpenScreenTimeError.deviceAccessUnavailable("Screen Time access is not authorized. Open the Open Screen Time app and allow Screen Time access.")
+			throw LibreScreenTimeError.deviceAccessUnavailable("Screen Time access is not authorized. Open the Libre Screen Time app and allow Screen Time access.")
 		}
 		guard ThresholdLadder.isRegistered() else {
-			throw OpenScreenTimeError.deviceAccessUnavailable("Threshold monitoring is not enabled. Open the Open Screen Time app, open Settings, and enable threshold monitoring.")
+			throw LibreScreenTimeError.deviceAccessUnavailable("Threshold monitoring is not enabled. Open the Libre Screen Time app, open Settings, and enable threshold monitoring.")
 		}
 		let step = ThresholdLadder.stepMinutes()
 		let reached = ThresholdLadder.reachedMinutes(for: query.start) ?? 0

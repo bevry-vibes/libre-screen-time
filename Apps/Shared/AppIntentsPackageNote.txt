@@ -1,1 +1,0 @@
-The App Intents package declaration for each app target lives in that target's source files. OpenScreenTimeCore exports OpenScreenTimeIntentsPackage and OpenScreenTimeShortcuts.

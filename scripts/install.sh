@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
 
-# Install Open Screen Time on this Mac: app bundle, CLI, and HTTP API LaunchAgent.
+# Install Libre Screen Time on this Mac: app bundle, CLI, and login agent.
 # Usage: scripts/install.sh [--build] [--no-server] [--no-open]
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 BUILD=no
@@ -17,35 +17,37 @@ for arg in "$@"; do
 	esac
 done
 
-if [ "$BUILD" = yes ] || [ ! -d "$ROOT/build/Open Screen Time.app" ]; then
+if [ "$BUILD" = yes ] || [ ! -d "$ROOT/build/Libre Screen Time.app" ]; then
 	"$ROOT/scripts/build-macos.sh"
 fi
 
-SOURCE_APP="$ROOT/build/Open Screen Time.app"
+SOURCE_APP="$ROOT/build/Libre Screen Time.app"
 [ -d "$SOURCE_APP" ] || { echo "missing app: $SOURCE_APP" >&2; exit 1; }
 
-LABEL=com.bevry.open-screentime.server
+BUNDLE_ID=com.bevry.libre-screen-time
+LABEL=com.bevry.libre-screen-time.login
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
-DEST_APP="$HOME/Applications/Open Screen Time.app"
-DEST_BIN="$HOME/.local/bin/open-screentime"
-LOG_DIR="$HOME/Library/Logs/OpenScreenTime"
+DEST_APP="$HOME/Applications/Libre Screen Time.app"
+DEST_BIN="$HOME/.local/bin/libre-screen-time"
+LOG_DIR="$HOME/Library/Logs/LibreScreenTime"
 
 # Stop old processes before replacing files.
 launchctl bootout "gui/$(id -u)/$LABEL" >/dev/null 2>&1 || true
 rm -f "$PLIST"
-pkill -x "Open Screen Time" >/dev/null 2>&1 || true
+pkill -x "Libre Screen Time" >/dev/null 2>&1 || true
 
 mkdir -p "$HOME/Applications" "$HOME/.local/bin" "$LOG_DIR" "$HOME/Library/LaunchAgents"
 rm -rf "$DEST_APP"
 ditto "$SOURCE_APP" "$DEST_APP"
 rm -f "$DEST_BIN"
-cp "$DEST_APP/Contents/Helpers/open-screentime" "$DEST_BIN"
+cp "$DEST_APP/Contents/Helpers/libre-screen-time" "$DEST_BIN"
 chmod +x "$DEST_BIN"
 
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 "$LSREGISTER" -f "$DEST_APP" >/dev/null 2>&1 || true
 
 if [ "$SERVER" = yes ]; then
+	# Launch the app bundle through LaunchServices so the TCC identity is the app.
 	cat > "$PLIST" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -55,28 +57,26 @@ if [ "$SERVER" = yes ]; then
 	<string>$LABEL</string>
 	<key>ProgramArguments</key>
 	<array>
-		<string>$DEST_APP/Contents/Helpers/open-screentime</string>
-		<string>serve</string>
-		<string>--port</string>
-		<string>${OPEN_SCREENTIME_PORT:-47129}</string>
+		<string>/usr/bin/open</string>
+		<string>-g</string>
+		<string>-a</string>
+		<string>$DEST_APP</string>
 	</array>
 	<key>RunAtLoad</key>
 	<true/>
-	<key>KeepAlive</key>
-	<true/>
+	<key>LimitLoadToSessionType</key>
+	<string>Aqua</string>
 	<key>AssociatedBundleIdentifiers</key>
 	<array>
-		<string>com.bevry.open-screentime</string>
+		<string>$BUNDLE_ID</string>
 	</array>
-	<key>StandardOutPath</key>
-	<string>$LOG_DIR/server.log</string>
-	<key>StandardErrorPath</key>
-	<string>$LOG_DIR/server.log</string>
 </dict>
 </plist>
 EOF
 	launchctl bootstrap "gui/$(id -u)" "$PLIST"
 	launchctl enable "gui/$(id -u)/$LABEL"
+else
+	defaults write "$BUNDLE_ID" serverEnabled -bool false
 fi
 
 if [ "$OPEN_APP" = yes ]; then
@@ -86,8 +86,12 @@ fi
 echo "installed app: $DEST_APP"
 echo "installed CLI: $DEST_BIN"
 if [ "$SERVER" = yes ]; then
-	echo "installed HTTP API LaunchAgent: $PLIST (http://127.0.0.1:${OPEN_SCREENTIME_PORT:-47129})"
+	echo "installed login agent: $PLIST (opens the app at login)"
 fi
 echo
-echo "Next step: grant Full Disk Access to Open Screen Time.app in System Settings > Privacy & Security > Full Disk Access."
-echo "Do not grant Full Disk Access to a terminal. After the grant, relaunch the app and the HTTP API."
+echo "Next step: grant folder access to Libre Screen Time.app in System Settings > Privacy & Security > Full Disk Access."
+echo "Click +, choose Libre Screen Time.app, click Choose Folders, and add only these two folders:"
+echo "  $HOME/Library/Biome/streams/restricted"
+echo "  $HOME/Library/Application Support/Knowledge"
+echo "Do not turn on Full Disk Access for all files and do not grant access to a terminal."
+echo "Then quit and reopen Libre Screen Time.app."

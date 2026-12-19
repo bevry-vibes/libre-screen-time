@@ -14,7 +14,7 @@ this process is documented in the upstream repo's [local tweaks pattern](https:/
 - https://github.com/bevry-vibes/skills/blob/main/plans.md — **applies.** Plans and transcript companions live in `.plans/`
 - https://github.com/bevry-vibes/skills/blob/main/design.md — **applies.** Keep evergreen decisions in `DESIGN.md`
 - https://github.com/bevry-vibes/skills/blob/main/build.md — **applies.** macOS app bundle, stable signing identity, LaunchAgent, and Full Disk Access rules
-- https://github.com/bevry-vibes/skills/blob/main/automate.md — **applies.** Never grant a terminal or harness; grant only `Open Screen Time.app`
+- https://github.com/bevry-vibes/skills/blob/main/automate.md — **applies.** Request only the exact permissions. Never grant a terminal or harness; grant folder-scoped access only to `Libre Screen Time.app`.
 - https://github.com/bevry-vibes/skills/blob/main/emdash.md — **does not apply.** This project has no EmDash CMS.
 - https://github.com/bevry-vibes/skills/blob/main/cloudflare.md — **does not apply.** This project has no Cloudflare deployment.
 - https://github.com/bevry-vibes/skills/blob/main/python.md — **does not apply.** This project uses Swift and bash only.
@@ -29,17 +29,22 @@ this process is documented in the upstream repo's [local tweaks pattern](https:/
 - Support only the latest iOS and macOS releases: iOS 27 and macOS 27. Do not add availability paths for older releases.
 - Pin Swift to the latest version in `Package.swift` and CI.
 - Keep the bundle identifiers and storage names stable:
-  - macOS and iOS app: `com.bevry.open-screentime`
-  - report extension: `com.bevry.open-screentime.report`
-  - monitor extension: `com.bevry.open-screentime.monitor`
-  - App Group: `group.com.bevry.open-screentime`
-  - HTTP API LaunchAgent: `com.bevry.open-screentime.server`
+  - macOS and iOS app: `com.bevry.libre-screen-time`
+  - report extension: `com.bevry.libre-screen-time.report`
+  - monitor extension: `com.bevry.libre-screen-time.monitor`
+  - App Group: `group.com.bevry.libre-screen-time`
+  - login LaunchAgent: `com.bevry.libre-screen-time.login`
   - default HTTP port: 47129
 - Keep all usage data on the device. Do not add upload, telemetry, analytics, or accounts. The macOS HTTP server binds loopback by default.
-- Never grant Full Disk Access to a terminal, Ghostty, or an agent host. Grant it only to `Open Screen Time.app`.
+- Request only the exact permissions. On macOS, guide users to Full Disk Access > Choose Folders with only `~/Library/Biome/streams/restricted` and `~/Library/Application Support/Knowledge`. `~/Library/Biome/sync` is optional. Never ask for all-files access or grant access to a terminal, Ghostty, or an agent host.
+- Keep the HTTP API and MCP server inside the app process. The login agent opens the app with `open -g`, so the app bundle holds the TCC identity. Do not launch the bare helper binary from a LaunchAgent.
+- Keep the CLI HTTP-first: use the app API when it runs and fall back to direct reads. `--direct` forces direct reads.
+- iOS Debug builds must sign with sideload entitlements (App Group only) so a free Personal Team can sideload them. Keep `com.apple.developer.family-controls` in the Release entitlements only. Do not add `com.apple.developer.family-controls.app-and-website-usage` to default entitlements; it is an EU-only opt-in.
+- Do not add App Store or TestFlight build steps. The project targets local sideloading only.
 - Never commit real usage data, device names, snapshots, or logs. Tests use temporary synthetic fixtures only.
-- Keep App Intents in `Sources/OpenScreenTimeCore/Intents`. Keep the `AppShortcutsProvider` in each app target, because a static package library drops the provider metadata.
-- Run `xcodegen generate` after adding or removing files in an app target. Commit `OpenScreenTime.xcodeproj` with `project.yml`.
+- Keep App Intents in `Sources/LibreScreenTimeCore/Intents`. Keep the `AppShortcutsProvider` in each app target, because a static package library drops the provider metadata.
+- Run `xcodegen generate` after adding or removing files in an app target. Commit `LibreScreenTime.xcodeproj` with `project.yml`.
 - Unset `LIBRARY_PATH`, `LDFLAGS`, and `CPPFLAGS` for iOS `xcodebuild` calls. The Dorothy environment sets macOS SDK library paths that break iOS links.
 - Read `DESIGN.md` before changing a data source, a usage rule, or an iOS data access path.
 - `docs/` is tracked. The base `.gitignore` ignores it, so the custom section re-includes it.
+- Version 0.2.0 renamed the project from Open Screen Time to Libre Screen Time. Keep the new names everywhere.

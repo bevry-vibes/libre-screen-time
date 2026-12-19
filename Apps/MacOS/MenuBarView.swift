@@ -1,5 +1,5 @@
 import SwiftUI
-import OpenScreenTimeCore
+import LibreScreenTimeCore
 
 struct MenuBarView: View {
 	@EnvironmentObject var model: AppModel
@@ -42,13 +42,11 @@ struct MenuBarView: View {
 				Task { await model.refresh() }
 			}
 			.disabled(model.isLoading)
-			if model.serverRunning {
-				Button("Stop HTTP API") { model.stopServer() }
-			} else {
-				Button("Start HTTP API") { model.startServer() }
+			Button(model.serverRunning ? "Stop HTTP API" : "Start HTTP API") {
+				model.setServerEnabled(!model.serverRunning)
 			}
 			Divider()
-			Button("Quit Open Screen Time") { NSApp.terminate(nil) }
+			Button("Quit Libre Screen Time") { NSApp.terminate(nil) }
 		}
 		.padding(8)
 		.frame(minWidth: 240)
