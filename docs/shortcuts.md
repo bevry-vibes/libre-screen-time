@@ -77,7 +77,7 @@ Entity suggestions come from the active provider. On macOS they include installe
 
 ## macOS requirements
 
-The macOS app needs folder-scoped Full Disk Access for two folders: `~/Library/Biome/streams/restricted` and `~/Library/Application Support/Knowledge`. If a grant is missing, the intent returns an error that names the missing folders. The app runs in the background when Shortcuts invokes an intent.
+The macOS app needs folder grants in Files & Folders for `~/Library/Biome` and `~/Library/Application Support/Knowledge`. If a grant is missing, the intent returns an error that names the missing folders. The app runs in the background when Shortcuts invokes an intent.
 
 ## iOS requirements
 

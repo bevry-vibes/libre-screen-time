@@ -25,15 +25,38 @@ public struct PermissionFolder: Codable, Sendable, Hashable, Identifiable {
 }
 
 public enum MacPermissions {
+	private struct Definition {
+		let id: String
+		let title: String
+		let relativePath: String
+		let purpose: String
+		let required: Bool
+		let probes: [String]
+	}
+
 	public static func folders(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> [PermissionFolder] {
-		let definitions: [(id: String, title: String, relativePath: String, purpose: String, required: Bool)] = [
-			("biome-streams", "Biome Screen Time streams", "Library/Biome/streams/restricted", "Application usage and synced device usage from macOS Screen Time.", true),
-			("knowledge", "Knowledge database", "Library/Application Support/Knowledge", "Website usage from knowledgeC.db.", true),
-			("biome-sync", "Biome sync metadata (optional)", "Library/Biome/sync", "Device names, models, and platforms for synced devices. The app works without this folder.", false),
+		let definitions: [Definition] = [
+			Definition(
+				id: "biome",
+				title: "Biome",
+				relativePath: "Library/Biome",
+				purpose: "Application usage, synced device usage, and device metadata from macOS Screen Time.",
+				required: true,
+				probes: ["Library/Biome/streams/restricted"]
+			),
+			Definition(
+				id: "knowledge",
+				title: "Knowledge database",
+				relativePath: "Library/Application Support/Knowledge",
+				purpose: "Website usage from knowledgeC.db.",
+				required: true,
+				probes: ["Library/Application Support/Knowledge/knowledgeC.db"]
+			),
 		]
 		return definitions.map { definition in
 			let url = home.appendingPathComponent(definition.relativePath, isDirectory: true)
-			let state = directoryState(url.path)
+			let probeURLs = definition.probes.map { home.appendingPathComponent($0) }
+			let state = folderState(url: url, probeURLs: probeURLs)
 			return PermissionFolder(
 				id: definition.id,
 				title: definition.title,
@@ -55,16 +78,28 @@ public enum MacPermissions {
 		folders(home: home).filter { $0.required && !$0.readable }
 	}
 
-	static func directoryState(_ path: String) -> (exists: Bool, readable: Bool) {
+	static func folderState(url: URL, probeURLs: [URL]) -> (exists: Bool, readable: Bool) {
 		var isDirectory: ObjCBool = false
-		let exists = FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
+		let exists = FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) && isDirectory.boolValue
 		guard exists else { return (false, false) }
-		let descriptor = open(path, O_RDONLY | O_DIRECTORY)
+		guard canOpen(url.path, directory: true) else { return (true, false) }
+		for probe in probeURLs {
+			var probeIsDirectory: ObjCBool = false
+			guard FileManager.default.fileExists(atPath: probe.path, isDirectory: &probeIsDirectory) else { continue }
+			if !canOpen(probe.path, directory: probeIsDirectory.boolValue) {
+				return (true, false)
+			}
+		}
+		return (true, true)
+	}
+
+	private static func canOpen(_ path: String, directory: Bool) -> Bool {
+		let descriptor = open(path, O_RDONLY | (directory ? O_DIRECTORY : 0))
 		if descriptor >= 0 {
 			close(descriptor)
-			return (true, true)
+			return true
 		}
-		return (true, false)
+		return false
 	}
 }
 #endif

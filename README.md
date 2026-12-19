@@ -2,7 +2,7 @@
 
 Read macOS and iOS Screen Time, and expose it to a CLI, an MCP server, a local HTTP API, and Apple Shortcuts.
 
-**Status:** early release 0.3.0. Tested on macOS 27.3. The iOS app compiles for iOS 27 and includes both Screen Time extensions. A free Personal Team sideload runs the app shell, Mac Sync, and App Intents over synced macOS data; iPhone Screen Time data needs the Family Controls entitlement.
+**Status:** early release 0.3.1. Tested on macOS 27.3. The iOS app compiles for iOS 27 and includes both Screen Time extensions. A free Personal Team sideload runs the app shell, Mac Sync, and App Intents over synced macOS data; iPhone Screen Time data needs the Family Controls entitlement.
 
 Libre Screen Time is a pure Swift app and library. All data stays on your devices. It has no accounts, no telemetry, and no network upload.
 
@@ -21,22 +21,21 @@ Libre Screen Time is a pure Swift app and library. All data stays on your device
 
 ## exact permissions on macOS
 
-Libre Screen Time reads Screen Time from two folders only. On macOS 27.3 the settings pane is still named Full Disk Access, but Choose Folders limits the app to the folders you select. Do not enable all-files access.
+Libre Screen Time reads Screen Time from two folders only. Grant these folders in System Settings > Privacy & Security > Files & Folders. Do not grant Full Disk Access or all-files access.
 
-- `~/Library/Biome/streams/restricted` — application usage from Screen Time, including usage synced from other devices.
+- `~/Library/Biome` — application usage, synced device usage, and synced device metadata from Screen Time. This parent folder covers the Biome streams and sync database, so no separate subfolder grant is needed.
 - `~/Library/Application Support/Knowledge` — website usage from `knowledgeC.db`.
-
-An optional third folder, `~/Library/Biome/sync`, adds device names, models, and platforms for synced devices. The app works without it.
 
 Grant the folders on macOS 27.3 or later:
 
-1. Open System Settings > Privacy & Security > Full Disk Access.
-2. Click + and select `Libre Screen Time.app`.
-3. Click **Choose Folders**. Do not choose Bypass System Protections.
-4. Add only the two required folders above. Add the optional folder only if you want synced device metadata.
-5. Click Done, quit Libre Screen Time, and open it again.
+1. Click **Open Files & Folders** in the Libre Screen Time dashboard, or open System Settings > Privacy & Security > Files & Folders.
+2. Libre Screen Time.app is already listed there and under **+** > **Recently Requested** because the app has probed its folders. If it is not listed, click **+** at the bottom and choose it.
+3. Click the info button beside Libre Screen Time.app, then click **+** and add the two folders above.
+4. Click **Done**. The app polls for the grants and fills the report without a relaunch.
 
-Do not grant access to a terminal or to an agent host. The app bundle holds the folder grants. The app serves the HTTP API and MCP endpoint in its own process. The CLI uses the app API when the app is running, so the terminal needs no file access. You can also edit folder grants later from the info button beside the app in Files & Folders.
+The Full Disk Access deep link is retired in macOS 27.3, and apps are no longer pre-added to Full Disk Access just by trying to read a protected path. Files & Folders is the supported pane for folder-scoped grants. Edit folder grants later from the info button beside the app in Files & Folders.
+
+Do not grant access to a terminal or to an agent host. The app bundle holds the folder grants. The app serves the HTTP API and MCP endpoint in its own process. The CLI uses the app API when the app is running, so the terminal needs no file access.
 
 ## quick start on macOS
 
@@ -46,7 +45,7 @@ Do not grant access to a terminal or to an agent host. The app bundle holds the 
    scripts/install.sh --build
    ```
 
-2. Grant the two folders to `Libre Screen Time.app` in System Settings > Privacy & Security > Full Disk Access as described above.
+2. Grant the two folders to `Libre Screen Time.app` in System Settings > Privacy & Security > Files & Folders as described above.
 
 3. Relaunch the app and verify the CLI.
 
@@ -94,7 +93,7 @@ On macOS, the intents read exact local data and synced device data. On iOS, the 
 
 The Mac app can sync encrypted Screen Time snapshots to the iPhone over Bonjour on the local network. This gives the free-team iOS app real Screen Time data from the Mac and from devices synced to the Mac.
 
-1. In the Mac app's **iPhone Sync** section, keep **Sync with iPhone over Bonjour (encrypted)** on and click **Show Pairing Code**. The Mac shows a 6-digit code for 5 minutes and advertises `_libre-screen-time._tcp` on port 47130. Approve the macOS Local Network prompt if it appears.
+1. In the Mac app's **iPhone Sync** section, keep **Sync with iPhone over Bonjour (encrypted)** on and click **Show Pairing Code**. The Mac shows a 6-digit code for 10 minutes and advertises `_libre-screen-time._tcp` on port 47130. Approve the macOS Local Network prompt if it appears.
 2. On the iPhone, open the **Mac Sync** tab, tap **Find Macs**, then **Pair** beside the Mac and enter the code. If Bonjour is blocked, enter the Mac address and port manually.
 3. The iPhone pulls an encrypted snapshot of the last 7 days. The Today tab shows the synced Mac data, and App Intents and the HTTP API answer from it.
 4. Refresh from the **Mac Sync** tab or with the **Refresh Screen Time Sync** App Intent (also an App Shortcut phrase).

@@ -36,7 +36,7 @@ this process is documented in the upstream repo's [local tweaks pattern](https:/
   - login LaunchAgent: `com.bevry.libre-screen-time.login`
   - default HTTP port: 47129
 - Keep all usage data on the device. Do not add upload, telemetry, analytics, or accounts. The macOS HTTP server binds loopback by default.
-- Request only the exact permissions. On macOS, guide users to Full Disk Access > Choose Folders with only `~/Library/Biome/streams/restricted` and `~/Library/Application Support/Knowledge`. `~/Library/Biome/sync` is optional. Never ask for all-files access or grant access to a terminal, Ghostty, or an agent host.
+- Request only the exact permissions. On macOS 27.3, guide users to Files & Folders (not the retired Full Disk Access deep link) with only `~/Library/Biome` and `~/Library/Application Support/Knowledge`. Probe the folders before opening `x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_FilesAndFolders` so the app is listed under + > Recently Requested, and poll for the grant so the report refreshes without a relaunch. Never ask for all-files access or grant access to a terminal, Ghostty, or an agent host.
 - Keep the HTTP API and MCP server inside the app process. The login agent opens the app with `open -g`, so the app bundle holds the TCC identity. Do not launch the bare helper binary from a LaunchAgent.
 - Keep the CLI HTTP-first: use the app API when it runs and fall back to direct reads. `--direct` forces direct reads.
 - iOS Debug builds must sign with empty sideload entitlements. Free Personal Teams cannot sign Family Controls or App Groups. Keep `com.apple.developer.family-controls` and App Groups in the Release entitlements only. Do not add `com.apple.developer.family-controls.app-and-website-usage` to default entitlements; it is an EU-only opt-in.
@@ -48,7 +48,7 @@ this process is documented in the upstream repo's [local tweaks pattern](https:/
 - Read `DESIGN.md` before changing a data source, a usage rule, the sync protocol, or an iOS data access path.
 - `docs/` is tracked. The base `.gitignore` ignores it, so the custom section re-includes it.
 - Version 0.2.0 renamed the project from Open Screen Time to Libre Screen Time. Keep the new names everywhere.
-- Mac to iPhone sync must stay end-to-end encrypted. Keep X25519 + HKDF-SHA256 + AES-GCM, authenticated additional data, per-request nonces, timestamp windows, and replay rejection. Never add a plaintext sync data endpoint. Pairing codes are single-use and expire after 5 minutes.
+- Mac to iPhone sync must stay end-to-end encrypted. Keep X25519 + HKDF-SHA256 + AES-GCM, authenticated additional data, per-request nonces, timestamp windows, and replay rejection. Never add a plaintext sync data endpoint. Pairing codes are single-use and expire after 10 minutes.
 - Keep the sync server on port 47130 and Bonjour service type `_libre-screen-time._tcp`. It must serve only `/v1/sync/info`, `/v1/sync/pair`, and `/v1/sync/pull`.
 - Keep `RefreshScreenTimeSyncIntent` and the App Shortcut phrases registered in both app targets. Keep `NSBonjourServices` and the Local Network purpose string in the iOS Info.plist.
 - Keep the iOS free-team path working: Mac Sync uses the app container and no App Group or Family Controls entitlement.

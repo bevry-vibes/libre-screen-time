@@ -1,7 +1,7 @@
 import Foundation
 
 public enum LibreScreenTimeVersion {
-	public static let string = "0.3.0"
+	public static let string = "0.3.1"
 	public static let appGroupIdentifier = "group.com.bevry.libre-screen-time"
 	public static let macBundleIdentifier = "com.bevry.libre-screen-time"
 	public static let defaultHTTPPort = 47129
@@ -19,7 +19,7 @@ public enum LibreScreenTimeError: Error, LocalizedError, Sendable, Equatable {
 	public var errorDescription: String? {
 		switch self {
 		case .fullDiskAccessRequired(let paths):
-			return "Folder access is required to read Screen Time data. Open System Settings > Privacy & Security > Full Disk Access, add Libre Screen Time.app, choose Choose Folders, and grant only these folders: " + paths.joined(separator: ", ") + ". Then relaunch the app."
+			return "Folder access is required to read Screen Time data. Open System Settings > Privacy & Security > Files & Folders, click the info button beside Libre Screen Time.app, click +, and grant only these folders: " + paths.joined(separator: ", ") + ". The app detects the grant automatically."
 		case .noDataSources:
 			return "No Screen Time data source is available on this device."
 		case .deviceAccessUnavailable(let reason):

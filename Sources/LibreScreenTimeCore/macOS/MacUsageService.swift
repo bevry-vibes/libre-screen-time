@@ -284,7 +284,7 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 			return try collect(in: interval).sources
 		} catch let error as LibreScreenTimeError {
 			if case .fullDiskAccessRequired(let paths) = error {
-				return [SourceStatus(id: "permission", path: paths.joined(separator: ", "), available: true, readable: false, note: "Full Disk Access is required.")]
+				return [SourceStatus(id: "permission", path: paths.joined(separator: ", "), available: true, readable: false, note: "Files & Folders access is required for these folders.")]
 			}
 			return [SourceStatus(id: "sources", path: home.path, available: false, readable: false, note: error.localizedDescription)]
 		} catch {

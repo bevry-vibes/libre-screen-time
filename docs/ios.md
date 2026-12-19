@@ -57,7 +57,7 @@ Pairing steps:
 
 1. On the Mac, open Libre Screen Time and find the **iPhone Sync** section. Keep the sync toggle on and click **Show Pairing Code**.
 2. On the iPhone, open **Mac Sync** and tap **Find Macs**. Grant Local Network permission when iOS asks.
-3. Tap **Pair** beside the Mac and enter the 6-digit code. The code is valid for 5 minutes and works once.
+3. Tap **Pair** beside the Mac and enter the 6-digit code. The code is valid for 10 minutes and works once.
 4. The iPhone pulls the last 7 days and shows today's Mac data in the Today tab.
 5. If Bonjour is blocked on the network, use **Pair Manually** with the Mac IP address and port 47130 plus the code.
 

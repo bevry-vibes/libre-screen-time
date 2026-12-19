@@ -67,7 +67,7 @@ public enum SyncCrypto {
 	public static let protocolVersion = 1
 	public static let serviceType = "_libre-screen-time._tcp"
 	public static let syncPort: UInt16 = 47130
-	public static let pairingCodeLifetime: TimeInterval = 300
+	public static let pairingCodeLifetime: TimeInterval = 600
 	public static let requestWindow: TimeInterval = 300
 	public static let maxDays = 14
 

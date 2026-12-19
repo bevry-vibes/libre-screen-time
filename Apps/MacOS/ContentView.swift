@@ -58,7 +58,7 @@ struct ContentView: View {
 		VStack(alignment: .leading, spacing: 12) {
 			Label("Folder access needed", systemImage: "folder.badge.plus")
 				.font(.headline)
-			Text("Libre Screen Time reads Screen Time from two folders only. Grant these folders to Libre Screen Time.app, not to a terminal. Do not turn on Full Disk Access for all files.")
+			Text("Libre Screen Time reads Screen Time from two folders only. Grant these folders to Libre Screen Time.app in Files & Folders, not to a terminal. Do not grant Full Disk Access.")
 				.fixedSize(horizontal: false, vertical: true)
 			VStack(alignment: .leading, spacing: 8) {
 				ForEach(model.folders) { folder in
@@ -86,17 +86,15 @@ struct ContentView: View {
 			Text("Steps")
 				.font(.callout.weight(.semibold))
 			VStack(alignment: .leading, spacing: 4) {
-				Text("1. Open Full Disk Access settings, click +, and select Libre Screen Time.app.")
-				Text("2. Click Choose Folders. Add only the two required folders above.")
-				Text("3. Click Done, quit Libre Screen Time, and open it again.")
-				Text("4. Click Check Again. The HTTP API and MCP server start in the app process.")
+				Text("1. Click Open Files & Folders. Libre Screen Time is listed there, and under + > Recently Requested.")
+				Text("2. Click the info button beside Libre Screen Time.app, then click + and add the two folders above.")
+				Text("3. Click Done. The app detects the grant and fills the report automatically.")
 			}
 			.font(.callout)
 
 			HStack {
-				Button("Open Full Disk Access Settings") { model.openFullDiskAccessSettings() }
-					.buttonStyle(.borderedProminent)
 				Button("Open Files & Folders") { model.openFilesAndFoldersSettings() }
+					.buttonStyle(.borderedProminent)
 				Button("Copy Folder Paths") {
 					model.copyToPasteboard(model.requiredFolderPaths.joined(separator: "\n"))
 				}
@@ -115,7 +113,7 @@ struct ContentView: View {
 			Text(message)
 				.textSelection(.enabled)
 			HStack {
-				Button("Open Full Disk Access Settings") { model.openFullDiskAccessSettings() }
+				Button("Open Files & Folders") { model.openFilesAndFoldersSettings() }
 				Button("Check Again") { Task { await model.refresh() } }
 			}
 		}
@@ -231,7 +229,7 @@ struct ContentView: View {
 								.font(.system(size: 36, weight: .bold, design: .monospaced))
 								.textSelection(.enabled)
 							VStack(alignment: .leading, spacing: 4) {
-								Text("Enter this code on the iPhone in Mac Sync within 5 minutes.")
+								Text("Enter this code on the iPhone in Mac Sync within 10 minutes.")
 									.font(.caption)
 								Text("Expires \(code.expiresAt.formatted(date: .omitted, time: .standard)).")
 									.font(.caption)

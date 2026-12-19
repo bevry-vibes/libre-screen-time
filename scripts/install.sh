@@ -89,9 +89,9 @@ if [ "$SERVER" = yes ]; then
 	echo "installed login agent: $PLIST (opens the app at login)"
 fi
 echo
-echo "Next step: in System Settings > Privacy & Security > Full Disk Access (the pane name), click + and choose Libre Screen Time.app."
-echo "Click Choose Folders, not Bypass System Protections, and add only these two folders:"
-echo "  $HOME/Library/Biome/streams/restricted"
+echo "Next step: open System Settings > Privacy & Security > Files & Folders (the Libre Screen Time button opens it)."
+echo "Libre Screen Time.app is listed there and under + > Recently Requested."
+echo "Click the info button beside Libre Screen Time.app, click +, and add only these two folders:"
+echo "  $HOME/Library/Biome"
 echo "  $HOME/Library/Application Support/Knowledge"
-echo "Do not turn on Full Disk Access for all files and do not grant access to a terminal."
-echo "Then quit and reopen Libre Screen Time.app."
+echo "Do not grant Full Disk Access or access to a terminal. The app detects the grant automatically."

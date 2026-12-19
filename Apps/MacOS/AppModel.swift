@@ -40,6 +40,7 @@ final class AppModel: ObservableObject {
 	private var syncServer: HTTPServer?
 	private var didBootstrap = false
 	private var syncTimer: Timer?
+	private var permissionTimer: Timer?
 
 	init() {
 		let savedPort = UserDefaults.standard.string(forKey: "serverPort") ?? String(LibreScreenTimeVersion.defaultHTTPPort)
@@ -87,6 +88,7 @@ final class AppModel: ObservableObject {
 
 	isolated deinit {
 		syncTimer?.invalidate()
+		permissionTimer?.invalidate()
 	}
 
 	var menuBarTitle: String {
@@ -135,6 +137,7 @@ final class AppModel: ObservableObject {
 		if syncEnabled && !syncRunning {
 			startSyncServer()
 		}
+		startPermissionPolling()
 	}
 
 	func refresh() async {
@@ -161,6 +164,30 @@ final class AppModel: ObservableObject {
 		folders = MacPermissions.folders()
 		pairedPhones = syncService.phones()
 		refreshPairingState()
+		if needsPermissionSetup {
+			startPermissionPolling()
+		}
+	}
+
+	private func startPermissionPolling() {
+		guard permissionTimer == nil else { return }
+		permissionTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+			Task { @MainActor in
+				self?.pollPermissions()
+			}
+		}
+	}
+
+	private func pollPermissions() {
+		guard !isLoading else { return }
+		let latest = MacPermissions.folders()
+		folders = latest
+		guard !latest.contains(where: { $0.required && !$0.readable }) else { return }
+		permissionTimer?.invalidate()
+		permissionTimer = nil
+		if needsPermissionSetup || report == nil || errorMessage != nil {
+			Task { await refresh() }
+		}
 	}
 
 	func setServerEnabled(_ enabled: Bool) {
@@ -261,7 +288,9 @@ final class AppModel: ObservableObject {
 
 	func refreshPairingState() {
 		pairedPhones = syncService.phones()
-		if let code = pairingCode, code.expiresAt <= Date() {
+		if let active = syncService.activePairingCode() {
+			pairingCode = active
+		} else if pairingCode != nil {
 			pairingCode = nil
 			syncTimer?.invalidate()
 			syncTimer = nil
@@ -273,14 +302,10 @@ final class AppModel: ObservableObject {
 		pairedPhones = syncService.phones()
 	}
 
-	func openFullDiskAccessSettings() {
-		if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
-			NSWorkspace.shared.open(url)
-		}
-	}
-
 	func openFilesAndFoldersSettings() {
-		if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders") {
+		// Probe the folders first so macOS lists Libre Screen Time under Files & Folders > + > Recently Requested.
+		folders = MacPermissions.folders()
+		if let url = URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_FilesAndFolders") {
 			NSWorkspace.shared.open(url)
 		}
 	}

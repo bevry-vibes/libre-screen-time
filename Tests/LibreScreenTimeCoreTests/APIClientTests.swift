@@ -61,9 +61,10 @@ import Testing
 		let folders = MacPermissions.folders(home: home)
 		let required = folders.filter(\.required)
 		#expect(required.count == 2)
+		#expect(required.map(\.id) == ["biome", "knowledge"])
+		#expect(required[0].relativePath == "Library/Biome")
 		#expect(required.allSatisfy { $0.readable })
 		#expect(required.allSatisfy { $0.exists })
-		#expect(folders.first { $0.id == "biome-sync" }?.readable == false)
 		#expect(MacPermissions.missingRequiredFolders(home: home).isEmpty)
 	}
 }

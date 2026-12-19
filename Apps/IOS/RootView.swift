@@ -423,16 +423,16 @@ struct MacSyncTab: View {
 						HStack {
 							VStack(alignment: .leading, spacing: 2) {
 								Text(mac.name)
-								Text(mac.info.pairingAvailable ? "Ready to pair" : "Show a pairing code on the Mac first")
+								Text(mac.info.pairingAvailable ? "Ready to pair" : "Tap Pair, then enter the 6-digit code shown on the Mac")
 									.font(.caption)
-									.foregroundStyle(mac.info.pairingAvailable ? Color.secondary : Color.orange)
+									.foregroundStyle(.secondary)
 							}
 							Spacer()
 							Button("Pair") {
 								pairingCode = ""
 								pairingTarget = mac
 							}
-							.disabled(!mac.info.pairingAvailable || controller.isSyncing)
+							.disabled(controller.isSyncing)
 						}
 					}
 				}

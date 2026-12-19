@@ -2,7 +2,7 @@
 set -eu
 
 # Sign an app bundle with the shared Bevry self-signed identity.
-# A stable identity keeps the Full Disk Access grant valid across rebuilds.
+# A stable identity keeps the Files & Folders folder grant valid across rebuilds.
 APP=${1:?usage: sign.sh <path/to/App.app>}
 IDENTITY=${BEVRY_SIGN_IDENTITY:-}
 
@@ -12,7 +12,7 @@ if [ -z "$IDENTITY" ]; then
 	else
 		IDENTITY='-'
 		echo "warning: no Bevry Self-Signing identity found; using ad-hoc signing" >&2
-		echo "warning: an ad-hoc signature changes on every build, so macOS asks for Full Disk Access again" >&2
+		echo "warning: an ad-hoc signature changes on every build, so macOS asks for folder access again" >&2
 	fi
 fi
 
