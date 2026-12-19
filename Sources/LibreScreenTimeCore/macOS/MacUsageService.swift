@@ -8,13 +8,15 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 	public let biome: BiomeProvider
 	public let knowledge: KnowledgeCProvider
 	public let deviceAliases: DeviceAliasStore
+	public let retention: RetentionStore
 
-	public init(home: URL = FileManager.default.homeDirectoryForCurrentUser, now: @escaping @Sendable () -> Date = { Date() }, deviceAliases: DeviceAliasStore? = nil) {
+	public init(home: URL = FileManager.default.homeDirectoryForCurrentUser, now: @escaping @Sendable () -> Date = { Date() }, deviceAliases: DeviceAliasStore? = nil, retention: RetentionStore? = nil) {
 		self.home = home
 		self.now = now
 		self.biome = BiomeProvider(home: home)
 		self.knowledge = KnowledgeCProvider(home: home)
 		self.deviceAliases = deviceAliases ?? DeviceAliasStore(url: LibreScreenTimePaths.defaultDeviceAliasesURL(home: home))
+		self.retention = retention ?? RetentionStore(url: LibreScreenTimePaths.defaultRetentionURL(home: home))
 	}
 
 	public struct Collection: Sendable {
@@ -75,8 +77,19 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 
 	public func collect(in interval: DateInterval, readingRemoteDevices: Bool = true) throws -> Collection {
 		let current = now()
-		var sources: [SourceStatus] = []
+		let calendar = Calendar.current
+		let policy = retention.policy()
+		let cutoff = policy.cutoff(now: current, calendar: calendar)
+		let effectiveStart = max(interval.start, cutoff ?? Date.distantPast)
 		var notes: [String] = []
+		guard interval.end > interval.start, effectiveStart < interval.end else {
+			return Collection(samples: [], devices: [], sources: [], notes: ["No data is read before the \(policy.title) retention cutoff."])
+		}
+		let fetchInterval = DateInterval(start: effectiveStart, end: interval.end)
+		if let cutoff, effectiveStart > interval.start {
+			notes.append("History before \(TimeSupport.iso8601(cutoff)) was not read because retention is \(policy.title).")
+		}
+		var sources: [SourceStatus] = []
 		var devices: [DeviceInfo]
 		var deviceError: LibreScreenTimeError?
 		do {
@@ -96,7 +109,7 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 		var biomeLocalAvailable = false
 		var biomeLocalSamples: [UsageSample] = []
 		do {
-			let result = try biome.localAppSamples(in: interval, now: current, deviceName: deviceNames[DeviceInfo.localID]?.name)
+			let result = try biome.localAppSamples(in: fetchInterval, now: current, deviceName: deviceNames[DeviceInfo.localID]?.name)
 			biomeLocalAvailable = result.available
 			biomeLocalSamples = result.samples
 			if result.available {
@@ -119,7 +132,7 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 		if readingRemoteDevices {
 			for device in devices where !device.isLocal {
 				do {
-					let result = try biome.remoteAppSamples(deviceID: device.id, deviceName: device.name, deviceModel: device.model, in: interval, now: current)
+					let result = try biome.remoteAppSamples(deviceID: device.id, deviceName: device.name, deviceModel: device.model, in: fetchInterval, now: current)
 					remoteAvailable = remoteAvailable || result.available
 					remoteRecordCount += result.records
 					remoteSamplesByDevice[device.id] = result.samples
@@ -142,7 +155,7 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 		var knowledgeRecords = 0
 		do {
 			knowledgeAvailable = FileManager.default.fileExists(atPath: knowledge.databaseURL.path)
-			knowledgeAppSamples = knowledgeAvailable ? try knowledge.appSamples(in: interval) : []
+			knowledgeAppSamples = knowledgeAvailable ? try knowledge.appSamples(in: fetchInterval) : []
 			knowledgeReadable = knowledgeAvailable
 			knowledgeRecords = knowledgeAppSamples.count
 			if knowledgeReadable { anyReadable = true }
@@ -155,42 +168,31 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 			sources.append(SourceStatus(id: "knowledgec.appUsage", path: knowledge.databaseURL.path, available: false, readable: false, note: "Read failed."))
 		}
 
-		// Local Mac application samples: Biome when it has records in the interval, otherwise knowledgeC.
-		let biomeLocalInRange = biomeLocalSamples.contains { $0.end > interval.start && $0.start < interval.end }
-		if biomeLocalInRange {
-			samples.append(contentsOf: biomeLocalSamples)
-		} else {
-			let localKnowledge = knowledgeAppSamples.filter { $0.deviceID == DeviceInfo.localID }
-			if !localKnowledge.isEmpty {
-				samples.append(contentsOf: localKnowledge)
-				notes.append("Local Mac application usage came from knowledgeC.db because the Biome stream had no records in this range.")
-			} else {
-				samples.append(contentsOf: biomeLocalSamples)
-			}
+		// Local Mac application samples: Biome on days it has records, otherwise knowledgeC for those days.
+		let localKnowledge = knowledgeAppSamples.filter { $0.deviceID == DeviceInfo.localID }
+		let localSelection = selectPerDay(primary: biomeLocalSamples, fallback: localKnowledge, interval: fetchInterval, calendar: calendar)
+		samples.append(contentsOf: localSelection.samples)
+		if localSelection.usedFallback {
+			notes.append("Local Mac application usage came from knowledgeC.db because the Biome stream had no records in this range.")
 		}
 
-		// Synced device application samples: Biome remote when present, otherwise knowledgeC rows for that device.
+		// Synced device application samples: Biome remote on days it has records, otherwise knowledgeC rows for that device.
 		let remoteDeviceIDs = Set(devices.filter { !$0.isLocal }.map(\.id))
 		for device in devices where !device.isLocal {
-			let biomeSamples = remoteSamplesByDevice[device.id] ?? []
-			let hasBiomeInRange = biomeSamples.contains { $0.end > interval.start && $0.start < interval.end }
-			if hasBiomeInRange {
-				let enriched = biomeSamples.map { sample -> UsageSample in
-					var copy = sample
-					copy.deviceName = device.name
-					copy.deviceModel = device.model
-					return copy
-				}
-				samples.append(contentsOf: enriched)
-			} else {
-				let filtered = knowledgeAppSamples.filter { $0.deviceID == device.id }.map { sample -> UsageSample in
-					var copy = sample
-					copy.deviceName = device.name
-					copy.deviceModel = device.model
-					return copy
-				}
-				samples.append(contentsOf: filtered)
+			let biomeEnriched = (remoteSamplesByDevice[device.id] ?? []).map { sample -> UsageSample in
+				var copy = sample
+				copy.deviceName = device.name
+				copy.deviceModel = device.model
+				return copy
 			}
+			let knowledgeEnriched = knowledgeAppSamples.filter { $0.deviceID == device.id }.map { sample -> UsageSample in
+				var copy = sample
+				copy.deviceName = device.name
+				copy.deviceModel = device.model
+				return copy
+			}
+			let selection = selectPerDay(primary: biomeEnriched, fallback: knowledgeEnriched, interval: fetchInterval, calendar: calendar)
+			samples.append(contentsOf: selection.samples)
 		}
 		// knowledgeC synced rows for devices that have no Biome folder.
 		for sample in knowledgeAppSamples where sample.deviceID != DeviceInfo.localID && !remoteDeviceIDs.contains(sample.deviceID) {
@@ -204,37 +206,45 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 			samples[index].deviceName = localName
 		}
 
-		// Website usage: knowledgeC first, Biome App.WebUsage as fallback.
+		// Website usage: knowledgeC on days it has records, Biome App.WebUsage as fallback for missing days.
 		var knowledgeWebSamples: [UsageSample] = []
+		var knowledgeWebReadable = false
 		do {
 			knowledgeAvailable = FileManager.default.fileExists(atPath: knowledge.databaseURL.path)
-			knowledgeWebSamples = knowledgeAvailable ? try knowledge.webSamples(in: interval) : []
-			let inRange = knowledgeWebSamples.contains { $0.end > interval.start && $0.start < interval.end }
 			if knowledgeAvailable {
+				knowledgeWebSamples = try knowledge.webSamples(in: fetchInterval)
+				knowledgeWebReadable = true
+				anyReadable = true
 				sources.append(SourceStatus(id: "knowledgec.webUsage", path: knowledge.databaseURL.path, available: true, readable: true, recordCount: knowledgeWebSamples.count, note: "Website usage by domain."))
-			}
-			if inRange {
-				samples.append(contentsOf: knowledgeWebSamples)
-			} else {
-				if let result = try? biome.webSamples(in: interval, now: current), result.available {
-					anyReadable = true
-					sources.append(SourceStatus(id: "biome.web", path: biome.webUsageLocalDirectory().path, available: true, readable: true, recordCount: result.records, note: "Fallback website usage."))
-					if result.samples.contains(where: { $0.end > interval.start && $0.start < interval.end }) {
-						samples.append(contentsOf: result.samples)
-						notes.append("Website usage came from Biome App.WebUsage because knowledgeC.db had no records in this range.")
-					}
-				}
 			}
 		} catch let error as LibreScreenTimeError {
 			if case .fullDiskAccessRequired(let paths) = error { accessErrors.append(contentsOf: paths) }
 			sources.append(SourceStatus(id: "knowledgec.webUsage", path: knowledge.databaseURL.path, available: true, readable: false, note: "Not readable."))
-			if let result = try? biome.webSamples(in: interval, now: current), result.available {
-				anyReadable = true
-				samples.append(contentsOf: result.samples)
-				sources.append(SourceStatus(id: "biome.web", path: biome.webUsageLocalDirectory().path, available: true, readable: true, recordCount: result.records, note: "Fallback website usage."))
-			}
 		} catch {
 			sources.append(SourceStatus(id: "knowledgec.webUsage", path: knowledge.databaseURL.path, available: false, readable: false, note: "Read failed."))
+		}
+		var biomeWebSamples: [UsageSample] = []
+		if !knowledgeWebReadable || !coversEachDay(knowledgeWebSamples, interval: fetchInterval, calendar: calendar) {
+			if let result = try? biome.webSamples(in: fetchInterval, now: current), result.available {
+				anyReadable = true
+				biomeWebSamples = result.samples
+				sources.append(SourceStatus(id: "biome.web", path: biome.webUsageLocalDirectory().path, available: true, readable: true, recordCount: result.records, note: "Fallback website usage."))
+			}
+		}
+		if !knowledgeWebSamples.isEmpty || !biomeWebSamples.isEmpty {
+			let selection = selectPerDay(primary: knowledgeWebSamples, fallback: biomeWebSamples, interval: fetchInterval, calendar: calendar)
+			samples.append(contentsOf: selection.samples)
+			if selection.usedFallback {
+				notes.append("Website usage came from Biome App.WebUsage because knowledgeC.db had no records in this range.")
+			}
+		}
+
+		samples = samples.compactMap { sample in
+			var copy = sample
+			copy.start = max(sample.start, fetchInterval.start)
+			copy.end = min(sample.end, fetchInterval.end)
+			guard copy.end > copy.start else { return nil }
+			return copy
 		}
 
 		if !anyReadable {
@@ -273,10 +283,93 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 		return Collection(samples: samples, devices: devices, sources: sources, notes: notes)
 	}
 
+	private func selectPerDay(primary: [UsageSample], fallback: [UsageSample], interval: DateInterval, calendar: Calendar) -> (samples: [UsageSample], usedFallback: Bool) {
+		var result: [UsageSample] = []
+		var seen = Set<String>()
+		var usedFallback = false
+		var day = calendar.startOfDay(for: interval.start)
+		while day < interval.end {
+			let next = calendar.date(byAdding: .day, value: 1, to: day) ?? interval.end
+			let dayEnd = min(next, interval.end)
+			let primarySamples = primary.filter { $0.end > day && $0.start < dayEnd }
+			let chosen: [UsageSample]
+			if !primarySamples.isEmpty {
+				chosen = primarySamples
+			} else {
+				let fallbackSamples = fallback.filter { $0.end > day && $0.start < dayEnd }
+				chosen = fallbackSamples
+				if !fallbackSamples.isEmpty { usedFallback = true }
+			}
+			for sample in chosen {
+				let key = "\(sample.kind.rawValue)|\(sample.identifier)|\(sample.start.timeIntervalSince1970)|\(sample.end.timeIntervalSince1970)|\(sample.deviceID)"
+				if seen.insert(key).inserted {
+					result.append(sample)
+				}
+			}
+			day = next
+		}
+		return (result, usedFallback)
+	}
+
+	private func coversEachDay(_ samples: [UsageSample], interval: DateInterval, calendar: Calendar) -> Bool {
+		guard !samples.isEmpty else { return false }
+		var day = calendar.startOfDay(for: interval.start)
+		while day < interval.end {
+			let next = calendar.date(byAdding: .day, value: 1, to: day) ?? interval.end
+			let dayEnd = min(next, interval.end)
+			let covered = samples.contains { $0.end > day && $0.start < dayEnd }
+			if !covered { return false }
+			day = next
+		}
+		return true
+	}
+
+	private func clampedQuery(_ query: UsageQuery, now current: Date) -> (query: UsageQuery, note: String?) {
+		let policy = retention.policy()
+		guard let cutoff = policy.cutoff(now: current, calendar: .current), query.start < cutoff else {
+			return (query, nil)
+		}
+		var adjusted = query
+		adjusted.start = cutoff
+		return (adjusted, "History before \(TimeSupport.iso8601(cutoff)) was not read because retention is \(policy.title).")
+	}
+
 	public func report(for query: UsageQuery) async throws -> UsageReport {
-		let readRemote = query.includeSyncedDevices || !query.deviceIDs.isEmpty
-		let collection = try collect(in: DateInterval(start: query.start, end: query.end), readingRemoteDevices: readRemote)
-		return UsageAnalytics.report(samples: collection.samples, devices: collection.devices, query: query, sources: collection.sources, notes: collection.notes, generatedAt: now())
+		let current = now()
+		let clamped = clampedQuery(query, now: current)
+		let readRemote = clamped.query.includeSyncedDevices || !clamped.query.deviceIDs.isEmpty
+		let collection = try collect(in: DateInterval(start: clamped.query.start, end: clamped.query.end), readingRemoteDevices: readRemote)
+		var notes = collection.notes
+		if let note = clamped.note, !notes.contains(note) { notes.append(note) }
+		return UsageAnalytics.report(samples: collection.samples, devices: collection.devices, query: clamped.query, sources: collection.sources, notes: notes, generatedAt: current)
+	}
+
+	public func weekReport(for query: UsageQuery, weekStart: Date) async throws -> UsageWeekReport {
+		let current = now()
+		let clamped = clampedQuery(query, now: current)
+		let readRemote = clamped.query.includeSyncedDevices || !clamped.query.deviceIDs.isEmpty
+		let collection = try collect(in: DateInterval(start: clamped.query.start, end: clamped.query.end), readingRemoteDevices: readRemote)
+		var notes = collection.notes
+		if let note = clamped.note, !notes.contains(note) { notes.append(note) }
+		return UsageAnalytics.weekReport(samples: collection.samples, devices: collection.devices, query: clamped.query, weekStart: weekStart, sources: collection.sources, notes: notes, generatedAt: current)
+	}
+
+	public func oldestRetainedDay(now current: Date? = nil) -> Date? {
+		let current = current ?? now()
+		let calendar = Calendar.current
+		let cutoff = retention.policy().cutoff(now: current, calendar: calendar)
+		var candidates: [Date] = []
+		if let knowledgeOldest = try? knowledge.oldestUsageDate() {
+			candidates.append(knowledgeOldest)
+		}
+		if let biomeOldest = biome.oldestDataDate() {
+			candidates.append(biomeOldest)
+		}
+		let oldest = candidates.min()
+		if let cutoff {
+			return max(oldest ?? cutoff, cutoff)
+		}
+		return oldest
 	}
 
 	public func devices() async throws -> [DeviceInfo] {
@@ -358,11 +451,13 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 
 	public func suggestions() async -> UsageSuggestions {
 		let current = now()
+		let cutoff = retention.policy().cutoff(now: current)
 		let deviceList = applyingAliases(to: (try? biome.deviceDirectory(now: current)) ?? [])
 		var apps = installedApplications()
 		var knownIDs = Set(apps.map { UsageAnalytics.canonicalApplicationIdentifier($0.id) })
-		let week = DateInterval(start: current.addingTimeInterval(-7 * 86_400), end: current)
-		if let collection = try? collect(in: week, readingRemoteDevices: true) {
+		let weekStart = max(current.addingTimeInterval(-7 * 86_400), cutoff ?? Date.distantPast)
+		let week = DateInterval(start: weekStart, end: current)
+		if week.start < week.end, let collection = try? collect(in: week, readingRemoteDevices: true) {
 			for sample in collection.samples where sample.kind == .application && !BiomeProvider.pseudoBundleIDs.contains(sample.identifier) {
 				let canonical = UsageAnalytics.canonicalApplicationIdentifier(sample.identifier)
 				guard !knownIDs.contains(canonical) else { continue }
@@ -370,8 +465,9 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 				apps.append(UsageSuggestion(id: canonical, name: sample.name ?? canonical))
 			}
 		}
-		let month = DateInterval(start: current.addingTimeInterval(-30 * 86_400), end: current)
-		let domains = (try? knowledge.domainSuggestions(in: month, limit: 150)) ?? []
+		let monthStart = max(current.addingTimeInterval(-30 * 86_400), cutoff ?? Date.distantPast)
+		let month = DateInterval(start: monthStart, end: current)
+		let domains = (month.start < month.end ? ((try? knowledge.domainSuggestions(in: month, limit: 150)) ?? []) : [])
 		return UsageSuggestions(
 			devices: deviceList.map { UsageSuggestion(id: $0.id, name: $0.name, detail: $0.platform) },
 			applications: apps,

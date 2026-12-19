@@ -36,11 +36,14 @@ struct InProcessSyncTransport: SyncTransport {
 	}
 
 	func makeService(clock: Clock) -> MacSyncService {
-		let stateURL = FileManager.default.temporaryDirectory.appendingPathComponent("lst-sync-state-\(UUID().uuidString).json")
+		let baseURL = FileManager.default.temporaryDirectory.appendingPathComponent("lst-sync-state-\(UUID().uuidString).json")
+		let stateURL = baseURL
+		let retentionURL = baseURL.appendingPathExtension("retention")
 		let devices = [DeviceInfo(id: "mac-abc12345", name: "Test Mac", model: "Mac", platform: "macOS", isLocal: false)]
 		let sample = UsageSample(kind: .application, identifier: "com.example.mac", name: "Mac App", deviceID: "mac-abc12345", deviceName: "Test Mac", start: TestSupport.date("2026-12-19T09:00:00Z"), end: TestSupport.date("2026-12-19T10:00:00Z"), source: "biome.screentime")
-		return MacSyncService(stateURL: stateURL, snapshotProvider: { days, macPublicKey in
-			SyncSnapshotPayload(generatedAt: clock.now, macDeviceID: "mac-abc12345", macName: "Test Mac", snapshot: UsageSnapshotFile(generatedAt: clock.now, samples: [sample], devices: devices, sources: [], notes: ["days=\(days) key=\(macPublicKey.prefix(6))"]))
+		let retentionStore = RetentionStore(url: retentionURL, now: { clock.now })
+		return MacSyncService(stateURL: stateURL, retentionStore: retentionStore, snapshotProvider: { retention, macPublicKey in
+			SyncSnapshotPayload(generatedAt: clock.now, macDeviceID: "mac-abc12345", macName: "Test Mac", snapshot: UsageSnapshotFile(generatedAt: clock.now, samples: [sample], devices: devices, sources: [], notes: ["retention=\(retention.rawValue) key=\(macPublicKey.prefix(6))"]))
 		}, now: { clock.now })
 	}
 
@@ -66,10 +69,24 @@ struct InProcessSyncTransport: SyncTransport {
 		#expect(payload.macDeviceID == "mac-abc12345")
 		#expect(payload.macName == "Test Mac")
 		#expect(payload.snapshot.samples.count == 1)
-		#expect(payload.snapshot.notes.first?.contains("days=3") == true)
+		#expect(payload.retention?.policy == .unlimited)
+		#expect(payload.snapshot.notes.first?.contains("retention=unlimited") == true)
 
-		let second = try await client.pull(macPublicKey: paired.macPublicKey, iphoneIdentity: iphone, days: 2, now: clock.now)
-		#expect(second.snapshot.notes.first?.contains("days=2") == true)
+		let threeWeeks = RetentionSetting(policy: .threeWeeks, updatedAt: clock.now.addingTimeInterval(1))
+		let second = try await client.pull(macPublicKey: paired.macPublicKey, iphoneIdentity: iphone, days: 2, retention: threeWeeks, now: clock.now.addingTimeInterval(2))
+		#expect(second.retention?.policy == .threeWeeks)
+		#expect(second.snapshot.notes.first?.contains("retention=threeWeeks") == true)
+		#expect(service.retentionStore.policy() == .threeWeeks)
+
+		let stale = RetentionSetting(policy: .today, updatedAt: clock.now)
+		let third = try await client.pull(macPublicKey: paired.macPublicKey, iphoneIdentity: iphone, days: 1, retention: stale, now: clock.now.addingTimeInterval(3))
+		#expect(third.retention?.policy == .threeWeeks)
+		#expect(third.snapshot.notes.first?.contains("retention=threeWeeks") == true)
+
+		let threeMonths = RetentionSetting(policy: .threeMonths, updatedAt: clock.now.addingTimeInterval(10))
+		let fourth = try await client.pull(macPublicKey: paired.macPublicKey, iphoneIdentity: iphone, days: 1, retention: threeMonths, now: clock.now.addingTimeInterval(11))
+		#expect(fourth.retention?.policy == .threeMonths)
+		#expect(fourth.snapshot.notes.first?.contains("retention=threeMonths") == true)
 
 		service.removePhone(iphonePublicKey: iphone.publicKey)
 		do {
@@ -198,6 +215,27 @@ struct InProcessSyncTransport: SyncTransport {
 		reloaded.removePaired(macPublicKey: "macpub")
 		#expect(reloaded.pairedMacs().isEmpty)
 		#expect(reloaded.combinedSnapshot() == nil)
+	}
+
+	@Test func syncedMacStoreFiltersAndPrunesRetention() throws {
+		let url = FileManager.default.temporaryDirectory.appendingPathComponent("lst-macsync-retention-\(UUID().uuidString).json")
+		defer { try? FileManager.default.removeItem(at: url) }
+		let store = SyncedMacStore(url: url)
+		let oldSample = UsageSample(kind: .application, identifier: "com.example.old", name: "Old App", deviceID: "mac-abc12345", deviceName: "Test Mac", start: TestSupport.date("2026-12-01T09:00:00Z"), end: TestSupport.date("2026-12-01T10:00:00Z"), source: "biome.screentime")
+		let recentSample = UsageSample(kind: .application, identifier: "com.example.recent", name: "Recent App", deviceID: "mac-abc12345", deviceName: "Test Mac", start: TestSupport.date("2026-12-19T09:00:00Z"), end: TestSupport.date("2026-12-19T10:00:00Z"), source: "biome.screentime")
+		let devices = [DeviceInfo(id: "mac-abc12345", name: "Test Mac", model: "Mac", platform: "macOS", isLocal: false)]
+		let payload = SyncSnapshotPayload(generatedAt: TestSupport.date("2026-12-19T10:00:00Z"), macDeviceID: "mac-abc12345", macName: "Test Mac", snapshot: UsageSnapshotFile(generatedAt: TestSupport.date("2026-12-19T10:00:00Z"), samples: [oldSample, recentSample], devices: devices))
+		let mac = PairedMac(macPublicKey: "macpub", name: "Test Mac")
+		store.upsertPaired(mac)
+		store.upsertSnapshot(SyncedMacSnapshot(macPublicKey: "macpub", macName: "Test Mac", syncedAt: TestSupport.date("2026-12-19T10:05:00Z"), payload: payload))
+		let now = TestSupport.date("2026-12-19T12:00:00Z")
+		let combined = store.combinedSnapshot(policy: .oneWeek, now: now)
+		#expect(combined?.samples.count == 1)
+		#expect(combined?.samples.first?.identifier == "com.example.recent")
+		let pruned = store.pruneSnapshots(policy: .oneWeek, now: now)
+		#expect(pruned)
+		#expect(store.snapshots().first?.payload.snapshot.samples.count == 1)
+		#expect(!store.pruneSnapshots(policy: .unlimited, now: now))
 	}
 
 	@Test func pairingRequestHintNotifiesMacWithoutReturningCode() async throws {

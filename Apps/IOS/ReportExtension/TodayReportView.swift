@@ -42,23 +42,11 @@ struct TodayReportView: View {
 				}
 				if !configuration.applications.isEmpty {
 					Divider()
-					VStack(alignment: .leading, spacing: 12) {
-						Text("Applications")
-							.font(.headline)
-						ForEach(configuration.applications) { row in
-							rowView(row, maximum: configuration.applications.first?.seconds ?? 1)
-						}
-					}
+					ReportSectionView(title: "Applications", rows: configuration.applications)
 				}
 				if !configuration.websites.isEmpty {
 					Divider()
-					VStack(alignment: .leading, spacing: 12) {
-						Text("Websites")
-							.font(.headline)
-						ForEach(configuration.websites) { row in
-							rowView(row, maximum: configuration.websites.first?.seconds ?? 1)
-						}
-					}
+					ReportSectionView(title: "Websites", rows: configuration.websites)
 				}
 				HStack(alignment: .top, spacing: 8) {
 					Image(systemName: "lock.shield")
@@ -73,41 +61,5 @@ struct TodayReportView: View {
 		}
 		.padding(16)
 		.frame(maxWidth: .infinity, alignment: .leading)
-	}
-
-	private func rowView(_ row: ReportRow, maximum: Double) -> some View {
-		VStack(alignment: .leading, spacing: 6) {
-			HStack(alignment: .firstTextBaseline, spacing: 10) {
-				Text(row.name)
-					.font(.subheadline.weight(.medium))
-					.lineLimit(1)
-				Spacer(minLength: 8)
-				Text(formatDuration(row.seconds))
-					.font(.subheadline.weight(.semibold))
-					.monospacedDigit()
-					.lineLimit(1)
-					.layoutPriority(1)
-			}
-			GeometryReader { geometry in
-				ZStack(alignment: .leading) {
-					RoundedRectangle(cornerRadius: 4).fill(Color(.tertiarySystemFill))
-					RoundedRectangle(cornerRadius: 4)
-						.fill(Color.accentColor)
-						.frame(width: max(4, geometry.size.width * CGFloat(maximum > 0 ? row.seconds / maximum : 0)))
-				}
-			}
-			.frame(height: 8)
-		}
-		.accessibilityElement(children: .combine)
-		.accessibilityLabel("\(row.name), \(formatDuration(row.seconds))")
-	}
-
-	private func formatDuration(_ seconds: Double) -> String {
-		let total = Int(max(0, seconds).rounded())
-		let hours = total / 3600
-		let minutes = (total % 3600) / 60
-		if hours > 0 { return "\(hours)h \(String(format: "%02d", minutes))m" }
-		if minutes > 0 { return "\(minutes)m" }
-		return "\(total)s"
 	}
 }

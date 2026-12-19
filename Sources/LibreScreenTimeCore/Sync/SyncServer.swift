@@ -2,7 +2,7 @@ import Foundation
 import CryptoKit
 
 public final class MacSyncService: @unchecked Sendable {
-	public typealias SnapshotProvider = @Sendable (_ days: Int, _ macPublicKey: String) throws -> SyncSnapshotPayload
+	public typealias SnapshotProvider = @Sendable (_ retention: RetentionPolicy, _ macPublicKey: String) throws -> SyncSnapshotPayload
 
 	private struct PersistedState: Codable {
 		var identity: SyncKeyPair
@@ -10,6 +10,7 @@ public final class MacSyncService: @unchecked Sendable {
 	}
 
 	public let stateURL: URL
+	public let retentionStore: RetentionStore
 	private let snapshotProvider: SnapshotProvider
 	private let now: @Sendable () -> Date
 	private let lock = NSLock()
@@ -19,10 +20,12 @@ public final class MacSyncService: @unchecked Sendable {
 	private var pairingExpiresAt: Date?
 	private var seenRequests: [String: Date] = [:]
 	private var pairingRequestHandler: (@Sendable () -> Void)?
+	private var retentionChangedHandler: (@Sendable () -> Void)?
 	private var lastPairingRequestNotified: Date?
 
-	public init(stateURL: URL = LibreScreenTimePaths.applicationSupportDirectory().appendingPathComponent("sync-state.json"), snapshotProvider: @escaping SnapshotProvider, now: @escaping @Sendable () -> Date = { Date() }) {
+	public init(stateURL: URL = LibreScreenTimePaths.applicationSupportDirectory().appendingPathComponent("sync-state.json"), retentionStore: RetentionStore = RetentionStore(), snapshotProvider: @escaping SnapshotProvider, now: @escaping @Sendable () -> Date = { Date() }) {
 		self.stateURL = stateURL
+		self.retentionStore = retentionStore
 		self.snapshotProvider = snapshotProvider
 		self.now = now
 		if let data = try? Data(contentsOf: stateURL),
@@ -88,6 +91,19 @@ public final class MacSyncService: @unchecked Sendable {
 		lock.lock()
 		pairingRequestHandler = handler
 		lock.unlock()
+	}
+
+	public func setRetentionChangedHandler(_ handler: (@Sendable () -> Void)?) {
+		lock.lock()
+		retentionChangedHandler = handler
+		lock.unlock()
+	}
+
+	private func notifyRetentionChanged() {
+		lock.lock()
+		let handler = retentionChangedHandler
+		lock.unlock()
+		handler?()
 	}
 
 	private func notifyPairingRequested() {
@@ -173,8 +189,17 @@ public final class MacSyncService: @unchecked Sendable {
 		seenRequests[plaintext.requestID] = current
 		lock.unlock()
 
-		let days = max(1, min(plaintext.days, SyncCrypto.maxDays))
-		let payload = try snapshotProvider(days, currentIdentity.publicKey)
+		let retentionResult: (setting: RetentionSetting, changed: Bool)
+		if let remote = plaintext.retention {
+			retentionResult = retentionStore.applySynced(remote)
+		} else {
+			retentionResult = (retentionStore.setting(), false)
+		}
+		if retentionResult.changed {
+			notifyRetentionChanged()
+		}
+		var payload = try snapshotProvider(retentionResult.setting.policy, currentIdentity.publicKey)
+		payload.retention = retentionResult.setting
 		let payloadData = try JSONCoding.encode(payload, pretty: false)
 		let sealed = try SyncCrypto.seal(payloadData, key: key, aad: SyncCrypto.pullResponseAAD(macPublicKey: currentIdentity.publicKey, iphonePublicKey: request.iphonePublicKey, requestID: plaintext.requestID))
 		return SyncPullResponse(sealed: sealed.sealed)

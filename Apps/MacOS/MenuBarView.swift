@@ -7,7 +7,7 @@ struct MenuBarView: View {
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: 8) {
-			if let report = model.report {
+			if let report = model.todayReport ?? model.report {
 				Text("Today: \(TimeSupport.formatDuration(report.totalSeconds))")
 					.font(.headline)
 				ForEach(report.devices) { device in

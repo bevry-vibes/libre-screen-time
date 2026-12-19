@@ -69,7 +69,7 @@ public enum SyncCrypto {
 	public static let syncPort: UInt16 = 47130
 	public static let pairingCodeLifetime: TimeInterval = 600
 	public static let requestWindow: TimeInterval = 300
-	public static let maxDays = 14
+	public static let maxDays = 366
 
 	static func hkdf(_ input: SymmetricKey, salt: String, info: String) -> SymmetricKey {
 		HKDF<SHA256>.deriveKey(

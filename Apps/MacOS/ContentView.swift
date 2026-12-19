@@ -21,12 +21,16 @@ struct ContentView: View {
 				}
 				if let report = model.report {
 					summary(report)
+					if model.viewMode == .week, let week = model.weekReport {
+						weeklyChartCard(week, report: report)
+					}
 					if !report.devices.isEmpty { devicesSection(report) }
 					applicationsSection(report)
 					websitesSection(report)
 				}
 				syncSection
 				automationSection
+				retentionSection
 				sourcesSection
 			}
 			.padding(24)
@@ -215,16 +219,67 @@ struct ContentView: View {
 		}
 	}
 
+	private var viewModeBinding: Binding<UsagePeriod> {
+		Binding(get: { model.viewMode }, set: { mode in
+			Task { await model.setViewMode(mode) }
+		})
+	}
+
+	private func filteredAverageSeconds(active: Set<String>?) -> Double {
+		guard let week = model.weekReport else { return 0 }
+		return week.averageSeconds(selectedDeviceIDs: active, now: model.lastUpdated ?? Date())
+	}
+
 	private func summary(_ report: UsageReport) -> some View {
 		let active = activeDeviceIDs(in: report)
 		let seconds = filteredTotalSeconds(report, active: active)
 		let isEstimate = filteredTotalIsEstimate(report, active: active)
 		let filterLabel = filterDescription(report, active: active)
+		let isWeek = model.viewMode == .week && model.weekReport != nil
+		let earliest = model.earliestWeekStart ?? model.currentWeekStart
+		let divisor = UsageWeekCalendar.averageDivisor(weekStart: model.weekStart, now: model.lastUpdated ?? Date())
+		let filterText = filterLabel.map { "Showing \($0) — all applications" } ?? "All applications"
 		return HStack(alignment: .center, spacing: 24) {
-			VStack(alignment: .leading, spacing: 6) {
-				Text("Today")
-					.font(.headline)
-					.foregroundStyle(.secondary)
+			VStack(alignment: .leading, spacing: 8) {
+				HStack(spacing: 12) {
+					Text(isWeek ? "Week" : "Today")
+						.font(.headline)
+						.foregroundStyle(.secondary)
+					Picker("View", selection: viewModeBinding) {
+						Text("Day").tag(UsagePeriod.day)
+						Text("Week").tag(UsagePeriod.week)
+					}
+					.pickerStyle(.segmented)
+					.labelsHidden()
+					.frame(width: 132)
+				}
+				if isWeek {
+					HStack(spacing: 8) {
+						Button {
+							Task { await model.stepWeek(-1) }
+						} label: {
+							Image(systemName: "chevron.left")
+						}
+						.buttonStyle(.bordered)
+						.controlSize(.small)
+						.disabled(model.weekStart <= earliest)
+						.help("Previous week")
+						Text(UsageWeekCalendar.rangeLabel(startingAt: model.weekStart))
+							.font(.callout.weight(.semibold))
+							.monospacedDigit()
+							.frame(minWidth: 150)
+							.multilineTextAlignment(.center)
+						Button {
+							Task { await model.stepWeek(1) }
+						} label: {
+							Image(systemName: "chevron.right")
+						}
+						.buttonStyle(.bordered)
+						.controlSize(.small)
+						.disabled(model.weekStart >= model.currentWeekStart)
+						.help("Next week")
+					}
+				}
 				HStack(alignment: .firstTextBaseline, spacing: 8) {
 					Text(TimeSupport.formatDuration(seconds))
 						.font(.system(size: 44, weight: .bold, design: .rounded))
@@ -237,21 +292,76 @@ struct ContentView: View {
 							.background(.orange.opacity(0.2), in: Capsule())
 					}
 				}
-				Text((filterLabel.map { "Showing \($0) — all applications" } ?? "All applications") + " — since \(report.rangeStart.formatted(date: .omitted, time: .shortened))")
-					.font(.caption)
-					.foregroundStyle(.secondary)
+				if isWeek {
+					Text("\(filterText) — \(UsageWeekCalendar.rangeLabel(startingAt: model.weekStart))")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				} else {
+					Text("\(filterText) — since \(report.rangeStart.formatted(date: .omitted, time: .shortened))")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				}
 			}
 			Spacer()
-			VStack(alignment: .trailing, spacing: 4) {
-				Text(clickedDeviceIDs.isEmpty ? "Click a device to filter bars and totals. Hover a device for 2 seconds to preview it." : "Device filter active. Click selected devices to clear it.")
-					.font(.caption)
-					.foregroundStyle(.secondary)
-				Text("Share via Shortcuts, HTTP API, or MCP.")
-					.font(.caption)
-					.foregroundStyle(.secondary)
+			if isWeek {
+				VStack(alignment: .trailing, spacing: 4) {
+					Text("Daily average")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+					Text(TimeSupport.formatDuration(filteredAverageSeconds(active: active)))
+						.font(.title2.bold())
+						.monospacedDigit()
+					Text("Across \(divisor) day\(divisor == 1 ? "" : "s")")
+						.font(.caption2)
+						.foregroundStyle(.secondary)
+					Text(clickedDeviceIDs.isEmpty ? "Click a device to filter bars and totals. Hover a device for 2 seconds to preview it." : "Device filter active. Click selected devices to clear it.")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+						.frame(maxWidth: 230, alignment: .trailing)
+						.multilineTextAlignment(.trailing)
+				}
+			} else {
+				VStack(alignment: .trailing, spacing: 4) {
+					Text(clickedDeviceIDs.isEmpty ? "Click a device to filter bars and totals. Hover a device for 2 seconds to preview it." : "Device filter active. Click selected devices to clear it.")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+					Text("Share via Shortcuts, HTTP API, or MCP.")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				}
 			}
 		}
 		.padding(20)
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 14))
+	}
+
+	private func weeklyChartCard(_ week: UsageWeekReport, report: UsageReport) -> some View {
+		let active = activeDeviceIDs(in: report)
+		let selected = clickedDeviceIDs.isEmpty ? nil : clickedDeviceIDs
+		let preview = selected == nil ? hoverPreviewDeviceID : nil
+		let average = filteredAverageSeconds(active: active)
+		return VStack(alignment: .leading, spacing: 10) {
+			HStack(alignment: .firstTextBaseline) {
+				Text("Daily Usage")
+					.font(.title3.bold())
+				Spacer()
+				Text("Average \(TimeSupport.formatDuration(average))")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+			}
+			WeeklyUsageChart(
+				weekStart: week.weekStart,
+				days: week.days,
+				devices: report.devices,
+				selectedDeviceIDs: selected,
+				previewDeviceID: preview,
+				averageSeconds: average,
+				now: model.lastUpdated ?? Date(),
+				height: 190
+			)
+		}
+		.padding(16)
 		.frame(maxWidth: .infinity, alignment: .leading)
 		.background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 14))
 	}
@@ -506,6 +616,39 @@ struct ContentView: View {
 				Text("Example: if Check Screen Time (Time Limit 2 hours) is true, turn on a Focus mode.")
 					.font(.caption)
 					.foregroundStyle(.secondary)
+			}
+			.padding(14)
+			.frame(maxWidth: .infinity, alignment: .leading)
+			.background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 12))
+		}
+	}
+
+	private var retentionSection: some View {
+		VStack(alignment: .leading, spacing: 12) {
+			Text("History Retention")
+				.font(.title3.bold())
+			VStack(alignment: .leading, spacing: 8) {
+				HStack(alignment: .center, spacing: 12) {
+					Text("Keep history")
+						.font(.headline)
+					Spacer()
+					Picker("Keep history", selection: Binding(get: { model.retentionPolicy }, set: { policy in
+						Task { await model.setRetention(policy) }
+					})) {
+						ForEach(RetentionPolicy.allCases) { policy in
+							Text(policy.title).tag(policy)
+						}
+					}
+					.labelsHidden()
+					.frame(width: 160)
+				}
+				Text(model.retentionPolicy.detail)
+					.font(.caption)
+					.foregroundStyle(.secondary)
+				Text("Limits how far back Libre Screen Time reads Screen Time history and syncs it to iPhone. Changes sync to paired iPhones on their next refresh.")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+					.fixedSize(horizontal: false, vertical: true)
 			}
 			.padding(14)
 			.frame(maxWidth: .infinity, alignment: .leading)

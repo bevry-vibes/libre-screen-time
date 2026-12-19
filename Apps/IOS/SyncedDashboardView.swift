@@ -3,11 +3,12 @@ import LibreScreenTimeCore
 
 struct SyncedDashboardView: View {
 	let combined: SyncedMacStore.Combined
-	let report: UsageReport
 	@ObservedObject var sync: MacSyncController
+	let period: UsagePeriod
+	let weekStart: Date
 	@State private var selectedDeviceIDs: Set<String> = []
 
-	private var activeDeviceIDs: Set<String>? {
+	private func activeDeviceIDs(in report: UsageReport) -> Set<String>? {
 		let valid = selectedDeviceIDs.intersection(Set(report.devices.map(\.deviceID)))
 		return valid.isEmpty ? nil : valid
 	}
@@ -58,22 +59,59 @@ struct SyncedDashboardView: View {
 		}
 	}
 
+	private func makeDayReport(now: Date) -> UsageReport {
+		var start = Calendar.current.startOfDay(for: now)
+		if let cutoff = sync.retentionSetting.policy.cutoff(now: now), start < cutoff { start = cutoff }
+		return UsageAnalytics.report(
+			samples: combined.samples,
+			devices: combined.devices,
+			query: UsageQuery(start: start, end: max(now, start)),
+			notes: combined.notes,
+			generatedAt: combined.generatedAt
+		)
+	}
+
+	private func makeWeekReport(now: Date) -> UsageWeekReport {
+		let weekEnd = UsageWeekCalendar.weekEnd(startingAt: weekStart)
+		let end = min(weekEnd, max(now, weekStart))
+		var start = weekStart
+		if let cutoff = sync.retentionSetting.policy.cutoff(now: now), start < cutoff { start = cutoff }
+		let query = UsageQuery(start: start, end: max(end, weekStart))
+		return UsageAnalytics.weekReport(
+			samples: combined.samples,
+			devices: combined.devices,
+			query: query,
+			weekStart: weekStart,
+			notes: combined.notes,
+			generatedAt: combined.generatedAt
+		)
+	}
+
 	var body: some View {
-		let active = activeDeviceIDs
+		let now = Date()
+		let week: UsageWeekReport? = period == .week ? makeWeekReport(now: now) : nil
+		let report = week?.report ?? makeDayReport(now: now)
+		let active = activeDeviceIDs(in: report)
 		VStack(alignment: .leading, spacing: IOSDesign.sectionSpacing) {
-			summaryCard(active: active)
-			if !report.devices.isEmpty { devicesSection(active: active) }
-			applicationsSection(active: active)
-			websitesSection(active: active)
+			summaryCard(report: report, week: week, active: active, now: now)
+			if let week {
+				weeklyChartSection(week, report: report, active: active, now: now)
+			}
+			if !report.devices.isEmpty { devicesSection(report: report, active: active) }
+			applicationsSection(report: report, active: active)
+			websitesSection(report: report, active: active)
 		}
 	}
 
-	private func summaryCard(active: Set<String>?) -> some View {
+	private func summaryCard(report: UsageReport, week: UsageWeekReport?, active: Set<String>?, now: Date) -> some View {
 		let seconds = filteredTotalSeconds(report, active: active)
 		let isEstimate = filteredTotalIsEstimate(report, active: active)
 		let filterLabel = filterDescription(report, active: active)
 		let caption: String
-		if let filterLabel {
+		if let week {
+			let range = UsageWeekCalendar.rangeLabel(startingAt: week.weekStart)
+			caption = (filterLabel.map { "Showing \($0) — \(range)" } ?? "All applications — \(range)")
+		} else if let filterLabel {
 			caption = "Showing \(filterLabel) — all applications"
 		} else {
 			caption = "All applications — since \(report.rangeStart.formatted(date: .omitted, time: .shortened))"
@@ -95,6 +133,21 @@ struct SyncedDashboardView: View {
 						.minimumScaleFactor(0.65)
 					if isEstimate {
 						IOSBadge(text: "estimate", color: .orange)
+					}
+				}
+				if let week {
+					let divisor = max(1, UsageWeekCalendar.averageDivisor(weekStart: week.weekStart, now: now))
+					HStack(alignment: .firstTextBaseline, spacing: 6) {
+						Text("Daily average")
+							.font(.footnote)
+							.foregroundStyle(.secondary)
+						Text(IOSFormat.duration(week.averageSeconds(selectedDeviceIDs: active, now: now)))
+							.font(.footnote.weight(.semibold))
+							.monospacedDigit()
+						Text("across \(divisor) day\(divisor == 1 ? "" : "s")")
+							.font(.footnote)
+							.foregroundStyle(.secondary)
+						Spacer(minLength: 0)
 					}
 				}
 				Text(caption)
@@ -130,6 +183,26 @@ struct SyncedDashboardView: View {
 		}
 	}
 
+	private func weeklyChartSection(_ week: UsageWeekReport, report: UsageReport, active: Set<String>?, now: Date) -> some View {
+		let selected = selectedDeviceIDs.isEmpty ? nil : selectedDeviceIDs
+		let average = week.averageSeconds(selectedDeviceIDs: active, now: now)
+		return VStack(alignment: .leading, spacing: 10) {
+			IOSSectionTitle(title: "Daily Usage", detail: "Average \(IOSFormat.duration(average))")
+			IOSCard {
+				WeeklyUsageChart(
+					weekStart: week.weekStart,
+					days: week.days,
+					devices: report.devices,
+					selectedDeviceIDs: selected,
+					previewDeviceID: nil,
+					averageSeconds: average,
+					now: now,
+					height: 190
+				)
+			}
+		}
+	}
+
 	private var refreshButton: some View {
 		Button {
 			Task { _ = await sync.refreshAll() }
@@ -149,7 +222,7 @@ struct SyncedDashboardView: View {
 		.disabled(sync.isSyncing)
 	}
 
-	private func devicesSection(active: Set<String>?) -> some View {
+	private func devicesSection(report: UsageReport, active: Set<String>?) -> some View {
 		let detail = active == nil ? "Tap to filter" : "Filter active"
 		return VStack(alignment: .leading, spacing: 10) {
 			IOSSectionTitle(title: "Devices", detail: detail)
@@ -227,7 +300,7 @@ struct SyncedDashboardView: View {
 	}
 
 	@ViewBuilder
-	private func applicationsSection(active: Set<String>?) -> some View {
+	private func applicationsSection(report: UsageReport, active: Set<String>?) -> some View {
 		let displayed = displayedItems(report.applications, selectedDeviceIDs: active)
 		if !displayed.items.isEmpty {
 			VStack(alignment: .leading, spacing: 10) {
@@ -244,7 +317,7 @@ struct SyncedDashboardView: View {
 	}
 
 	@ViewBuilder
-	private func websitesSection(active: Set<String>?) -> some View {
+	private func websitesSection(report: UsageReport, active: Set<String>?) -> some View {
 		let displayed = displayedItems(report.websites, selectedDeviceIDs: active)
 		if !displayed.items.isEmpty {
 			VStack(alignment: .leading, spacing: 10) {

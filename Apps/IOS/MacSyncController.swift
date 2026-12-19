@@ -14,10 +14,15 @@ final class MacSyncController: ObservableObject {
 	@Published var isDiscovering = false
 	@Published var isSyncing = false
 	@Published var statusMessage: String?
+	@Published var retentionSetting: RetentionSetting
 
 	private let store = SyncedMacStore.shared
+	private let retentionStore = RetentionStore()
 
 	private init() {
+		let initial = retentionStore.setting()
+		self.retentionSetting = initial
+		store.pruneSnapshots(policy: initial.policy)
 		reload()
 	}
 
@@ -87,15 +92,22 @@ final class MacSyncController: ObservableObject {
 
 	private func pull(mac: PairedMac, transport: any SyncTransport) async throws -> SyncRefreshResult {
 		let client = SyncHTTPClient(transport: transport)
-		let payload = try await client.pull(macPublicKey: mac.macPublicKey, iphoneIdentity: store.identity(), days: 7, now: Date())
+		let payload = try await client.pull(macPublicKey: mac.macPublicKey, iphoneIdentity: store.identity(), days: 7, retention: retentionSetting, now: Date())
+		if let remote = payload.retention {
+			let applied = retentionStore.applySynced(remote)
+			if applied.setting != retentionSetting {
+				retentionSetting = applied.setting
+			}
+		}
 		let syncedAt = Date()
 		let snapshot = SyncedMacSnapshot(macPublicKey: mac.macPublicKey, macName: payload.macName, syncedAt: syncedAt, payload: payload)
 		store.upsertSnapshot(snapshot)
+		store.pruneSnapshots(policy: retentionSetting.policy)
 		reload()
 		return SyncRefreshResult(syncedMacs: 1, message: "Synced from \(payload.macName).", syncedAt: syncedAt)
 	}
 
-	func refreshAll() async -> SyncRefreshResult {
+	func refreshAll(notifyStatus: Bool = true) async -> SyncRefreshResult {
 		isSyncing = true
 		defer { isSyncing = false }
 		let macs = store.pairedMacs()
@@ -134,8 +146,28 @@ final class MacSyncController: ObservableObject {
 		} else {
 			message = errors.isEmpty ? "No Macs were synced." : errors.joined(separator: " ")
 		}
-		statusMessage = message
+		if notifyStatus {
+			statusMessage = message
+		} else if synced > 0 {
+			statusMessage = nil
+		}
 		return SyncRefreshResult(syncedMacs: synced, message: message, syncedAt: synced > 0 ? Date() : nil, errors: errors.isEmpty ? nil : errors)
+	}
+
+	func setRetention(_ policy: RetentionPolicy) {
+		guard policy != retentionSetting.policy else { return }
+		do {
+			let setting = try retentionStore.setPolicy(policy)
+			retentionSetting = setting
+		} catch {
+			statusMessage = "Could not save retention: \(error.localizedDescription)"
+			return
+		}
+		store.pruneSnapshots(policy: policy)
+		reload()
+		if !store.pairedMacs().isEmpty {
+			Task { _ = await refreshAll() }
+		}
 	}
 
 	func remove(_ mac: PairedMac) {

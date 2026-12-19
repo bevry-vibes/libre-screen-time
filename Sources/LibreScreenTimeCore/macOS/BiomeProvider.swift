@@ -337,6 +337,29 @@ public struct BiomeProvider: Sendable {
 		}
 	}
 
+	public func oldestDataDate() -> Date? {
+		let fileManager = FileManager.default
+		var oldest: Date?
+		func scan(_ directory: URL) {
+			guard let names = try? fileManager.contentsOfDirectory(atPath: directory.path) else { return }
+			for name in names {
+				guard let date = BiomeFiles.creation(of: name) else { continue }
+				if oldest == nil || date < oldest! { oldest = date }
+			}
+		}
+		scan(screenTimeLocalDirectory())
+		scan(inFocusLocalDirectory())
+		scan(webUsageLocalDirectory())
+		let remoteRoot = inFocusRemoteRoot()
+		if let devices = try? fileManager.contentsOfDirectory(at: remoteRoot, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) {
+			for device in devices {
+				guard (try? device.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { continue }
+				scan(device)
+			}
+		}
+		return oldest
+	}
+
 	public func deviceDirectory(now: Date = Date()) throws -> [DeviceInfo] {
 		let localName = Host.current().localizedName ?? ProcessInfo.processInfo.hostName
 		var devices: [DeviceInfo] = [DeviceInfo(id: DeviceInfo.localID, name: localName, model: "Mac", platform: "macOS", isLocal: true)]

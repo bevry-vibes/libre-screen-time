@@ -6,5 +6,6 @@ import SwiftUI
 struct LibreScreenTimeReportExtension: DeviceActivityReportExtension {
 	var body: some DeviceActivityReportScene {
 		TodayReportScene()
+		WeekReportScene()
 	}
 }

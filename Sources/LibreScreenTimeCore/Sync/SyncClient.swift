@@ -111,9 +111,9 @@ public struct SyncHTTPClient: Sendable {
 		return PairedMac(macPublicKey: pairResponse.macPublicKey, name: macName, pairedAt: Date(), manualAddress: manualAddress, lastSyncedAt: nil)
 	}
 
-	public func pull(macPublicKey: String, iphoneIdentity: SyncKeyPair, days: Int = 7, requestID: String = UUID().uuidString, now: Date = Date()) async throws -> SyncSnapshotPayload {
+	public func pull(macPublicKey: String, iphoneIdentity: SyncKeyPair, days: Int = 7, retention: RetentionSetting? = nil, requestID: String = UUID().uuidString, now: Date = Date()) async throws -> SyncSnapshotPayload {
 		let key = try SyncCrypto.sharedKey(localIdentity: iphoneIdentity, peerPublicKey: macPublicKey)
-		let plaintext = SyncPullPlaintext(requestID: requestID, timestamp: now.timeIntervalSince1970, days: max(1, min(days, SyncCrypto.maxDays)))
+		let plaintext = SyncPullPlaintext(requestID: requestID, timestamp: now.timeIntervalSince1970, days: max(1, min(days, SyncCrypto.maxDays)), retention: retention)
 		let plaintextData = try JSONCoding.encode(plaintext, pretty: false)
 		let sealed = try SyncCrypto.seal(plaintextData, key: key, aad: SyncCrypto.pullAAD(macPublicKey: macPublicKey, iphonePublicKey: iphoneIdentity.publicKey))
 		let pullRequest = SyncPullRequest(iphonePublicKey: iphoneIdentity.publicKey, sealed: sealed.sealed)

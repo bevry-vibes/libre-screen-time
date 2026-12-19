@@ -106,6 +106,16 @@ public struct KnowledgeCProvider: Sendable {
 		return domains
 	}
 
+	public func oldestUsageDate() throws -> Date? {
+		let snapshot = try SQLiteSnapshot(url: databaseURL)
+		var oldest: Double?
+		try snapshot.query("SELECT MIN(ZSTARTDATE) FROM ZOBJECT WHERE ZSTREAMNAME IN ('/app/usage', '/app/webUsage') AND ZSTARTDATE IS NOT NULL AND ZENDDATE > ZSTARTDATE") { row in
+			oldest = row.column(0).double
+		}
+		guard let oldest, oldest > 0 else { return nil }
+		return TimeSupport.date(coreData: oldest)
+	}
+
 	public func streamCount(_ streamName: String, in interval: DateInterval? = nil) throws -> Int {
 		let snapshot = try SQLiteSnapshot(url: databaseURL)
 		var count = 0

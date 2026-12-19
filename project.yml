@@ -32,6 +32,7 @@ targets:
         excludes:
           - Info.plist
       - path: Apps/Shared/DeviceVisualStyle.swift
+      - path: Apps/Shared/WeeklyUsageChart.swift
     dependencies:
       - package: LibreScreenTime
         product: LibreScreenTimeCore
@@ -75,6 +76,7 @@ targets:
       - path: Apps/IOS/Assets.xcassets
         buildPhase: resources
       - path: Apps/Shared/DeviceVisualStyle.swift
+      - path: Apps/Shared/WeeklyUsageChart.swift
       - path: Apps/Shared/ThresholdLadder.swift
     dependencies:
       - package: LibreScreenTime
@@ -139,6 +141,7 @@ targets:
             DeviceActivityReportExtension:
               ContextIdentifiers:
                 - LibreScreenTimeToday
+                - LibreScreenTimeWeek
         EXAppExtensionAttributes:
           EXExtensionPointIdentifier: com.apple.deviceactivityui.report-extension
     settings:

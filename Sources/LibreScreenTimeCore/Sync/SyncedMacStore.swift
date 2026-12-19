@@ -108,18 +108,26 @@ public final class SyncedMacStore: @unchecked Sendable {
 		public var generatedAt: Date
 	}
 
-	public func combinedSnapshot() -> Combined? {
+	public func combinedSnapshot(policy: RetentionPolicy = .unlimited, now: Date = Date(), calendar: Calendar = .current) -> Combined? {
 		lock.lock()
 		let snapshots = state.snapshots
 		lock.unlock()
 		guard !snapshots.isEmpty else { return nil }
+		let cutoff = policy.cutoff(now: now, calendar: calendar)
 		var samples: [UsageSample] = []
 		var devices: [DeviceInfo] = []
 		var sources: [SourceStatus] = []
 		var notes: [String] = []
 		var generatedAt = Date.distantPast
 		for snapshot in snapshots {
-			samples.append(contentsOf: snapshot.payload.snapshot.samples)
+			let retained = snapshot.payload.snapshot.samples.compactMap { sample -> UsageSample? in
+				guard let cutoff else { return sample }
+				var copy = sample
+				copy.start = max(sample.start, cutoff)
+				guard copy.end > copy.start else { return nil }
+				return copy
+			}
+			samples.append(contentsOf: retained)
 			for device in snapshot.payload.snapshot.devices where !devices.contains(where: { $0.id == device.id }) {
 				devices.append(device)
 			}
@@ -130,5 +138,28 @@ public final class SyncedMacStore: @unchecked Sendable {
 			if snapshot.syncedAt > generatedAt { generatedAt = snapshot.syncedAt }
 		}
 		return Combined(samples: samples, devices: devices, sources: sources, notes: notes, generatedAt: generatedAt)
+	}
+
+	@discardableResult
+	public func pruneSnapshots(policy: RetentionPolicy, now: Date = Date(), calendar: Calendar = .current) -> Bool {
+		lock.lock()
+		defer { lock.unlock() }
+		guard let cutoff = policy.cutoff(now: now, calendar: calendar) else { return false }
+		var changed = false
+		for index in state.snapshots.indices {
+			let samples = state.snapshots[index].payload.snapshot.samples
+			let retained = samples.compactMap { sample -> UsageSample? in
+				var copy = sample
+				copy.start = max(sample.start, cutoff)
+				guard copy.end > copy.start else { return nil }
+				return copy
+			}
+			if retained != samples {
+				state.snapshots[index].payload.snapshot.samples = retained
+				changed = true
+			}
+		}
+		if changed { writeLocked() }
+		return changed
 	}
 }

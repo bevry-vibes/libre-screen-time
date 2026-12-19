@@ -47,35 +47,49 @@ final class IOSUsageRuntime: UsageReporting, @unchecked Sendable {
 
 	func report(for query: UsageQuery) async throws -> UsageReport {
 		let device = Self.localDevice()
+		let now = Date()
+		let retention = RetentionStore()
+		let policy = retention.policy()
+		let effectiveQuery: UsageQuery
+		if let cutoff = policy.cutoff(now: now, calendar: .current) {
+			if query.end <= cutoff {
+				return UsageAnalytics.report(samples: [], devices: [], query: query, notes: ["No data is read before the \(policy.title) retention cutoff."], generatedAt: now)
+			}
+			var adjusted = query
+			if adjusted.start < cutoff { adjusted.start = cutoff }
+			effectiveQuery = adjusted
+		} else {
+			effectiveQuery = query
+		}
 		if Self.hasFamilyControlsEntitlement {
 			let status = await authorizationStatus()
-			if status == .approvedWithDataAccess, let report = try? await directReport(for: query, device: device) {
+			if status == .approvedWithDataAccess, let report = try? await directReport(for: effectiveQuery, device: device) {
 				return report
 			}
 			if status == .approved {
 				do {
-					return try estimateReport(for: query, device: device, status: status)
+					return try estimateReport(for: effectiveQuery, device: device, status: status)
 				} catch {
-					if let synced = syncedMacReport(for: query) { return synced }
+					if let synced = syncedMacReport(for: effectiveQuery, policy: policy, now: now) { return synced }
 					throw error
 				}
 			}
 		}
-		if let synced = syncedMacReport(for: query) {
+		if let synced = syncedMacReport(for: effectiveQuery, policy: policy, now: now) {
 			return synced
 		}
 		if !Self.hasFamilyControlsEntitlement {
 			throw LibreScreenTimeError.deviceAccessUnavailable("No Screen Time data is available. This sideload build has no Family Controls entitlement. Open the Mac Sync tab to pair with the Libre Screen Time Mac app and sync encrypted macOS Screen Time data, or sign with a paid Apple Developer Program team using scripts/build-ios.sh --family-controls.")
 		}
-		return try estimateReport(for: query, device: device, status: await authorizationStatus())
+		return try estimateReport(for: effectiveQuery, device: device, status: await authorizationStatus())
 	}
 
 	func refreshSync() async throws -> SyncRefreshResult {
 		await MacSyncController.shared.refreshAll()
 	}
 
-	private func syncedMacReport(for query: UsageQuery) -> UsageReport? {
-		guard let combined = SyncedMacStore.shared.combinedSnapshot() else { return nil }
+	private func syncedMacReport(for query: UsageQuery, policy: RetentionPolicy, now: Date) -> UsageReport? {
+		guard let combined = SyncedMacStore.shared.combinedSnapshot(policy: policy, now: now) else { return nil }
 		let source = SourceStatus(id: "mac.sync", path: SyncedMacStore.shared.url.path, available: true, readable: true, recordCount: combined.samples.count, note: "End-to-end encrypted snapshot synced from paired Macs.")
 		return UsageAnalytics.report(samples: combined.samples, devices: combined.devices, query: query, sources: [source] + combined.sources, notes: combined.notes, generatedAt: combined.generatedAt)
 	}
@@ -122,7 +136,7 @@ final class IOSUsageRuntime: UsageReporting, @unchecked Sendable {
 			}
 		}
 		var deviceSuggestions = [UsageSuggestion(id: device.id, name: device.name, detail: device.platform)]
-		if let combined = SyncedMacStore.shared.combinedSnapshot() {
+		if let combined = SyncedMacStore.shared.combinedSnapshot(policy: RetentionStore().policy()) {
 			for syncedDevice in combined.devices where !deviceSuggestions.contains(where: { $0.id == syncedDevice.id }) {
 				deviceSuggestions.append(UsageSuggestion(id: syncedDevice.id, name: syncedDevice.name, detail: syncedDevice.platform))
 			}
@@ -159,6 +173,7 @@ final class IOSUsageRuntime: UsageReporting, @unchecked Sendable {
 		guard Self.hasFamilyControlsEntitlement else { return }
 		let now = Date()
 		let query = UsageQuery.today(now: now)
+		if let cutoff = RetentionStore().policy().cutoff(now: now), query.end <= cutoff { return }
 		let device = Self.localDevice()
 		let status = await authorizationStatus()
 		if status == .approvedWithDataAccess, let report = try? await directReport(for: query, device: device) {
@@ -175,12 +190,15 @@ final class IOSUsageRuntime: UsageReporting, @unchecked Sendable {
 		let samples = try await fetchDirectSamples(in: interval, device: device)
 		let sources = [SourceStatus(id: "deviceactivity.dataAccess", path: "DeviceActivityData.activityData", available: true, readable: true, recordCount: samples.count, note: "Exact values from Family Controls data access.")]
 		let report = UsageAnalytics.report(samples: samples, devices: [device], query: query, sources: sources, notes: ["Exact values from iOS DeviceActivity data access."])
-		writeSnapshot(samples: samples, device: device, sources: sources, notes: [])
+		if query.start >= Calendar.current.startOfDay(for: Date()) {
+			writeSnapshot(samples: samples, device: device, sources: sources, notes: [])
+		}
 		return report
 	}
 
 	private func fetchDirectSamples(in interval: DateInterval, device: DeviceInfo) async throws -> [UsageSample] {
-		let filter = DeviceActivityFilter(segment: .hourly(during: interval))
+		let segment: DeviceActivityFilter.SegmentInterval = interval.duration > 2 * 86_400 ? .daily(during: interval) : .hourly(during: interval)
+		let filter = DeviceActivityFilter(segment: segment)
 		do {
 			return try await collectSamples(filter: filter, policy: .cached, device: device)
 		} catch {

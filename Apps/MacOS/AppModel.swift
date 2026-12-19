@@ -6,6 +6,12 @@ import LibreScreenTimeCore
 @MainActor
 final class AppModel: ObservableObject {
 	@Published var report: UsageReport?
+	@Published var todayReport: UsageReport?
+	@Published var weekReport: UsageWeekReport?
+	@Published var viewMode: UsagePeriod = .day
+	@Published var weekStart: Date = UsageWeekCalendar.weekStart(for: Date())
+	@Published var earliestWeekStart: Date?
+	@Published var retentionPolicy: RetentionPolicy = .unlimited
 	@Published var devices: [DeviceInfo] = []
 	@Published var sources: [SourceStatus] = []
 	@Published var folders: [PermissionFolder] = MacPermissions.folders()
@@ -34,7 +40,8 @@ final class AppModel: ObservableObject {
 	let syncPort = SyncCrypto.syncPort
 	let syncServiceName: String
 
-	private let service = MacUsageService()
+	private let service: MacUsageService
+	private let retentionStore: RetentionStore
 	private let syncService: MacSyncService
 	private var server: HTTPServer?
 	private var syncServer: HTTPServer?
@@ -48,19 +55,24 @@ final class AppModel: ObservableObject {
 		let savedServerEnabled = (UserDefaults.standard.object(forKey: "serverEnabled") as? Bool) ?? true
 		let savedSyncEnabled = (UserDefaults.standard.object(forKey: "syncEnabled") as? Bool) ?? true
 		let hostName = Host.current().localizedName ?? "Mac"
-		let usageService = MacUsageService()
+		let retentionStore = RetentionStore()
+		let service = MacUsageService(retention: retentionStore)
+		let usageService = MacUsageService(retention: retentionStore)
 		self.serverPort = savedPort
 		self.serverToken = savedToken
 		self.serverEnabled = savedServerEnabled
 		self.syncEnabled = savedSyncEnabled
 		self.syncServiceName = "Libre Screen Time - \(hostName)"
+		self.retentionStore = retentionStore
+		self.service = service
+		self.retentionPolicy = retentionStore.policy()
 		self.syncService = MacSyncService(
 			stateURL: LibreScreenTimePaths.applicationSupportDirectory().appendingPathComponent("sync-state.json"),
-			snapshotProvider: { days, macPublicKey in
+			retentionStore: retentionStore,
+			snapshotProvider: { retention, macPublicKey in
 				let current = Date()
 				let calendar = Calendar.current
-				let clampedDays = max(1, min(days, SyncCrypto.maxDays))
-				let start = calendar.startOfDay(for: calendar.date(byAdding: .day, value: -(clampedDays - 1), to: current) ?? current)
+				let start = retention.cutoff(now: current, calendar: calendar) ?? Date(timeIntervalSince1970: 0)
 				let collection = try usageService.collect(in: DateInterval(start: start, end: current))
 				let macDeviceID = "mac-" + String(macPublicKey.filter { $0.isLetter || $0.isNumber }.prefix(8))
 				let localName = Host.current().localizedName ?? "Mac"
@@ -80,13 +92,18 @@ final class AppModel: ObservableObject {
 					devices.insert(DeviceInfo(id: macDeviceID, name: localName, model: "Mac", platform: "macOS", isLocal: false), at: 0)
 				}
 				let snapshot = UsageSnapshotFile(generatedAt: current, samples: samples, devices: devices, sources: collection.sources, notes: collection.notes)
-				return SyncSnapshotPayload(generatedAt: current, macDeviceID: macDeviceID, macName: localName, snapshot: snapshot)
+				return SyncSnapshotPayload(generatedAt: current, macDeviceID: macDeviceID, macName: localName, snapshot: snapshot, retention: retentionStore.setting())
 			}
 		)
 		self.pairedPhones = syncService.phones()
 		syncService.setPairingRequestHandler { [weak self] in
 			Task { @MainActor in
 				self?.handleRemotePairingRequest()
+			}
+		}
+		syncService.setRetentionChangedHandler { [weak self] in
+			Task { @MainActor in
+				await self?.handleRemoteRetentionChange()
 			}
 		}
 	}
@@ -97,8 +114,12 @@ final class AppModel: ObservableObject {
 	}
 
 	var menuBarTitle: String {
-		guard let report else { return "Screen Time" }
-		return TimeSupport.formatDuration(report.totalSeconds) + (report.totalIsEstimate ? "~" : "")
+		guard let todayReport = todayReport ?? report else { return "Screen Time" }
+		return TimeSupport.formatDuration(todayReport.totalSeconds) + (todayReport.totalIsEstimate ? "~" : "")
+	}
+
+	var currentWeekStart: Date {
+		UsageWeekCalendar.weekStart(for: Date())
 	}
 
 	var missingRequiredFolders: [PermissionFolder] {
@@ -151,18 +172,43 @@ final class AppModel: ObservableObject {
 		folders = MacPermissions.folders()
 		do {
 			let now = Date()
-			let query = UsageQuery.today(now: now)
-			let report = try await service.report(for: query)
-			self.report = report
+			let latestPolicy = retentionStore.policy()
+			if latestPolicy != retentionPolicy {
+				retentionPolicy = latestPolicy
+				earliestWeekStart = nil
+			}
+			let todayQuery = UsageQuery.today(now: now)
+			let today = try await service.report(for: todayQuery)
+			self.todayReport = today
+			if viewMode == .week {
+				let currentWeek = UsageWeekCalendar.weekStart(for: now)
+				if earliestWeekStart == nil {
+					earliestWeekStart = UsageWeekCalendar.weekStart(for: service.oldestRetainedDay(now: now) ?? now)
+				}
+				let earliest = earliestWeekStart ?? currentWeek
+				var start = min(weekStart, currentWeek)
+				if start < earliest { start = earliest }
+				weekStart = start
+				let weekEnd = UsageWeekCalendar.weekEnd(startingAt: start)
+				let queryEnd = min(weekEnd, now)
+				let weekQuery = queryEnd > start ? UsageQuery(start: start, end: queryEnd) : UsageQuery(start: start, end: start)
+				let week = try await service.weekReport(for: weekQuery, weekStart: start)
+				self.weekReport = week
+				self.report = week.report
+			} else {
+				self.weekReport = nil
+				self.report = today
+			}
 			self.devices = try await service.devices()
 			self.sources = await service.status()
 			self.errorMessage = nil
 			self.lastUpdated = now
-			if let snapshot = try? service.makeSnapshot(in: DateInterval(start: query.start, end: query.end)) {
+			if let snapshot = try? service.makeSnapshot(in: DateInterval(start: todayQuery.start, end: todayQuery.end)) {
 				try? SnapshotStore.write(snapshot, to: LibreScreenTimePaths.defaultSnapshotURL())
 			}
 		} catch {
 			self.report = nil
+			self.weekReport = nil
 			self.errorMessage = error.localizedDescription
 			self.sources = await service.status()
 		}
@@ -172,6 +218,56 @@ final class AppModel: ObservableObject {
 		if needsPermissionSetup {
 			startPermissionPolling()
 		}
+	}
+
+	func setViewMode(_ mode: UsagePeriod) async {
+		guard viewMode != mode else { return }
+		viewMode = mode
+		if mode == .week {
+			earliestWeekStart = nil
+			weekStart = min(weekStart, currentWeekStart)
+		} else {
+			weekReport = nil
+		}
+		await refresh()
+	}
+
+	func stepWeek(_ delta: Int) async {
+		guard viewMode == .week else { return }
+		let calendar = Calendar.current
+		let candidate = calendar.date(byAdding: .day, value: delta * 7, to: weekStart) ?? weekStart
+		let currentWeek = currentWeekStart
+		let earliest = earliestWeekStart ?? currentWeek
+		guard candidate <= currentWeek, candidate >= earliest else { return }
+		weekStart = candidate
+		await refresh()
+	}
+
+	func setRetention(_ policy: RetentionPolicy) async {
+		do {
+			let setting = try retentionStore.setPolicy(policy)
+			retentionPolicy = setting.policy
+		} catch {
+			self.errorMessage = "Could not save retention: \(error.localizedDescription)"
+			return
+		}
+		earliestWeekStart = nil
+		if viewMode == .week {
+			weekStart = min(weekStart, currentWeekStart)
+		}
+		await refresh()
+	}
+
+	private func handleRemoteRetentionChange() async {
+		let latest = retentionStore.policy()
+		if latest != retentionPolicy {
+			retentionPolicy = latest
+			earliestWeekStart = nil
+		}
+		if viewMode == .week {
+			weekStart = min(weekStart, currentWeekStart)
+		}
+		await refresh()
 	}
 
 	private func startPermissionPolling() {

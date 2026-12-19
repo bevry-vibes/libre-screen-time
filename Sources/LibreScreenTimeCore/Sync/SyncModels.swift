@@ -57,11 +57,13 @@ public struct SyncPullPlaintext: Codable, Sendable, Equatable {
 	public var requestID: String
 	public var timestamp: Double
 	public var days: Int
+	public var retention: RetentionSetting?
 
-	public init(requestID: String, timestamp: Double, days: Int) {
+	public init(requestID: String, timestamp: Double, days: Int, retention: RetentionSetting? = nil) {
 		self.requestID = requestID
 		self.timestamp = timestamp
 		self.days = days
+		self.retention = retention
 	}
 }
 
@@ -71,13 +73,15 @@ public struct SyncSnapshotPayload: Codable, Sendable {
 	public var macDeviceID: String
 	public var macName: String
 	public var snapshot: UsageSnapshotFile
+	public var retention: RetentionSetting?
 
-	public init(protocolVersion: Int = SyncCrypto.protocolVersion, generatedAt: Date, macDeviceID: String, macName: String, snapshot: UsageSnapshotFile) {
+	public init(protocolVersion: Int = SyncCrypto.protocolVersion, generatedAt: Date, macDeviceID: String, macName: String, snapshot: UsageSnapshotFile, retention: RetentionSetting? = nil) {
 		self.protocolVersion = protocolVersion
 		self.generatedAt = generatedAt
 		self.macDeviceID = macDeviceID
 		self.macName = macName
 		self.snapshot = snapshot
+		self.retention = retention
 	}
 }
 
