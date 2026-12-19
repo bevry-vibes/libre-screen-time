@@ -942,3 +942,146 @@ why do these bottom two devices not have names, when we granted access to the wh
 ```
 
 for what it's worth the screentime tab in system preferences only reports these two devices
+
+---
+
+# response: Fixing Apple TV and iPhone Biome names
+
+``` json
+{ "agent": "opencode-deepseek-deepseekv41flash", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_28eda81b10011IkF1D47h6saWJ", "time": "2026-12-19T15:10:14.455Z" }
+```
+
+You do have access to the whole `~/Library/Biome` folder. The missing names are not a permission problem: Apple does not store them in `DevicePeer.name`.
+
+I checked `~/Library/Biome/sync/sync.db` directly:
+
+- All 5 `DevicePeer` rows have `name = ''` (empty string), including the local Mac.
+- `model` is not a hardware model. It is the OS build: `24C69` is iOS/iPadOS 27.3, `23L781` is tvOS 26.6.1, and `26C62` is macOS 27.3.
+- The app's platform mapping was wrong: platform `5` was treated as iOS and `2` as unknown. Apple's Biome enum is `1` iPad, `2` iPhone, `3`/`4` Mac, `5` Apple TV, `6` Watch, `7` HomePod, `8` Vision.
+
+So the two bottom devices were:
+
+| Device ID | What it actually is | Old label | New label |
+| --- | --- | --- | --- |
+| `96C9457C…` | iPhone, iOS 27.3 | Synced device 96C9457C / Device | Synced iPhone 96C9457C / iOS |
+| `BB66DDD8…` | Apple TV, tvOS 26.6.1 | Synced device BB66DDD8 / iOS | Synced Apple TV BB66DDD8 / tvOS |
+
+The Apple TV explains the System Settings device menu: Apple's Screen Time device picker only lists the Mac and iPhone, but the Apple TV usage is still in the synced Biome `App.InFocus` stream and contributes to the total (its apps are ABC iView, Amazon Alexa, and HeadBoard).
+
+I fixed the platform mapping and added platform-aware fallback names instead of `Synced device <prefix>`. Real names will still be used automatically if Apple ever populates `DevicePeer.name`. I did not scrape Find My names because that database has no mapping to the Screen Time device UUIDs and also contains other family members' devices.
+
+Verified locally with the rebuilt 0.3.3 app:
+
+```text
+balupton-mini [macOS]
+Synced Apple TV BB66DDD8 [tvOS]
+Synced iPhone 96C9457C [iOS]
+```
+
+- `swift test`: 32 tests in 6 suites pass.
+- `/v1/devices` reports the new names and platforms.
+- macOS and iPhone builds are installed at 0.3.3.
+- `v0.3.2` was already pushed and released successfully; its title is corrected to `v0.3.2 — Files & Folders and Mac Sync pairing fixes`.
+- `v0.3.3` is pushed with tag `v0.3.3`; CI and the release workflow are still running, so I have not yet verified its release assets.
+
+---
+
+# response: Release of v0.3.3
+
+``` json
+{ "agent": "opencode-deepseek-deepseekv41flash", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_28edcd091001BN4JW3OBGFov5g", "time": "2026-12-19T15:12:45.720Z" }
+```
+
+`v0.3.3` is now verified and published: https://github.com/bevry-vibes/libre-screen-time/releases/tag/v0.3.3
+
+- Release title: `v0.3.3 — Label synced devices by platform when Apple leaves names empty`
+- Not a draft or prerelease
+- Assets present: `libre-screen-time-macos-arm64.zip` and `.sha256`
+- CI on `main`, CI on `v0.3.3`, and the release workflow all succeeded
+- Installed Mac and iPhone builds are `0.3.3`
+
+The device fix is live locally:
+
+```text
+balupton-mini [macOS]
+Synced Apple TV BB66DDD8 [tvOS]
+Synced iPhone 96C9457C [iOS]
+```
+
+Apple leaves `DevicePeer.name` empty in `~/Library/Biome/sync/sync.db`, so the app now uses the corrected Biome platform codes and platform-aware fallback names instead of `Synced device <prefix>` and mislabeled platforms. `swift test` passes with 32 tests in 6 suites.
+
+---
+
+# prompt: iPhone app identification of device name
+
+``` json
+{ "harness": "opencode", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_28edcedf0001q0Seh6V2gVgXVh", "time": "2026-12-19T15:12:54.474Z" }
+```
+
+Can the iPhone app be able to identify its device name?
+
+---
+
+# response: iOS 27 UI device name limitations
+
+``` json
+{ "agent": "opencode-deepseek-deepseekv41flash", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_28edd34cc0014PE8fF7fUOi4sY", "time": "2026-12-19T15:13:11.378Z" }
+```
+
+Only partially. On iOS 27, `UIDevice.current.name` no longer returns the user-assigned name. Apple's UIKit header in the iOS 27.3 SDK says:
+
+> `name` — Synonym for model. Prior to iOS 16, user-assigned device name.
+
+The app already sends `UIDevice.current.name` when pairing (`MacSyncController.swift:74`), and on your iPhone that returned `"iPhone"` — visible in `~/Library/Application Support/LibreScreenTime/sync-state.json` as the paired phone name.
+
+Reading the real name such as “Ben’s iPhone SE 2022” requires Apple’s restricted entitlement:
+
+`com.apple.developer.device-information.user-assigned-device-name`
+
+That entitlement is not available to a free Personal Team sideload build, so with the current signing setup the iPhone app cannot read the user-assigned device name.
+
+The practical workaround is to add an editable device name in the iPhone app, stored in its app container and sent during pairing and sync. It would default to the generic `UIDevice.current.name` (`iPhone`), and you could set it to “Ben’s iPhone SE 2022” so the Mac’s paired-iPhone list and sync data show a friendly name. That would solve the paired-device name; it would not automatically rename the Biome `96C9457C` iPhone entry, because there is no reliable identifier linking the paired app key to that Biome device UUID.
+
+---
+
+# prompt: Renaming icons to labels
+
+``` json
+{ "harness": "opencode", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_28edeca74001JRSk40YRCNkZzz", "time": "2026-12-19T15:14:55.305Z" }
+```
+
+yeah, let me rename them, and make the icons vs labels aligned
+
+---
+
+# prompt: Australian app store colour scheme and time bar customization
+
+``` json
+{ "harness": "opencode", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_28ee2511d001MTr592W5MLQAab", "time": "2026-12-19T15:18:53.834Z" }
+```
+
+see if you can identify the names of these somehow, like right now, preload say the top 200 apps names vs identifiers for the australian app store or all app bundle ids that I have
+
+also, give each device its own random colour, then colour each app time bar in segments for each device colour, so instead of 100% of the spent time part being blue, instead say 50% of it is green for the iphone, then 50% is green for the mac - hovering over it should highlight that device in all the other bars (and dim the others) and also adapt the times on the right hand side to just that device's spend - with a tooltip indicating the device
+
+however, clicking a device up the top disables the hover filters, and instead locks the filter until it is unclicked - we can click multiple devices at once to see the combined totals of just those devices in the right time totals
+
+---
+
+# prompt: Renaming process using a cursor icon
+
+``` json
+{ "harness": "opencode", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_28ee374750017EJgdzAhuiE1fj", "time": "2026-12-19T15:20:08.103Z" }
+```
+
+renaming shouldn't need an icon, it should just be by a cursor icon change to the text cursor over the device name, which when clicked selects it all and makes it editable, and enter saves it, and escape cancels the rename
+
+---
+
+# prompt: Identifying Apple TV device model and ID
+
+``` json
+{ "harness": "opencode", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_28ee4dc6b0015SDbGjuWxDD9aM", "time": "2026-12-19T15:21:36.894Z" }
+```
+
+is it also possible to find out which apple tv user contributed to that screentime, as there is a lot of ABCiView, yet that is on a different apple tv that I use - today however, I did use an apple tv, but that was via the Plex app or the Plezy app, I forget - so perhaps my apple tv is not synced properly, and a different apple tv is - is it possible to get the device model id / gen identifier for the devices?
