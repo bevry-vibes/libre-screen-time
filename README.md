@@ -231,7 +231,7 @@ Read [DESIGN.md](DESIGN.md) before changing a data source or a usage rule.
 
 Libre Screen Time builds on local findings and open work from these projects:
 
-- Dorothy's `screentime` command for `knowledgeC.db` queries.
+- [Dorothy](https://dorothy.bevry.me)'s `screentime` command for `knowledgeC.db` queries.
 - [arraypress/swift-app-usage](https://github.com/arraypress/swift-app-usage) for the documented macOS 27 Biome SEGB and ScreenTime.AppUsage layout.
 - [Siddhu7007/screen-time-api-agent-skill](https://github.com/Siddhu7007/screen-time-api-agent-skill) for the Screen Time API evidence baseline.
 - [tomoyanakano/screentime-mcp-server](https://github.com/tomoyanakano/screentime-mcp-server), [adityapidaparti/tempo-cli](https://github.com/adityapidaparti/tempo-cli), and [0Itsuki0/SwiftUI_DeviceActivityReportDemo](https://github.com/0Itsuki0/SwiftUI_DeviceActivityReportDemo) for prior work on MCP, merged local sources, and report extensions.
