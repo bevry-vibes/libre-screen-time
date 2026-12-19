@@ -110,6 +110,26 @@ import Testing
 		#expect(abs((web?.deviceSeconds["phone-1"] ?? 0) - 600) < 0.001)
 	}
 
+	@Test func crossPlatformSafariMergesByCanonicalIdentifier() {
+		let samples = [
+			TestSupport.sample(id: "com.apple.Safari", name: "Safari", start: "2026-12-19T09:00:00Z", end: "2026-12-19T10:00:00Z"),
+			TestSupport.sample(id: "com.apple.mobilesafari", name: "Safari", start: "2026-12-19T09:00:00Z", end: "2026-12-19T09:30:00Z", device: "phone-1", deviceName: "Test iPhone"),
+		]
+		let start = TestSupport.date("2026-12-19T00:00:00Z")
+		let end = TestSupport.date("2026-12-20T00:00:00Z")
+		let report = UsageAnalytics.report(samples: samples, devices: devices, query: UsageQuery(start: start, end: end))
+		#expect(report.applications.count == 1)
+		let safari = report.applications.first
+		#expect(safari?.identifier == "com.apple.Safari")
+		#expect(safari?.name == "Safari")
+		#expect(abs((safari?.seconds ?? 0) - 5400) < 0.001)
+		#expect(abs((safari?.deviceSeconds["local"] ?? 0) - 3600) < 0.001)
+		#expect(abs((safari?.deviceSeconds["phone-1"] ?? 0) - 1800) < 0.001)
+		let filtered = UsageAnalytics.report(samples: samples, devices: devices, query: UsageQuery(start: start, end: end, applications: ["com.apple.Safari"]))
+		#expect(abs(filtered.totalSeconds - 5400) < 0.001)
+		#expect(filtered.applications.count == 1)
+	}
+
 	@Test func thresholdIsStrictlyGreaterThan() {
 		let samples = [
 			TestSupport.sample(id: "com.example.a", start: "2026-12-19T09:00:00Z", end: "2026-12-19T10:00:00Z"),
@@ -123,6 +143,27 @@ import Testing
 		let higher = UsageAnalytics.report(samples: samples, devices: devices, query: UsageQuery(start: start, end: end, thresholdSeconds: 3601))
 		#expect(higher.threshold?.exceeded == false)
 		#expect(higher.threshold?.certainty == "exact")
+	}
+
+	@Test func intentQueryUsesMultipleDevicesAndEntityConversion() {
+		let deviceEntities = [
+			ScreenTimeDeviceEntity(id: "local", name: "This Mac", platform: "macOS"),
+			ScreenTimeDeviceEntity(id: "phone-1", name: "Test iPhone", platform: "iOS"),
+		]
+		let appEntities = [ScreenTimeAppEntity(id: "com.apple.Safari", name: "Safari")]
+		let webEntities = [ScreenTimeWebsiteEntity(id: "github.com", name: "github.com")]
+		let query = ScreenTimeIntentSupport.todayQuery(devices: deviceEntities, applications: appEntities, websites: webEntities, includeSyncedDevices: true, now: TestSupport.date("2026-12-19T10:00:00Z"))
+		#expect(query.deviceIDs == ["local", "phone-1"])
+		#expect(query.applications == ["com.apple.Safari"])
+		#expect(query.websites == ["github.com"])
+		let suggestions = UsageSuggestions(
+			devices: [UsageSuggestion(id: "local", name: "This Mac", detail: "macOS")],
+			applications: [UsageSuggestion(id: "b", name: "Zeta"), UsageSuggestion(id: "a", name: "Alpha")],
+			websites: [UsageSuggestion(id: "z.com", name: "z.com"), UsageSuggestion(id: "a.com", name: "a.com")]
+		)
+		#expect(ScreenTimeIntentSupport.deviceEntities(from: suggestions).map(\.id) == ["local"])
+		#expect(ScreenTimeIntentSupport.appEntities(from: suggestions).map(\.name) == ["Alpha", "Zeta"])
+		#expect(ScreenTimeIntentSupport.websiteEntities(from: suggestions).map(\.id) == ["a.com", "z.com"])
 	}
 
 	@Test func estimatesAreMarked() {

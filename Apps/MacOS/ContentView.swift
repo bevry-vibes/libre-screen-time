@@ -253,6 +253,7 @@ struct ContentView: View {
 					EditableDeviceName(text: device.deviceName) { newName in
 						Task { await model.renameDevice(id: device.deviceID, to: newName) }
 					}
+					.fixedSize(horizontal: true, vertical: false)
 					Text(device.platform + (device.isEstimate ? " · estimate" : ""))
 						.font(.caption)
 						.foregroundStyle(.secondary)
@@ -635,8 +636,8 @@ private struct EditableDeviceName: NSViewRepresentable {
 		field.delegate = context.coordinator
 		field.stringValue = text
 		field.placeholderString = text
-		field.setContentHuggingPriority(.defaultHigh, for: .horizontal)
-		field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+		field.setContentHuggingPriority(.required, for: .horizontal)
+		field.setContentCompressionResistancePriority(.required, for: .horizontal)
 		field.setAccessibilityLabel("Device name")
 		return field
 	}

@@ -33,7 +33,7 @@ The repository has one Swift package and one XcodeGen project.
   - macOS providers: `BiomeProvider`, `KnowledgeCProvider`, `SQLiteSnapshot`, `MacUsageService`;
   - snapshot store and provider registry: `SnapshotStore`, `SnapshotReporting`, `LibreScreenTimeRuntime`;
   - servers: `HTTPRouter`, `HTTPServer`, `MCPHandler`, `MCPStdioServer`;
-  - App Intents: `CheckScreenTimeIntent`, `GetScreenTimeIntent`, `GetScreenTimeSummaryIntent`, plus entities and queries.
+  - App Intents: `GetDevicesIntent`, `GetApplicationsIntent`, `GetWebsitesIntent`, `CheckScreenTimeIntent`, `GetScreenTimeIntent`, `GetScreenTimeSummaryIntent`, plus entities and queries.
 - **libre-screen-time** (Swift package executable, macOS): the CLI, which also runs `serve` and `mcp`.
 - **Libre Screen Time.app** (macOS app target): SwiftUI menu-bar app and dashboard. It registers `MacUsageService` with `LibreScreenTimeRuntime` and bundles the CLI at `Contents/Helpers/libre-screen-time`. The App Shortcuts provider lives in the app target.
 - **Libre Screen Time.app** (iOS app target): SwiftUI app. It registers `IOSUsageRuntime` with `LibreScreenTimeRuntime`. It embeds the two extensions below. The App Shortcuts provider lives in the app target. Debug builds use empty sideload entitlements; Release builds add Family Controls and App Groups.
@@ -155,11 +155,11 @@ The free Personal Team build has no Family Controls entitlement. Mac Sync sends 
 
 ### App Intents
 
-- Intents live in the shared package. `LibreScreenTimeIntentsPackage` is declared for dynamic linkage.
+- Intents live in the shared package. `LibreScreenTimeIntentsPackage` is declared for dynamic linkage. `GetDevicesIntent`, `GetApplicationsIntent`, and `GetWebsitesIntent` return lists of the matching entities so Shortcuts can filter them and pass them into the `Devices`, `Applications`, and `Websites` inputs of the screen-time intents, which accept multiple devices.
 - Each app target declares its own `AppShortcutsProvider`. A static package library drops the provider from `extract.actionsdata`; the app-local provider fixes that.
-- Verified metadata in the built app contains: the three actions, the three entities and queries, and auto shortcuts with phrases.
+- Verified metadata in the built app contains: the seven actions, the three entities and queries, and auto shortcuts with phrases.
 - Intents run in the app process. The macOS app and iOS app register their provider in `init`. When no provider is registered, intents read the snapshot file.
-- Parameters: `Duration` time limit, optional device, optional application array, optional website array, and include-synced boolean.
+- Parameters: `Duration` time limit, optional device array, optional application array, optional website array, and include-synced boolean.
 
 ## Hard-won lessons and revisions
 

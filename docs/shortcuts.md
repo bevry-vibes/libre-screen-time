@@ -4,6 +4,18 @@ Libre Screen Time provides App Intents on macOS and iOS. Shortcuts, Siri, and th
 
 ## intents
 
+### Get Devices
+
+Get the device entities available for filtering Check Screen Time, Get Screen Time, and Get Screen Time Summary. Takes no parameters. Result: a list of device entities. Use a Shortcuts **Filter** or **Choose from List** action and pass the selection into the **Devices** input.
+
+### Get Applications
+
+Get the application entities available for filtering. Takes no parameters. Result: a list of application entities, sorted by name, combining installed Mac apps and apps from recent usage across the Mac and synced devices. Use a Shortcuts **Filter** or **Choose from List** action and pass the selection into the **Applications** input.
+
+### Get Websites
+
+Get the website entities available for filtering. Takes no parameters. Result: a list of website entities, sorted by domain. Use a Shortcuts **Filter** or **Choose from List** action and pass the selection into the **Websites** input.
+
 ### Check Screen Time
 
 Check whether Screen Time today is strictly more than a time limit.
@@ -13,7 +25,7 @@ Parameters:
 | parameter | type | default | meaning |
 | --- | --- | --- | --- |
 | Time Limit | duration | 2 hours | The limit. The check is true only when total Screen Time is greater than the limit. |
-| Device | device entity | empty | Limit to one device. Empty includes all included devices. |
+| Devices | device entities | empty | Limit to selected devices. Empty includes all included devices. |
 | Applications | application entities | empty | Limit to selected applications. Empty includes all applications. |
 | Websites | website entities | empty | Limit to selected websites. Empty applies no website filter. |
 | Include Synced Devices | boolean | true | Include synced devices on the same Apple Account. |
@@ -22,7 +34,7 @@ Result: a boolean. The dialog also states the total and the limit.
 
 ### Get Screen Time
 
-Get total Screen Time today in whole minutes. It accepts Device, Applications, Websites, and Include Synced Devices. Result: an integer number of minutes.
+Get total Screen Time today in whole minutes. It accepts Devices, Applications, Websites, and Include Synced Devices. Result: an integer number of minutes.
 
 ### Get Screen Time Summary
 
@@ -48,23 +60,30 @@ The app declares these App Shortcut phrases:
 
 1. Add **Check Screen Time**.
 2. Set **Time Limit** to 2 hours.
-3. Leave **Device**, **Applications**, and **Websites** empty to check all activity.
+3. Leave **Devices**, **Applications**, and **Websites** empty to check all activity.
 4. Add **If** and test whether **Check Screen Time** is true.
 5. In the true branch, add **Set Focus** or **Show Notification**.
 
+Dynamic filter example:
+
+1. Add **Get Applications**.
+2. Add **Filter** to keep names containing `Safari`.
+3. Add **Check Screen Time**, set **Time Limit** to 90 minutes, and set **Applications** to the filtered result.
+4. Add **If** and test whether the check is true.
+
 Filtered examples:
 
-- Check whether Safari passed 90 minutes: set **Applications** to Safari and **Time Limit** to 90 minutes.
+- Check whether Safari passed 90 minutes: set **Applications** to Safari and **Time Limit** to 90 minutes. Safari time from Mac and iPhone is merged into one application entry across devices.
 - Check whether GitHub passed 30 minutes: set **Websites** to `github.com` and **Time Limit** to 30 minutes.
-- Check only the iPhone: set **Device** to the iPhone device entity.
+- Check only the iPhone: add **Get Devices**, filter or choose the iPhone, and pass it into **Devices**.
 
 ## entities
 
-- **Device**: this Mac, this iPhone, and synced device entities.
-- **Application**: installed applications and applications found in recent usage. The entity id is the bundle identifier.
+- **Device**: this Mac, this iPhone, and synced device entities. Aliases set in the dashboard are used as display names.
+- **Application**: installed applications and applications found in recent usage across the Mac and synced devices. Cross-platform Apple apps share a canonical entity id, such as `com.apple.Safari` for Mac and iPhone Safari.
 - **Website**: domains from recent website usage. The entity id is the domain.
 
-Entity suggestions come from the active provider. On macOS they include installed applications and recent website domains. On iOS with Data Access they include installed applications and visited web domains from FamilyActivityData.
+Entity suggestions come from the active provider. On macOS they include installed applications, recent application usage across synced devices, and recent website domains. On iOS with Data Access they include installed applications and visited web domains from FamilyActivityData.
 
 ## behavior by platform
 

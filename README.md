@@ -67,22 +67,27 @@ The login agent opens the app at login with `open -g`. The app starts the HTTP A
 
 ## Apple Shortcuts intents
 
-Libre Screen Time provides three App Intents for Shortcuts and Siri on macOS and iOS:
+Libre Screen Time provides App Intents for Shortcuts and Siri on macOS and iOS:
 
 | intent | result | use |
 | --- | --- | --- |
+| Get Devices | device entities | List devices to filter and pass into Check/Get Screen Time |
+| Get Applications | application entities | List applications to filter and pass into Check/Get Screen Time |
+| Get Websites | website entities | List websites to filter and pass into Check/Get Screen Time |
 | Check Screen Time | boolean | Check whether Screen Time today is more than a time limit |
 | Get Screen Time | integer minutes | Get the total for today in minutes |
 | Get Screen Time Summary | text | Get a readable summary of today |
 | Refresh Screen Time Sync | text | Pull the latest encrypted snapshot from paired Macs on iPhone, or refresh the local snapshot on Mac |
 
-Each intent accepts these filters:
+The filter intents accept these filters:
 
 - **Time Limit** (Check only): a duration such as 2 hours or 90 minutes. The check is strictly greater than the limit.
-- **Device**: one device, or empty for all devices.
+- **Devices**: selected devices, or empty for all devices.
 - **Applications**: selected applications, or empty for all applications.
 - **Websites**: selected websites or domains, or empty for no website filter.
 - **Include Synced Devices**: include usage synced from other devices on the same Apple Account.
+
+Use **Get Devices**, **Get Applications**, or **Get Websites**, apply a Shortcuts **Filter** or **Choose from List**, and pass the result into the matching **Devices**, **Applications**, or **Websites** input of Check Screen Time, Get Screen Time, or Get Screen Time Summary.
 
 Example Shortcut:
 

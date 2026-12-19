@@ -27,6 +27,21 @@ public enum UsageAnalytics {
 		return false
 	}
 
+	public static func canonicalApplicationIdentifier(_ identifier: String) -> String {
+		switch identifier {
+		case "com.apple.mobilesafari": return "com.apple.Safari"
+		case "com.apple.mobilemail": return "com.apple.mail"
+		case "com.apple.mobilesms": return "com.apple.MobileSMS"
+		case "com.apple.mobilecal": return "com.apple.iCal"
+		case "com.apple.mobilenotes": return "com.apple.Notes"
+		case "com.apple.mobileslideshow": return "com.apple.Photos"
+		case "com.apple.mobileaddressbook", "com.apple.MobileAddressBook": return "com.apple.AddressBook"
+		case "com.apple.mobileipod", "com.apple.tv": return "com.apple.TV"
+		case "com.apple.mobiletimer": return "com.apple.clock"
+		default: return identifier
+		}
+	}
+
 	public static func application(identifier: String, name: String?, matchesFilter filter: String) -> Bool {
 		let target = filter.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
 		guard !target.isEmpty else { return false }
@@ -67,7 +82,10 @@ public enum UsageAnalytics {
 		}
 
 		func appMatches(_ sample: UsageSample) -> Bool {
-			appFilters.contains { application(identifier: sample.identifier, name: sample.name, matchesFilter: $0) }
+			let canonical = Self.canonicalApplicationIdentifier(sample.identifier)
+			return appFilters.contains {
+				application(identifier: canonical, name: sample.name, matchesFilter: $0) || application(identifier: sample.identifier, name: sample.name, matchesFilter: $0)
+			}
 		}
 
 		func webMatches(_ sample: UsageSample) -> Bool {
@@ -76,7 +94,8 @@ public enum UsageAnalytics {
 
 		func browserIsSelectedApp(_ sample: UsageSample) -> Bool {
 			guard let browser = sample.browserID?.lowercased() else { return false }
-			return lowerAppFilters.contains(browser)
+			let canonical = Self.canonicalApplicationIdentifier(browser).lowercased()
+			return lowerAppFilters.contains(browser) || lowerAppFilters.contains(canonical)
 		}
 
 		func totalSelects(_ sample: UsageSample) -> Bool {
@@ -115,14 +134,15 @@ public enum UsageAnalytics {
 			case .application:
 				let includeApp = (appFilters.isEmpty && webFilters.isEmpty) || (!appFilters.isEmpty && appMatches(sample))
 				if includeApp {
-					let displayName = sample.name ?? sample.identifier
-					var entry = appTotals[sample.identifier] ?? (name: displayName, category: sample.category, seconds: 0, estimate: false, deviceSeconds: [:])
-					if entry.name == sample.identifier, let name = sample.name, !name.isEmpty { entry.name = name }
+					let canonical = Self.canonicalApplicationIdentifier(sample.identifier)
+					let displayName = sample.name ?? canonical
+					var entry = appTotals[canonical] ?? (name: displayName, category: sample.category, seconds: 0, estimate: false, deviceSeconds: [:])
+					if entry.name == canonical, let name = sample.name, !name.isEmpty { entry.name = name }
 					if entry.category == nil, let category = sample.category { entry.category = category }
 					entry.seconds += seconds
 					entry.estimate = entry.estimate || sample.isEstimate
 					entry.deviceSeconds[sample.deviceID, default: 0] += seconds
-					appTotals[sample.identifier] = entry
+					appTotals[canonical] = entry
 				}
 			case .website:
 				let includeWebsite = (webFilters.isEmpty || webMatches(sample)) && !(!appFilters.isEmpty && !webFilters.isEmpty && browserIsSelectedApp(sample))

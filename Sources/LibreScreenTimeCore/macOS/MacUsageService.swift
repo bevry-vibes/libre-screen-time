@@ -358,13 +358,16 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 
 	public func suggestions() async -> UsageSuggestions {
 		let current = now()
-		let deviceList = (try? biome.deviceDirectory(now: current)) ?? []
+		let deviceList = applyingAliases(to: (try? biome.deviceDirectory(now: current)) ?? [])
 		var apps = installedApplications()
-		let knownIDs = Set(apps.map(\.id))
+		var knownIDs = Set(apps.map { UsageAnalytics.canonicalApplicationIdentifier($0.id) })
 		let week = DateInterval(start: current.addingTimeInterval(-7 * 86_400), end: current)
-		if let collection = try? collect(in: week, readingRemoteDevices: false) {
-			for sample in collection.samples where sample.kind == .application && !knownIDs.contains(sample.identifier) && !BiomeProvider.pseudoBundleIDs.contains(sample.identifier) {
-				apps.append(UsageSuggestion(id: sample.identifier, name: sample.name ?? sample.identifier))
+		if let collection = try? collect(in: week, readingRemoteDevices: true) {
+			for sample in collection.samples where sample.kind == .application && !BiomeProvider.pseudoBundleIDs.contains(sample.identifier) {
+				let canonical = UsageAnalytics.canonicalApplicationIdentifier(sample.identifier)
+				guard !knownIDs.contains(canonical) else { continue }
+				knownIDs.insert(canonical)
+				apps.append(UsageSuggestion(id: canonical, name: sample.name ?? canonical))
 			}
 		}
 		let month = DateInterval(start: current.addingTimeInterval(-30 * 86_400), end: current)

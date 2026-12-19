@@ -9,12 +9,12 @@ public struct ScreenTimeIntentError: LocalizedError, CustomLocalizedStringResour
 }
 
 public enum ScreenTimeIntentSupport {
-	public static func todayQuery(device: ScreenTimeDeviceEntity?, applications: [ScreenTimeAppEntity]?, websites: [ScreenTimeWebsiteEntity]?, includeSyncedDevices: Bool, thresholdSeconds: Double? = nil, now: Date = Date()) -> UsageQuery {
+	public static func todayQuery(devices: [ScreenTimeDeviceEntity]?, applications: [ScreenTimeAppEntity]?, websites: [ScreenTimeWebsiteEntity]?, includeSyncedDevices: Bool, thresholdSeconds: Double? = nil, now: Date = Date()) -> UsageQuery {
 		let start = Calendar.current.startOfDay(for: now)
 		return UsageQuery(
 			start: start,
 			end: max(now, start),
-			deviceIDs: device.map { [$0.id] } ?? [],
+			deviceIDs: devices?.map(\.id) ?? [],
 			applications: applications?.map(\.id) ?? [],
 			websites: websites?.map(\.id) ?? [],
 			includeSyncedDevices: includeSyncedDevices,
@@ -26,6 +26,20 @@ public enum ScreenTimeIntentSupport {
 		let components = duration.components
 		return Double(components.seconds) + Double(components.attoseconds) / 1e18
 	}
+
+	public static func deviceEntities(from suggestions: UsageSuggestions) -> [ScreenTimeDeviceEntity] {
+		suggestions.devices.map { ScreenTimeDeviceEntity(id: $0.id, name: $0.name, platform: $0.detail) }
+	}
+
+	public static func appEntities(from suggestions: UsageSuggestions) -> [ScreenTimeAppEntity] {
+		suggestions.applications.map { ScreenTimeAppEntity(id: $0.id, name: $0.name) }
+			.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+	}
+
+	public static func websiteEntities(from suggestions: UsageSuggestions) -> [ScreenTimeWebsiteEntity] {
+		suggestions.websites.map { ScreenTimeWebsiteEntity(id: $0.id, name: $0.name) }
+			.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+	}
 }
 
 public struct CheckScreenTimeIntent: AppIntent {
@@ -36,8 +50,8 @@ public struct CheckScreenTimeIntent: AppIntent {
 	@Parameter(title: "Time Limit", description: "The time limit to compare today's Screen Time against.", default: Duration.seconds(7200), defaultUnit: .minutes)
 	public var threshold: Duration
 
-	@Parameter(title: "Device", description: "Limit the check to one device. Leave empty to include all devices.")
-	public var device: ScreenTimeDeviceEntity?
+	@Parameter(title: "Devices", description: "Limit the check to selected devices. Leave empty to include all devices.")
+	public var devices: [ScreenTimeDeviceEntity]?
 
 	@Parameter(title: "Applications", description: "Limit the check to selected applications. Leave empty for all applications.")
 	public var applications: [ScreenTimeAppEntity]?
@@ -52,7 +66,7 @@ public struct CheckScreenTimeIntent: AppIntent {
 
 	public func perform() async throws -> some IntentResult & ReturnsValue<Bool> & ProvidesDialog {
 		let thresholdSeconds = ScreenTimeIntentSupport.seconds(from: threshold)
-		let query = ScreenTimeIntentSupport.todayQuery(device: device, applications: applications, websites: websites, includeSyncedDevices: includeSyncedDevices, thresholdSeconds: thresholdSeconds)
+		let query = ScreenTimeIntentSupport.todayQuery(devices: devices, applications: applications, websites: websites, includeSyncedDevices: includeSyncedDevices, thresholdSeconds: thresholdSeconds)
 		let report: UsageReport
 		do {
 			report = try await LibreScreenTimeRuntime.shared.current.report(for: query)
@@ -79,8 +93,8 @@ public struct GetScreenTimeIntent: AppIntent {
 	public static let description = IntentDescription("Get total Screen Time today in minutes, with optional filters for device, application, and website.")
 	public static let openAppWhenRun: Bool = false
 
-	@Parameter(title: "Device", description: "Limit the result to one device. Leave empty to include all devices.")
-	public var device: ScreenTimeDeviceEntity?
+	@Parameter(title: "Devices", description: "Limit the result to selected devices. Leave empty to include all devices.")
+	public var devices: [ScreenTimeDeviceEntity]?
 
 	@Parameter(title: "Applications", description: "Limit the result to selected applications. Leave empty for all applications.")
 	public var applications: [ScreenTimeAppEntity]?
@@ -94,7 +108,7 @@ public struct GetScreenTimeIntent: AppIntent {
 	public init() {}
 
 	public func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
-		let query = ScreenTimeIntentSupport.todayQuery(device: device, applications: applications, websites: websites, includeSyncedDevices: includeSyncedDevices)
+		let query = ScreenTimeIntentSupport.todayQuery(devices: devices, applications: applications, websites: websites, includeSyncedDevices: includeSyncedDevices)
 		let report: UsageReport
 		do {
 			report = try await LibreScreenTimeRuntime.shared.current.report(for: query)
@@ -113,8 +127,8 @@ public struct GetScreenTimeSummaryIntent: AppIntent {
 	public static let description = IntentDescription("Get a readable summary of Screen Time today, with optional filters for device, application, and website.")
 	public static let openAppWhenRun: Bool = false
 
-	@Parameter(title: "Device", description: "Limit the summary to one device. Leave empty to include all devices.")
-	public var device: ScreenTimeDeviceEntity?
+	@Parameter(title: "Devices", description: "Limit the summary to selected devices. Leave empty to include all devices.")
+	public var devices: [ScreenTimeDeviceEntity]?
 
 	@Parameter(title: "Applications", description: "Limit the summary to selected applications. Leave empty for all applications.")
 	public var applications: [ScreenTimeAppEntity]?
@@ -128,7 +142,7 @@ public struct GetScreenTimeSummaryIntent: AppIntent {
 	public init() {}
 
 	public func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
-		let query = ScreenTimeIntentSupport.todayQuery(device: device, applications: applications, websites: websites, includeSyncedDevices: includeSyncedDevices)
+		let query = ScreenTimeIntentSupport.todayQuery(devices: devices, applications: applications, websites: websites, includeSyncedDevices: includeSyncedDevices)
 		let report: UsageReport
 		do {
 			report = try await LibreScreenTimeRuntime.shared.current.report(for: query)
