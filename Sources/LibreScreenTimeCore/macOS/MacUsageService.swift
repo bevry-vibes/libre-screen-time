@@ -403,13 +403,18 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 		} else {
 			rawEarliest = todayStart
 		}
-		let earliestDay = min(calendar.startOfDay(for: rawEarliest), todayStart)
-		let earliestMonth = UsageCalendar.monthStart(for: earliestDay, calendar: calendar)
+		let metadataEarliestDay = min(calendar.startOfDay(for: rawEarliest), todayStart)
+		let metadataEarliestMonth = UsageCalendar.monthStart(for: metadataEarliestDay, calendar: calendar)
 		let latestMonth = UsageCalendar.monthStart(for: currentTime, calendar: calendar)
+		let metadataWeeks = UsageCalendar.timelineWeeks(from: metadataEarliestMonth, through: latestMonth, calendar: calendar)
+		let metadataStart = metadataWeeks.first?.weekStart ?? metadataEarliestMonth
+		let calendarEnd = metadataWeeks.last.map { UsageWeekCalendar.weekEnd(startingAt: $0.weekStart, calendar: calendar) } ?? UsageWeekCalendar.weekEnd(startingAt: latestMonth, calendar: calendar)
+		let collection = try collect(in: DateInterval(start: metadataStart, end: calendarEnd), readingRemoteDevices: true)
+		let actualEarliestDay = collection.samples.map(\.start).min().map { calendar.startOfDay(for: $0) } ?? todayStart
+		let earliestDay = min(actualEarliestDay, todayStart)
+		let earliestMonth = UsageCalendar.monthStart(for: earliestDay, calendar: calendar)
 		let weeks = UsageCalendar.timelineWeeks(from: earliestMonth, through: latestMonth, calendar: calendar)
 		let calendarStart = weeks.first?.weekStart ?? earliestMonth
-		let calendarEnd = weeks.last.map { UsageWeekCalendar.weekEnd(startingAt: $0.weekStart, calendar: calendar) } ?? UsageWeekCalendar.weekEnd(startingAt: latestMonth, calendar: calendar)
-		let collection = try collect(in: DateInterval(start: calendarStart, end: calendarEnd), readingRemoteDevices: true)
 		let query = UsageQuery(start: calendarStart, end: max(currentTime, calendarStart))
 		return UsageAnalytics.calendarTimeline(
 			samples: collection.samples,

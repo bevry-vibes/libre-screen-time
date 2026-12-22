@@ -321,6 +321,12 @@ final class SyncedUsageModel: ObservableObject {
 		updateSelectionReport()
 	}
 
+	func selectMonth(_ month: Date) {
+		let target = clampedMonth(month)
+		if case .month = selection, target == monthStart, monthReport != nil { return }
+		applyMonthSelection(target)
+	}
+
 	func selectVisibleMonth(_ visibleMonth: Date) {
 		guard case .month = selection else { return }
 		let target = clampedMonth(visibleMonth)

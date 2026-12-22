@@ -8,24 +8,33 @@ struct UsageCalendarMonthLabel: View {
 	let fontSize: CGFloat
 	let isActive: Bool
 	let calendar: Calendar
+	let onSelect: () -> Void
 
 	var body: some View {
 		let name = UsageCalendar.monthName(startingAt: monthStart, calendar: calendar).uppercased()
-		VStack(spacing: 0) {
-			ForEach(Array(name.enumerated()), id: \.offset) { _, letter in
-				Text(String(letter))
-					.font(.system(size: fontSize, weight: .bold, design: .rounded))
-					.foregroundStyle(isActive ? Color.primary : Color.secondary)
+		let label = UsageCalendar.monthLabel(startingAt: monthStart, calendar: calendar)
+		Button(action: onSelect) {
+			VStack(spacing: 0) {
+				ForEach(Array(name.enumerated()), id: \.offset) { _, letter in
+					Text(String(letter))
+						.font(.system(size: fontSize, weight: .bold, design: .rounded))
+						.foregroundStyle(isActive ? Color.primary : Color.secondary)
+				}
 			}
+			.frame(width: width, height: height)
+			.contentShape(Rectangle())
 		}
-		.frame(width: width, height: height)
+		.buttonStyle(.plain)
+		.focusEffectDisabled()
 		.overlay {
 			if isActive {
 				RoundedRectangle(cornerRadius: 8, style: .continuous)
 					.strokeBorder(Color.accentColor, lineWidth: 2)
+					.allowsHitTesting(false)
 			}
 		}
 		.accessibilityElement(children: .ignore)
-		.accessibilityLabel(UsageCalendar.monthLabel(startingAt: monthStart, calendar: calendar))
+		.accessibilityLabel(label)
+		.accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
 	}
 }

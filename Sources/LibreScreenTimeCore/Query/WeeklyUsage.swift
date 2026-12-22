@@ -291,6 +291,10 @@ public struct UsageCalendarTimeline: Codable, Sendable, Hashable {
 	public var earliestMonthStart: Date? { months.first?.monthStart }
 	public var latestMonthStart: Date? { months.last?.monthStart }
 
+	public var firstUsageDay: Date? {
+		days.first { $0.seconds > 0 || !$0.deviceSeconds.isEmpty }?.date
+	}
+
 	public init(months: [UsageCalendarTimelineMonth], weeks: [UsageCalendarWeekRow], days: [UsageDayBucket]) {
 		self.months = months
 		self.weeks = weeks

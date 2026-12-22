@@ -134,6 +134,10 @@ import Testing
 		#expect(abs(unlimited.totalSeconds - 5700) < 0.001)
 		#expect(abs((unlimited.applications.first { $0.identifier == "com.example.old" }?.seconds ?? 0) - 3600) < 0.001)
 		#expect(service.oldestRetainedDay(now: now) == TestSupport.date("2026-12-10T09:00:00Z"))
+		let timeline = try await service.calendarTimeline(now: now)
+		#expect(timeline.months.map(\.monthStart) == [UsageCalendar.monthStart(for: now)])
+		#expect(timeline.firstUsageDay == Calendar.current.startOfDay(for: TestSupport.date("2026-12-10T09:00:00Z")))
+		#expect(abs((timeline.day(for: TestSupport.date("2026-12-19T12:00:00Z"))?.seconds ?? 0) - 900) < 0.001)
 	}
 	@Test func calendarTimelineSharesBoundaryWeeksAndPicksMajorityVisibleMonth() throws {
 		var calendar = Calendar(identifier: .gregorian)
@@ -194,6 +198,7 @@ import Testing
 		#expect(timeline.days.count == 63)
 		#expect(timeline.days.first?.date == nov)
 		#expect(timeline.days.last?.date == TestSupport.date("2027-01-02T00:00:00Z"))
+		#expect(timeline.firstUsageDay == TestSupport.date("2026-11-30T00:00:00Z"))
 		#expect(abs((timeline.day(for: TestSupport.date("2026-11-30T12:00:00Z"), calendar: calendar)?.seconds ?? 0) - 3600) < 0.001)
 		#expect(abs((timeline.day(for: TestSupport.date("2026-12-15T12:00:00Z"), calendar: calendar)?.seconds ?? 0) - 5400) < 0.001)
 		#expect(timeline.weeks(forMonthStartingAt: nov, calendar: calendar).count == 5)

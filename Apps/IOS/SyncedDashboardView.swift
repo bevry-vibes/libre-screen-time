@@ -117,6 +117,7 @@ struct SyncedDashboardView: View {
 						now: Date(),
 						onSelectDay: { model.selectDay($0) },
 						onSelectWeek: { weekStart, visibleMonth in model.selectWeek(weekStart, visibleMonth: visibleMonth) },
+						onSelectMonth: { model.selectMonth($0) },
 						onVisibleMonthChange: { model.selectVisibleMonth($0) },
 						onToday: { model.goToToday() }
 					)

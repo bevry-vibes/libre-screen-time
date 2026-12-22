@@ -282,22 +282,10 @@ final class AppModel: ObservableObject {
 			todayReport = today
 
 			let latestMonth = UsageCalendar.monthStart(for: now, calendar: calendar)
-			latestMonthStart = latestMonth
-			let cutoff = policy.cutoff(now: now, calendar: calendar)
-			let oldest = service.oldestRetainedDay(now: now)
-			let rawEarliest: Date
-			if let oldest {
-				rawEarliest = cutoff.map { max(oldest, $0) } ?? oldest
-			} else if let cutoff {
-				rawEarliest = cutoff
-			} else {
-				rawEarliest = todayStart
-			}
-			let earliest = min(calendar.startOfDay(for: rawEarliest), todayStart)
-			let earliestMonth = UsageCalendar.monthStart(for: earliest, calendar: calendar)
 			let timeline = try await service.calendarTimeline(now: now)
+			let earliest = min(calendar.startOfDay(for: timeline.firstUsageDay ?? now), todayStart)
 			earliestDay = earliest
-			earliestMonthStart = timeline.earliestMonthStart ?? earliestMonth
+			earliestMonthStart = timeline.earliestMonthStart ?? UsageCalendar.monthStart(for: earliest, calendar: calendar)
 			latestMonthStart = timeline.latestMonthStart ?? latestMonth
 			calendarTimeline = timeline
 			monthReports.removeAll()
@@ -438,6 +426,18 @@ final class AppModel: ObservableObject {
 		}
 		calendarMonthStart = targetMonth
 		selection = .week(ws)
+		await updateSelectedReport()
+	}
+
+	func selectMonth(_ month: Date) async {
+		guard calendarTimeline != nil else {
+			await refresh()
+			return
+		}
+		let target = clampedMonth(month)
+		if case .month = selection, target == calendarMonthStart, monthReport != nil { return }
+		calendarMonthStart = target
+		selection = .month
 		await updateSelectedReport()
 	}
 

@@ -9,6 +9,7 @@ struct MacUsageCalendarView: View {
 	let now: Date
 	let onSelectDay: (Date) -> Void
 	let onSelectWeek: (Date, Date) -> Void
+	let onSelectMonth: (Date) -> Void
 	let onVisibleMonthChange: (Date) -> Void
 	let onToday: () -> Void
 
@@ -229,7 +230,8 @@ struct MacUsageCalendarView: View {
 							width: monthColumnWidth,
 							fontSize: monthLetterSize,
 							isActive: isMonthFilter && calendar.isDate(block.monthStart, inSameDayAs: activeMonth),
-							calendar: calendar
+							calendar: calendar,
+							onSelect: { selectMonth(block.monthStart, proxy: proxy) }
 						)
 					}
 				}
@@ -407,6 +409,12 @@ struct MacUsageCalendarView: View {
 			return Color.secondary.opacity(selected ? 0.18 : 0.08)
 		}
 		return ScreenTimePalette.heat(ratio: ratio, selected: selected)
+	}
+
+	private func selectMonth(_ target: Date, proxy: ScrollViewProxy) {
+		let month = clampedMonth(target)
+		onSelectMonth(month)
+		scrollToMonth(month, proxy: proxy, animated: true)
 	}
 
 	private func monthCenterTarget(_ target: Date) -> String? {

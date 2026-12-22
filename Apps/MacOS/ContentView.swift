@@ -179,6 +179,7 @@ struct ContentView: View {
 			now: Date(),
 			onSelectDay: { date in Task { await model.selectDay(date) } },
 			onSelectWeek: { weekStart, visibleMonth in Task { await model.selectWeek(weekStart, visibleMonth: visibleMonth) } },
+			onSelectMonth: { month in Task { await model.selectMonth(month) } },
 			onVisibleMonthChange: { month in Task { await model.selectVisibleMonth(month) } },
 			onToday: { Task { await model.goToToday() } }
 		)
