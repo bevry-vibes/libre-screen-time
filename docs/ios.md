@@ -21,7 +21,7 @@ FamilyControls and DeviceActivity do not work on the simulator. Run the app on a
 
 A free Apple Account gives Xcode a Personal Team. It can sign apps for your own devices with these limits: 7-day profiles, 3 devices, 10 App IDs, and 3 apps per device.
 
-Apple does not allow Personal Teams to use the Family Controls capability, and the Personal Team provisioning profile does not include App Groups. A free-signed build therefore uses empty sideload entitlements. It runs the app shell, settings, App Intents, optional HTTP API, and Mac Sync. With Mac Sync, the iPhone shows macOS Screen Time data and answers App Intents from the encrypted synced snapshot. Without a paired Mac, Screen Time data is unavailable; the Today tab explains this.
+Apple does not allow Personal Teams to use the Family Controls capability, and the Personal Team provisioning profile does not include App Groups. A free-signed build therefore uses empty sideload entitlements. It runs the app shell, settings, App Intents, optional HTTP API, and Mac Sync. With Mac Sync, the iPhone shows macOS Screen Time data and answers App Intents from the encrypted synced snapshot. Without a paired Mac, Screen Time data is unavailable; the Usage tab explains this.
 
 Steps for a free sideload:
 
@@ -58,7 +58,7 @@ Pairing steps:
 1. On the Mac, open Libre Screen Time and find the **iPhone Sync** section. Keep the sync toggle on. You can also click **Show Pairing Code** there.
 2. On the iPhone, open **Mac Sync** and tap **Find Macs**. Grant Local Network permission when iOS asks.
 3. Tap **Pair** beside the Mac. The Mac opens a **Pair with iPhone** window with a 6-digit code valid for 10 minutes, and the iPhone asks for the code. Enter the code on the iPhone. The code works once.
-4. After pairing, the Mac leaves the discovered list and appears under **Paired Macs** on the iPhone. The iPhone pulls the retained history (Unlimited by default) and shows a month red heatmap calendar in the Today tab, with heatmapped week-number cells that include weekly totals. Click a day for day totals, a week number for week totals and the daily chart, or the selected day again for month totals. Selection rings stay blue. Device names renamed on the Mac sync with the snapshot.
+4. After pairing, the Mac leaves the discovered list and appears under **Paired Macs** on the iPhone. The iPhone pulls the retained history (Unlimited by default) and shows a month red heatmap calendar in the Usage tab, with heatmapped week-number cells that include weekly totals. Click a day for day totals, a week number for week totals and the daily chart, or the selected day again for month totals. Selection rings stay blue. Device names renamed on the Mac sync with the snapshot.
 5. If Bonjour is blocked on the network, use **Pair Manually** with the Mac IP address and port 47130 plus a code from **Show Pairing Code**.
 
 Refresh:
@@ -85,7 +85,7 @@ Limits:
 - The iPhone refreshes only when the app or the refresh intent runs. iOS background limits apply.
 - The snapshot covers the Mac's retention setting (Unlimited, 3 months, 1 month, 3 weeks, 2 weeks, 1 week, 3 days, or Today). Change it in Settings > History Retention on iPhone or History Retention on macOS; the newest setting wins and syncs on the next pull. The iPhone prunes stored snapshots to match.
 - Device aliases set on the Mac travel inside the encrypted snapshot payload and are applied to device rows and reports on the iPhone.
-- Swipe a device row left on the Today tab to hide it; hidden devices are listed in Settings > Hidden Devices with an Unhide button. Hidden devices are excluded from synced reports and totals until unhidden.
+- Swipe a device row left on the Usage tab to hide it; hidden devices are listed in Settings > Hidden Devices with an Unhide button. Hidden devices are excluded from synced reports and totals until unhidden.
 - The iPhone stores paired Mac keys and snapshots in its app container with file protection enabled.
 
 ## first run on iPhone with a Family Controls build

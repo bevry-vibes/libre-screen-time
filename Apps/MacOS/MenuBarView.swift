@@ -23,7 +23,7 @@ struct MenuBarView: View {
 
 			Divider()
 			Button("Open Dashboard") {
-				model.selectedTab = .today
+				model.selectedTab = .usage
 				openWindow(id: "main")
 				NSApp.activate(ignoringOtherApps: true)
 			}

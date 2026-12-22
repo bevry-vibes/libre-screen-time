@@ -10,7 +10,7 @@ Libre Screen Time is a pure Swift app and library. All data stays on your device
 
 - Reads Screen Time on this Mac from the local Biome streams and the `knowledgeC.db` database.
 - Reads application usage synced from other devices on the same Apple Account, such as your iPhone.
-- Provides a macOS menu-bar app and dashboard that holds the folder grants and serves the HTTP API and MCP endpoint in the app process. The dashboard has a floating Liquid Glass Today / Mac Sync / Settings tab bar at the bottom of the window matching the iOS tabs; its menu bar menu shows only today's total. The Today dashboard colours each device, stacks application and website bars by device, filters bars and totals by clicking devices (multiple selectable), previews a device after hovering its row for 2 seconds, and renames devices inline. Right-click a device on macOS (or swipe it left on iOS) to hide it; hidden devices can be reviewed and unhidden in Settings.
+- Provides a macOS menu-bar app and dashboard that holds the folder grants and serves the HTTP API and MCP endpoint in the app process. The dashboard has a floating Liquid Glass Usage / Mac Sync / Settings tab bar at the bottom of the window matching the iOS tabs; its menu bar menu shows only today's total. The Usage dashboard colours each device, stacks application and website bars by device, filters bars and totals by clicking devices (multiple selectable), previews a device after hovering its row for 2 seconds, and renames devices inline. Right-click a device on macOS (or swipe it left on iOS) to hide it; hidden devices can be reviewed and unhidden in Settings.
 - Shows a month red heatmap calendar on macOS and iOS, with daily cells and week-number cells both heatmapped; week cells include weekly totals. The current day is selected by default; clicking a day shows day totals, clicking a week number shows week totals with a seven-day chart and daily average, and clicking the selected day again shows month totals. Selection rings and month navigation stay blue. Previous/next month arrows navigate through retained history.
 - Lets you choose history retention: Unlimited, 3 months, 1 month, 3 weeks, 2 weeks, 1 week, 3 days, or Today. Reads never fetch usage older than the retention cutoff, and the retention setting syncs between the Mac and iPhone over the encrypted Mac Sync connection.
 - Device names sync from the Mac to the iPhone inside encrypted snapshots. Friendly names cover common macOS, iOS, tvOS, and Australian App Store identifiers, and stale website visits are clipped to browser foreground time.
@@ -106,7 +106,7 @@ The Mac app can sync encrypted Screen Time snapshots to the iPhone over Bonjour 
 
 1. In the Mac app's **iPhone Sync** section, keep **Sync with iPhone over Bonjour (encrypted)** on. The Mac advertises `_libre-screen-time._tcp` on port 47130. Approve the macOS Local Network prompt if it appears.
 2. On the iPhone, open the **Mac Sync** tab, tap **Find Macs**, then **Pair** beside the Mac. The Mac opens a **Pair with iPhone** window with a single-use 6-digit code valid for 10 minutes. Enter the code on the iPhone. You can also click **Show Pairing Code** in the Mac app first. If Bonjour is blocked, use **Pair Manually** with the Mac address, port 47130, and the code.
-3. After pairing, the Mac moves from the discovered list into **Paired Macs** on the iPhone. The iPhone pulls an encrypted snapshot of the last 7 days. The Today tab shows the synced Mac data, and App Intents and the HTTP API answer from it.
+3. After pairing, the Mac moves from the discovered list into **Paired Macs** on the iPhone. The iPhone pulls an encrypted snapshot of the last 7 days. The Usage tab shows the synced Mac data, and App Intents and the HTTP API answer from it.
 4. Refresh from the **Mac Sync** tab or with the **Refresh Screen Time Sync** App Intent (also an App Shortcut phrase).
 
 Encryption: pairing and sync use X25519 key agreement and AES-GCM with per-request nonces, authenticated additional data, timestamps, and replay rejection. The Mac sync server serves only `/v1/sync/info`, `/v1/sync/pair`, and `/v1/sync/pull`; `GET /v1/sync/info?requestPairing=1` asks the Mac app to show its pairing window without returning the code, and Screen Time data never crosses the network in plaintext. The pairing code is single-use and expires after 10 minutes. Bonjour exposes the service name on the local network, and public Wi-Fi users can see that encrypted sync traffic exists.
@@ -188,7 +188,7 @@ Read [docs/http-api.md](docs/http-api.md) for routes, parameters, and response s
 
 ## iOS app and free vs paid accounts
 
-The iOS app has three targets: `Libre Screen Time`, `LibreScreenTimeReport`, and `LibreScreenTimeMonitor`. It has three tabs: Today, Mac Sync, and Settings.
+The iOS app has three targets: `Libre Screen Time`, `LibreScreenTimeReport`, and `LibreScreenTimeMonitor`. It has three tabs: Usage, Mac Sync, and Settings.
 
 Apple rules from the Screen Time frameworks:
 

@@ -4,7 +4,7 @@ import AppKit
 import LibreScreenTimeCore
 
 enum MacAppTab: String, CaseIterable, Identifiable {
-	case today
+	case usage
 	case macSync
 	case settings
 
@@ -12,7 +12,7 @@ enum MacAppTab: String, CaseIterable, Identifiable {
 
 	var title: String {
 		switch self {
-		case .today: return "Today"
+		case .usage: return "Usage"
 		case .macSync: return "Mac Sync"
 		case .settings: return "Settings"
 		}
@@ -20,7 +20,7 @@ enum MacAppTab: String, CaseIterable, Identifiable {
 
 	var systemImage: String {
 		switch self {
-		case .today: return "hourglass"
+		case .usage: return "hourglass"
 		case .macSync: return "laptopcomputer.and.iphone"
 		case .settings: return "gearshape"
 		}
@@ -39,7 +39,7 @@ final class AppModel: ObservableObject {
 	@Published var earliestMonthStart: Date = UsageCalendar.monthStart(for: Date())
 	@Published var latestMonthStart: Date = UsageCalendar.monthStart(for: Date())
 	@Published var retentionPolicy: RetentionPolicy = .unlimited
-	@Published var selectedTab: MacAppTab = .today
+	@Published var selectedTab: MacAppTab = .usage
 	@Published var devices: [DeviceInfo] = []
 	@Published var hiddenDevices: [DeviceInfo] = []
 	@Published var sources: [SourceStatus] = []

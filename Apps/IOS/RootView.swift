@@ -7,8 +7,8 @@ import LibreScreenTimeCore
 struct RootView: View {
 	var body: some View {
 		TabView {
-			TodayTab()
-				.tabItem { Label("Today", systemImage: "hourglass") }
+			UsageTab()
+				.tabItem { Label("Usage", systemImage: "hourglass") }
 			MacSyncTab()
 				.tabItem { Label("Mac Sync", systemImage: "laptopcomputer.and.iphone") }
 			SettingsTab()
@@ -17,7 +17,7 @@ struct RootView: View {
 	}
 }
 
-struct TodayTab: View {
+struct UsageTab: View {
 	@ObservedObject private var center = AuthorizationCenter.shared
 	@State private var authError: String?
 	@State private var statusMessage: String?

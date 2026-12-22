@@ -15,8 +15,8 @@ struct ContentView: View {
 		ScrollView {
 			VStack(alignment: .leading, spacing: 20) {
 				switch model.selectedTab {
-				case .today:
-					todayContent
+				case .usage:
+					usageContent
 				case .macSync:
 					macSyncContent
 				case .settings:
@@ -83,7 +83,7 @@ struct ContentView: View {
 	}
 
 	@ViewBuilder
-	private var todayContent: some View {
+	private var usageContent: some View {
 		header
 		if model.needsPermissionSetup {
 			permissionsCard
