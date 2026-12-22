@@ -3991,3 +3991,58 @@ if any day cannot fit both hour and minutes, then do hour xor minutes for all da
 ```
 
 @mac-new-week51.jpg  IS STILL FUCKED, there are still some days that are minutes and some days that are hours! STOP FUCKING UP
+
+---
+
+# response
+
+``` json
+{ "agent": "opencode-opencodego-deepseekv41flash", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_29f0e3cdb001drzbst2VKp7QGp", "time": "2026-12-22T18:40:40.167Z" }
+```
+
+Fixed and verified live on the Mac app.
+
+### Why the hour/minute bug kept reappearing
+
+There were three compounding causes:
+
+1. **Two separate formatter implementations** (`MacUsageCalendar` and `IOSUsageCalendarView`) drifted independently.
+2. **The iOS collapse condition was data-based and skipped zero-usage days.** It only checked positive days for exact-hour or under-hour values. Real data containing an empty available day bypassed the collapse, so iOS showed both units everywhere — the opposite of the intended uniform compact format.
+3. **The intermediate macOS fix used `dayCellDuration`, which omitted zero components.** That produced `7h` for an exact-hour day and `32m` for an under-hour day alongside `8h 49m` on other days — still mixed formats.
+
+### Final behavior
+
+Calendar formatting now lives in shared `UsageCalendarFormatting` in Core, covered by unit tests:
+
+- **macOS day cells:** always show both hours and minutes for positive totals, including `7h 0m` and `0h 32m`, so every day uses the same `Xh Ym` format.
+- **iOS day cells:** show the full both-unit format only when every available day has both units and the longest full label plus a 2-point margin fits the measured cell width. If any available day lacks both units (including zero/exact-hour/under-hour days) or any label cannot fit, **all** day cells switch together to a single dominant unit (`7h`, `1h`, `32m`).
+- **Week cells:** always use the compact single-dominant-unit format on both platforms.
+
+I rebuilt, installed, and relaunched the Mac app. The live app now displays full hours-and-minutes day totals, and `/health` reports 0.4.0. iOS simulator and device builds succeed.
+
+### Device colours
+
+- Added persisted `DeviceColorStore` (`device-colors.json`); existing installs are seeded with the colours devices already displayed so current colours do not change.
+- New devices get deterministic, significantly different colours (minimum CIE76 Lab distance 24): orange, gold, lime, green, teal, purple, magenta; blue is only a fallback after those are exhausted; red is excluded.
+- Added **Choose Device Color** to macOS right-click and iOS long-press menus, opening an anchored swatch popover pointing at the device card. Manual choices persist.
+- Mac colours sync through `SyncSnapshotPayload.deviceColors`; iPhone supports local colour overrides.
+- README screenshots were regenerated with distinct orange/purple synthetic device colours and the corrected calendar totals.
+
+### Verification and commits
+
+- `swift test`: **56 tests in 8 suites pass**.
+- Pushed to `origin/main`:
+  - `d451504` — persistent distinct device colors and color picker
+  - `f06c8a7` — stabilized calendar day-cell duration formatting
+  - `ebc04b5` — refreshed README screenshots and design notes
+  - `24b4d06` — plan and transcript companion
+
+---
+
+# prompt
+
+``` json
+{ "harness": "opencode", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_29f3a86c9001CgnDxlJljtU6ZW", "time": "2026-12-22T19:29:03.120Z" }
+```
+
+do a thorough code and project quality review sweep, including check for orphans and unwarranted redundancies, make sure all references and docs and comments are up to date and consistent
