@@ -9,6 +9,7 @@ struct ContentView: View {
 	@State private var hoverPreviewTask: Task<Void, Never>?
 	@State private var hoverRowID: String?
 	@State private var hoverPreviewActive = false
+	@Namespace private var tabNamespace
 
 	var body: some View {
 		ScrollView {
@@ -23,11 +24,13 @@ struct ContentView: View {
 				}
 			}
 			.padding(24)
+			.padding(.bottom, 72)
+		}
+		.overlay(alignment: .bottom) {
+			bottomTabBar
+				.padding(.bottom, 16)
 		}
 		.toolbar {
-			ToolbarItem(placement: .principal) {
-				titlebarTabs
-			}
 			ToolbarItemGroup {
 				Button {
 					Task { await model.refresh() }
@@ -39,16 +42,44 @@ struct ContentView: View {
 		}
 	}
 
-	private var titlebarTabs: some View {
-		Picker("Section", selection: $model.selectedTab) {
-			ForEach(MacAppTab.allCases) { tab in
-				Label(tab.title, systemImage: tab.systemImage).tag(tab)
+	private var bottomTabBar: some View {
+		GlassEffectContainer(spacing: 16) {
+			HStack(spacing: 4) {
+				ForEach(MacAppTab.allCases) { tab in
+					let selected = model.selectedTab == tab
+					Button {
+						withAnimation(.snappy(duration: 0.25)) {
+							model.selectedTab = tab
+						}
+					} label: {
+						VStack(spacing: 3) {
+							Image(systemName: tab.systemImage)
+								.font(.system(size: 15, weight: .semibold))
+								.frame(height: 18)
+							Text(tab.title)
+								.font(.caption2.weight(.semibold))
+								.lineLimit(1)
+						}
+						.foregroundStyle(selected ? Color.accentColor : Color.primary.opacity(0.82))
+						.frame(width: 86, height: 48)
+						.background {
+							if selected {
+								Capsule()
+									.fill(Color.accentColor.opacity(0.16))
+									.matchedGeometryEffect(id: "selected-tab", in: tabNamespace)
+							}
+						}
+						.contentShape(Capsule())
+					}
+					.buttonStyle(.plain)
+					.accessibilityLabel(tab.title)
+					.accessibilityAddTraits(selected ? .isSelected : [])
+				}
 			}
+			.padding(6)
+			.glassEffect(.regular.interactive(), in: Capsule())
 		}
-		.pickerStyle(.segmented)
-		.labelsHidden()
-		.frame(width: 340)
-		.accessibilityLabel("Section")
+		.shadow(color: .black.opacity(0.12), radius: 10, y: 4)
 	}
 
 	@ViewBuilder
