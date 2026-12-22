@@ -4,7 +4,7 @@ Read macOS and iOS Screen Time at a glance, with a private native dashboard on y
 
 Libre Screen Time is a pure Swift app that shows how you spend your time across your Mac and synced devices. All usage data stays on your devices. It has no accounts, no telemetry, and no network upload.
 
-**Status:** early release 0.3.6. macOS 27.3 and iOS 27 are supported. The iPhone app sideloads with a free Personal Team for app shell, Mac Sync, settings, automation, and synced Mac data; reading iPhone-local Screen Time requires the Family Controls entitlement.
+**Status:** early release 0.4.0. macOS 27.3 and iOS 27 are supported. The iPhone app sideloads with a free Personal Team for app shell, Mac Sync, settings, automation, and synced Mac data; reading iPhone-local Screen Time requires the Family Controls entitlement.
 
 ## features
 
