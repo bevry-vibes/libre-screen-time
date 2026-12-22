@@ -59,6 +59,11 @@ struct IOSUsageCalendarView: View {
 		return clampedMonth(visibleMonthStart ?? monthStart)
 	}
 
+	private var isMonthFilter: Bool {
+		if case .month = selection { return true }
+		return false
+	}
+
 	private var isTodaySelected: Bool {
 		guard case .day(let date) = selection else { return false }
 		return calendar.isDate(date, inSameDayAs: now)
@@ -240,7 +245,7 @@ struct IOSUsageCalendarView: View {
 							height: height,
 							width: monthColumnWidth,
 							fontSize: monthLetterSize,
-							isActive: calendar.isDate(block.monthStart, inSameDayAs: activeMonth),
+							isActive: isMonthFilter && calendar.isDate(block.monthStart, inSameDayAs: activeMonth),
 							calendar: calendar
 						)
 					}
