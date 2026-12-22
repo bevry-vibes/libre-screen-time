@@ -47,4 +47,6 @@ Deliver the month heatmap calendar, device card management, responsive usage das
 
 - Bumped macOS, iOS, and CLI version to 0.4.0.
 - Commits pushed to origin/main: core, UI, consumer README/screenshots, 0.4.0 release, app-name catalog additions, and plans/companions.
-- Annotated signed tag v0.4.0 includes the catalog fixes; release notes include What's changed since v0.3.6 and Full Changelog. CI and release workflow verification pending.
+- Annotated signed tag v0.4.0 includes the catalog fixes and plans/companions; release notes include What's changed since v0.3.6 and Full Changelog.
+- Published release v0.4.0: https://github.com/bevry-vibes/libre-screen-time/releases/tag/v0.4.0 with `libre-screen-time-macos-arm64.zip` (SHA-256 ed5b79fe609557d7eeab5909ee1da73956d2dcfdaa47646e88be230f1c6e52ec) and its `.sha256` asset.
+- GitHub Actions CI and release workflows were triggered for main and tag v0.4.0 but remained queued on the xcode-27 runner; release assets were built locally with the same Release/ad-hoc signing steps and uploaded.
