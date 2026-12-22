@@ -13,6 +13,7 @@ private struct SyncedReloadOutput: Sendable {
 	var monthReport: UsageMonthReport
 	var selectedReport: UsageReport
 	var weekReport: UsageWeekReport?
+	var deviceColors: [String: String]
 }
 
 private func syncedValidatedSelection(_ candidate: UsageCalendarSelection, monthStart: Date, earliestDay: Date, now: Date, calendar: Calendar) -> UsageCalendarSelection {
@@ -97,6 +98,20 @@ private func syncedSelectedReport(selection: UsageCalendarSelection, month: Usag
 	}
 }
 
+private func syncedResolvedDeviceColors(devices: [DeviceInfo], syncedColors: [String: String], localColors: [String: String]) -> [String: String] {
+	var resolved: [String: String] = [:]
+	for device in devices {
+		if let local = DeviceColorPalette.normalizeHex(localColors[device.id]) {
+			resolved[device.id] = local
+		} else if let synced = DeviceColorPalette.normalizeHex(syncedColors[device.id]) {
+			resolved[device.id] = synced
+		} else {
+			resolved[device.id] = DeviceColorPalette.legacyHex(for: device.id)
+		}
+	}
+	return resolved
+}
+
 private func syncedApplyingLocalAliases(_ aliases: [String: String], to combined: SyncedMacStore.Combined?) -> SyncedMacStore.Combined? {
 	guard !aliases.isEmpty, var merged = combined else { return combined }
 	for index in merged.devices.indices {
@@ -116,6 +131,7 @@ private func syncedApplyingLocalAliases(_ aliases: [String: String], to combined
 final class SyncedUsageModel: ObservableObject {
 	@Published private(set) var calendarTimeline: UsageCalendarTimeline?
 	@Published private(set) var knownDevices: [DeviceInfo] = []
+	@Published private(set) var deviceColors: [String: String] = [:]
 	@Published private(set) var monthReport: UsageMonthReport?
 	@Published private(set) var selectedReport: UsageReport?
 	@Published private(set) var weekReport: UsageWeekReport?
@@ -129,6 +145,7 @@ final class SyncedUsageModel: ObservableObject {
 
 	private var combined: SyncedMacStore.Combined?
 	private let localAliases = DeviceAliasStore(url: LibreScreenTimePaths.applicationSupportDirectory().appendingPathComponent("local-device-aliases.json"))
+	private let localColors = DeviceColorStore(url: LibreScreenTimePaths.applicationSupportDirectory().appendingPathComponent("local-device-colors.json"))
 	private var policy: RetentionPolicy = .unlimited
 	private var hiddenDeviceIDs: Set<String> = []
 	private var monthReports: [Date: UsageMonthReport] = [:]
@@ -158,6 +175,7 @@ final class SyncedUsageModel: ObservableObject {
 		let preferredMonth = monthStart
 		let preferredSelection = selection
 		let localAliases = self.localAliases.aliases()
+		let localColorOverrides = self.localColors.colors()
 		let now = Date()
 		isLoading = true
 		reloadTask = Task { [weak self] in
@@ -200,6 +218,7 @@ final class SyncedUsageModel: ObservableObject {
 				)
 				let month = syncedMonthReport(monthStart: clampedMonth, combined: combined, now: now, calendar: calendar)
 				let selected = syncedSelectedReport(selection: validated, month: month, combined: combined, earliestDay: earliestDay, now: now, calendar: calendar)
+				let colors = syncedResolvedDeviceColors(devices: devices, syncedColors: combined?.deviceColors ?? [:], localColors: localColorOverrides)
 				return SyncedReloadOutput(
 					combined: combined,
 					timeline: timeline,
@@ -210,12 +229,14 @@ final class SyncedUsageModel: ObservableObject {
 					selection: validated,
 					monthReport: month,
 					selectedReport: selected.report,
-					weekReport: selected.week
+					weekReport: selected.week,
+					deviceColors: colors
 				)
 			}.value
 			guard !Task.isCancelled, let self, generation == self.reloadGeneration else { return }
 			self.combined = output.combined
 			self.knownDevices = output.combined?.devices ?? []
+			self.deviceColors = output.deviceColors
 			self.calendarTimeline = output.timeline
 			self.earliestDay = output.earliestDay
 			self.earliestMonthStart = output.earliestMonthStart
@@ -396,6 +417,17 @@ final class SyncedUsageModel: ObservableObject {
 			return
 		}
 		reload(policy: policy, hiddenDeviceIDs: hiddenDeviceIDs)
+	}
+
+	func setDeviceColor(id: String, hex: String) {
+		do {
+			let overrides = try localColors.setColor(hex, for: id)
+			if let saved = overrides[id] {
+				deviceColors[id] = saved
+			}
+		} catch {
+			errorMessage = "Could not save device color: \(error.localizedDescription)"
+		}
 	}
 
 	func selectMonth(_ month: Date) {

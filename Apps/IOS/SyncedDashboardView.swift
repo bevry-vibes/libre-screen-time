@@ -173,10 +173,12 @@ struct SyncedDashboardView: View {
 			ForEach(model.knownDevices) { device in
 				IOSDeviceCard(
 					device: device,
+					colorHex: DeviceColor.hex(for: device.id, colors: model.deviceColors),
 					isSelected: selectedDeviceIDs.isEmpty || selectedDeviceIDs.contains(device.id),
 					isActive: active?.contains(device.id) ?? false,
 					onToggle: { toggleDeviceFilter(device.id) },
 					onRename: { model.renameDevice(id: device.id, to: $0) },
+					onSelectColor: { model.setDeviceColor(id: device.id, hex: $0) },
 					onHide: { withAnimation(.snappy(duration: 0.2)) { visibility.hide(device.id) } }
 				)
 			}
@@ -194,7 +196,7 @@ struct SyncedDashboardView: View {
 				IOSCard {
 					VStack(alignment: .leading, spacing: 14) {
 						ForEach(displayed.items) { item in
-							IOSUsageBarRow(item: item, detail: item.identifier, maximum: displayed.maximum, devices: report.devices, selectedDeviceIDs: active)
+							IOSUsageBarRow(item: item, detail: item.identifier, maximum: displayed.maximum, devices: report.devices, selectedDeviceIDs: active, deviceColors: model.deviceColors)
 						}
 					}
 				}
@@ -245,7 +247,7 @@ struct SyncedDashboardView: View {
 				} else {
 					VStack(alignment: .leading, spacing: 14) {
 						ForEach(displayed.items) { item in
-							IOSUsageBarRow(item: item, detail: nil, maximum: displayed.maximum, devices: report.devices, selectedDeviceIDs: active)
+							IOSUsageBarRow(item: item, detail: nil, maximum: displayed.maximum, devices: report.devices, selectedDeviceIDs: active, deviceColors: model.deviceColors)
 						}
 					}
 				}
@@ -256,13 +258,16 @@ struct SyncedDashboardView: View {
 
 private struct IOSDeviceCard: View {
 	let device: DeviceInfo
+	let colorHex: String
 	let isSelected: Bool
 	let isActive: Bool
 	let onToggle: () -> Void
 	let onRename: (String) -> Void
+	let onSelectColor: (String) -> Void
 	let onHide: () -> Void
 
 	@State private var isRenaming = false
+	@State private var showColorPicker = false
 	@State private var draftName = ""
 	@State private var renameGeneration = 0
 	@FocusState private var nameFocused: Bool
@@ -407,7 +412,7 @@ private struct IOSDeviceCard: View {
 	}
 
 	var body: some View {
-		let color = DeviceColor.color(for: device.id)
+		let color = DeviceColor.color(hex: colorHex)
 		return Group {
 			if isRenaming {
 				cardContent(color: color)
@@ -430,11 +435,25 @@ private struct IOSDeviceCard: View {
 			} label: {
 				Label("Rename", systemImage: "pencil")
 			}
+			Button {
+				DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+					showColorPicker = true
+				}
+			} label: {
+				Label("Choose Device Color", systemImage: "paintpalette")
+			}
 			Button(role: .destructive) {
 				onHide()
 			} label: {
 				Label("Hide \(device.name)", systemImage: "eye.slash")
 			}
+		}
+		.popover(isPresented: $showColorPicker, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
+			DeviceColorSwatchPicker(deviceName: device.name, selectedHex: colorHex) { hex in
+				onSelectColor(hex)
+				showColorPicker = false
+			}
+			.presentationCompactAdaptation(.popover)
 		}
 		.accessibilityElement(children: .combine)
 		.accessibilityLabel(device.name)
@@ -448,6 +467,9 @@ private struct IOSDeviceCard: View {
 			}
 		}
 		.accessibilityAction(named: "Rename") { startRename() }
+		.accessibilityAction(named: "Choose Device Color") {
+			DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { showColorPicker = true }
+		}
 		.accessibilityAction(named: "Hide") { onHide() }
 	}
 }
@@ -458,6 +480,7 @@ private struct IOSUsageBarRow: View {
 	let maximum: Double
 	let devices: [DeviceUsage]
 	let selectedDeviceIDs: Set<String>?
+	let deviceColors: [String: String]
 
 	private var segments: [(deviceID: String, seconds: Double)] {
 		let order = Dictionary(uniqueKeysWithValues: devices.enumerated().map { ($0.element.deviceID, $0.offset) })
@@ -520,7 +543,7 @@ private struct IOSUsageBarRow: View {
 							ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
 								let fraction = barSeconds > 0 ? segment.seconds / barSeconds : 0
 								Rectangle()
-									.fill(DeviceColor.color(for: segment.deviceID))
+									.fill(DeviceColor.color(for: segment.deviceID, colors: deviceColors))
 									.frame(width: max(1, barWidth * CGFloat(fraction)))
 							}
 						}

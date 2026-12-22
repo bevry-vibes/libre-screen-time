@@ -1,18 +1,75 @@
 import SwiftUI
+import LibreScreenTimeCore
 
 enum DeviceColor {
-	static func color(for deviceID: String) -> Color {
-		let hue = Double(stableHash(deviceID) % 360) / 360.0
-		return Color(hue: hue, saturation: 0.68, brightness: 0.82)
+	static func hex(for deviceID: String, colors: [String: String]) -> String {
+		if let stored = colors[deviceID], let normalized = DeviceColorPalette.normalizeHex(stored) {
+			return normalized
+		}
+		return DeviceColorPalette.legacyHex(for: deviceID)
 	}
 
-	private static func stableHash(_ string: String) -> UInt32 {
-		var hash: UInt32 = 2166136261
-		for byte in string.utf8 {
-			hash ^= UInt32(byte)
-			hash = hash &* 16777619
+	static func color(for deviceID: String, colors: [String: String] = [:]) -> Color {
+		color(hex: hex(for: deviceID, colors: colors))
+	}
+
+	static func color(hex: String) -> Color {
+		guard let normalized = DeviceColorPalette.normalizeHex(hex) else { return .accentColor }
+		let value = normalized.dropFirst()
+		guard let number = UInt32(value, radix: 16) else { return .accentColor }
+		let red = Double((number >> 16) & 0xFF) / 255
+		let green = Double((number >> 8) & 0xFF) / 255
+		let blue = Double(number & 0xFF) / 255
+		return Color(.sRGB, red: red, green: green, blue: blue, opacity: 1)
+	}
+}
+
+struct DeviceColorSwatchPicker: View {
+	let deviceName: String
+	let selectedHex: String
+	let onSelect: (String) -> Void
+
+	private let columns = Array(repeating: GridItem(.fixed(32), spacing: 8), count: 4)
+
+	var body: some View {
+		let selected = DeviceColorPalette.normalizeHex(selectedHex)
+		VStack(alignment: .leading, spacing: 10) {
+			Text(deviceName)
+				.font(.caption.weight(.semibold))
+				.foregroundStyle(.secondary)
+				.lineLimit(1)
+			LazyVGrid(columns: columns, spacing: 8) {
+				ForEach(DeviceColorPalette.swatches) { swatch in
+					let isSelected = selected == swatch.hex
+					Button {
+						onSelect(swatch.hex)
+					} label: {
+						ZStack {
+							Circle()
+								.fill(DeviceColor.color(hex: swatch.hex))
+								.frame(width: 22, height: 22)
+							if isSelected {
+								Image(systemName: "checkmark")
+									.font(.system(size: 9, weight: .bold))
+									.foregroundStyle(DeviceColorPalette.luminance(for: swatch.hex) > 0.55 ? Color.black.opacity(0.72) : Color.white)
+							}
+						}
+						.frame(width: 32, height: 32)
+						.overlay {
+							Circle()
+								.strokeBorder(isSelected ? Color.primary.opacity(0.55) : Color.primary.opacity(0.10), lineWidth: isSelected ? 2 : 1)
+						}
+					}
+					.buttonStyle(.plain)
+					#if os(macOS)
+					.help(swatch.name)
+					#endif
+					.accessibilityLabel(swatch.name)
+					.accessibilityAddTraits(isSelected ? .isSelected : [])
+				}
+			}
 		}
-		return hash
+		.padding(12)
 	}
 }
 

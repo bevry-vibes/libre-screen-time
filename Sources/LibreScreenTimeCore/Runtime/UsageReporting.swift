@@ -83,6 +83,15 @@ public enum LibreScreenTimePaths {
 #endif
 		return base.appendingPathComponent("Library/Application Support/LibreScreenTime/device-aliases.json", isDirectory: false)
 	}
+
+	public static func defaultDeviceColorsURL(home: URL? = nil) -> URL {
+#if os(iOS)
+		let base = home ?? URL(fileURLWithPath: NSHomeDirectory())
+#else
+		let base = home ?? FileManager.default.homeDirectoryForCurrentUser
+#endif
+		return base.appendingPathComponent("Library/Application Support/LibreScreenTime/device-colors.json", isDirectory: false)
+	}
 }
 
 public enum SnapshotStore {

@@ -10,8 +10,9 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 	public let deviceAliases: DeviceAliasStore
 	public let retention: RetentionStore
 	public let hiddenDevices: HiddenDeviceStore
+	public let deviceColors: DeviceColorStore
 
-	public init(home: URL = FileManager.default.homeDirectoryForCurrentUser, now: @escaping @Sendable () -> Date = { Date() }, deviceAliases: DeviceAliasStore? = nil, retention: RetentionStore? = nil, hiddenDevices: HiddenDeviceStore? = nil) {
+	public init(home: URL = FileManager.default.homeDirectoryForCurrentUser, now: @escaping @Sendable () -> Date = { Date() }, deviceAliases: DeviceAliasStore? = nil, retention: RetentionStore? = nil, hiddenDevices: HiddenDeviceStore? = nil, deviceColors: DeviceColorStore? = nil) {
 		self.home = home
 		self.now = now
 		self.biome = BiomeProvider(home: home)
@@ -19,6 +20,7 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 		self.deviceAliases = deviceAliases ?? DeviceAliasStore(url: LibreScreenTimePaths.defaultDeviceAliasesURL(home: home))
 		self.retention = retention ?? RetentionStore(url: LibreScreenTimePaths.defaultRetentionURL(home: home))
 		self.hiddenDevices = hiddenDevices ?? HiddenDeviceStore(url: LibreScreenTimePaths.defaultHiddenDevicesURL(home: home))
+		self.deviceColors = deviceColors ?? DeviceColorStore(url: LibreScreenTimePaths.defaultDeviceColorsURL(home: home))
 	}
 
 	public struct Collection: Sendable {

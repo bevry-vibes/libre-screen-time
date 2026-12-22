@@ -75,8 +75,9 @@ public struct SyncSnapshotPayload: Codable, Sendable {
 	public var snapshot: UsageSnapshotFile
 	public var retention: RetentionSetting?
 	public var deviceAliases: [String: String]?
+	public var deviceColors: [String: String]?
 
-	public init(protocolVersion: Int = SyncCrypto.protocolVersion, generatedAt: Date, macDeviceID: String, macName: String, snapshot: UsageSnapshotFile, retention: RetentionSetting? = nil, deviceAliases: [String: String]? = nil) {
+	public init(protocolVersion: Int = SyncCrypto.protocolVersion, generatedAt: Date, macDeviceID: String, macName: String, snapshot: UsageSnapshotFile, retention: RetentionSetting? = nil, deviceAliases: [String: String]? = nil, deviceColors: [String: String]? = nil) {
 		self.protocolVersion = protocolVersion
 		self.generatedAt = generatedAt
 		self.macDeviceID = macDeviceID
@@ -84,6 +85,7 @@ public struct SyncSnapshotPayload: Codable, Sendable {
 		self.snapshot = snapshot
 		self.retention = retention
 		self.deviceAliases = deviceAliases
+		self.deviceColors = deviceColors
 	}
 }
 

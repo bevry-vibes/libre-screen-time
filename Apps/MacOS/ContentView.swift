@@ -7,6 +7,7 @@ struct ContentView: View {
 	@State private var clickedDeviceIDs: Set<String> = []
 	@State private var renamingDeviceID: String?
 	@State private var renameRequestToken = 0
+	@State private var colorPickerDeviceID: String?
 	@Namespace private var tabNamespace
 	private let bottomTabBarClearance: CGFloat = 112
 
@@ -361,7 +362,8 @@ struct ContentView: View {
 	}
 
 	private func deviceCard(_ device: DeviceInfo, active: Set<String>?) -> some View {
-		let color = DeviceColor.color(for: device.id)
+		let color = DeviceColor.color(for: device.id, colors: model.deviceColors)
+		let colorHex = DeviceColor.hex(for: device.id, colors: model.deviceColors)
 		let isClicked = clickedDeviceIDs.contains(device.id)
 		let isChecked = clickedDeviceIDs.isEmpty || isClicked
 		let isActive = active?.contains(device.id) ?? false
@@ -424,7 +426,7 @@ struct ContentView: View {
 			.buttonStyle(.plain)
 			.focusEffectDisabled()
 			.focusable(false)
-			.help(isClicked ? "Click to remove \(device.name) from the filter. Right-click to rename or hide." : "Click to filter the heatmap, bars, and totals to \(device.name). Right-click to rename or hide.")
+			.help(isClicked ? "Click to remove \(device.name) from the filter. Right-click to rename, choose a color, or hide." : "Click to filter the heatmap, bars, and totals to \(device.name). Right-click to rename, choose a color, or hide.")
 		}
 		.overlay {
 			RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -439,11 +441,29 @@ struct ContentView: View {
 			} label: {
 				Label("Rename", systemImage: "pencil")
 			}
+			Button {
+				DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+					colorPickerDeviceID = device.id
+				}
+			} label: {
+				Label("Choose Device Color", systemImage: "paintpalette")
+			}
 			Divider()
 			Button(role: .destructive) {
 				Task { await model.hideDevice(id: device.id) }
 			} label: {
 				Label("Hide \(device.name)", systemImage: "eye.slash")
+			}
+		}
+		.popover(isPresented: Binding(
+			get: { colorPickerDeviceID == device.id },
+			set: { presented in
+				if !presented, colorPickerDeviceID == device.id { colorPickerDeviceID = nil }
+			}
+		), attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
+			DeviceColorSwatchPicker(deviceName: device.name, selectedHex: colorHex) { hex in
+				model.setDeviceColor(id: device.id, hex: hex)
+				colorPickerDeviceID = nil
 			}
 		}
 	}
@@ -457,7 +477,7 @@ struct ContentView: View {
 				Text("Applications")
 					.font(.title3.bold())
 				ForEach(displayed.items) { item in
-					UsageBarRow(item: item, detail: item.identifier, maximum: displayed.maximum, devices: report.devices, selectedDeviceIDs: selected)
+					UsageBarRow(item: item, detail: item.identifier, maximum: displayed.maximum, devices: report.devices, selectedDeviceIDs: selected, deviceColors: model.deviceColors)
 				}
 			}
 		}
@@ -482,7 +502,7 @@ struct ContentView: View {
 				}
 			} else {
 				ForEach(displayed.items) { item in
-					UsageBarRow(item: item, detail: nil, maximum: displayed.maximum, devices: report.devices, selectedDeviceIDs: selected)
+					UsageBarRow(item: item, detail: nil, maximum: displayed.maximum, devices: report.devices, selectedDeviceIDs: selected, deviceColors: model.deviceColors)
 				}
 			}
 		}
@@ -590,7 +610,7 @@ struct ContentView: View {
 						if index > 0 { Divider() }
 						HStack(alignment: .center, spacing: 10) {
 							Image(systemName: platformSymbol(for: device.platform))
-								.foregroundStyle(DeviceColor.color(for: device.id))
+								.foregroundStyle(DeviceColor.color(for: device.id, colors: model.deviceColors))
 								.frame(width: 22)
 							VStack(alignment: .leading, spacing: 2) {
 								Text(device.name)
@@ -747,6 +767,7 @@ struct UsageBarRow: View {
 	let maximum: Double
 	let devices: [DeviceUsage]
 	let selectedDeviceIDs: Set<String>?
+	let deviceColors: [String: String]
 
 	private var deviceNames: [String: String] {
 		Dictionary(uniqueKeysWithValues: devices.map { ($0.deviceID, $0.deviceName) })
@@ -810,7 +831,7 @@ struct UsageBarRow: View {
 							ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
 								let fraction = barSeconds > 0 ? segment.seconds / barSeconds : 0
 								Rectangle()
-									.fill(DeviceColor.color(for: segment.deviceID))
+									.fill(DeviceColor.color(for: segment.deviceID, colors: deviceColors))
 									.frame(width: max(1, barWidth * CGFloat(fraction)))
 							}
 						}

@@ -106,6 +106,7 @@ public final class SyncedMacStore: @unchecked Sendable {
 		public var sources: [SourceStatus]
 		public var notes: [String]
 		public var generatedAt: Date
+		public var deviceColors: [String: String]
 	}
 
 	public func combinedSnapshot(policy: RetentionPolicy = .unlimited, now: Date = Date(), calendar: Calendar = .current, hiddenDeviceIDs: Set<String> = []) -> Combined? {
@@ -116,10 +117,17 @@ public final class SyncedMacStore: @unchecked Sendable {
 		let cutoff = policy.cutoff(now: now, calendar: calendar)
 		let ordered = snapshots.sorted { $0.syncedAt < $1.syncedAt }
 		var aliases: [String: String] = [:]
+		var deviceColors: [String: String] = [:]
 		for snapshot in ordered {
 			if let map = snapshot.payload.deviceAliases {
 				for (id, name) in map where !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
 					aliases[id] = name
+				}
+			}
+			if let map = snapshot.payload.deviceColors {
+				for (id, hex) in map {
+					guard let normalized = DeviceColorPalette.normalizeHex(hex) else { continue }
+					deviceColors[id] = normalized
 				}
 			}
 		}
@@ -151,7 +159,7 @@ public final class SyncedMacStore: @unchecked Sendable {
 			notes.append("Data synced from \(snapshot.macName) at \(TimeSupport.iso8601(snapshot.syncedAt)).")
 			if snapshot.syncedAt > generatedAt { generatedAt = snapshot.syncedAt }
 		}
-		return Combined(samples: samples, devices: devices, sources: sources, notes: notes, generatedAt: generatedAt)
+		return Combined(samples: samples, devices: devices, sources: sources, notes: notes, generatedAt: generatedAt, deviceColors: deviceColors)
 	}
 
 	@discardableResult

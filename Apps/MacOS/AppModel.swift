@@ -43,6 +43,7 @@ final class AppModel: ObservableObject {
 	@Published var selectedTab: MacAppTab = .usage
 	@Published var devices: [DeviceInfo] = []
 	@Published var hiddenDevices: [DeviceInfo] = []
+	@Published var deviceColors: [String: String] = [:]
 	@Published var sources: [SourceStatus] = []
 	@Published var folders: [PermissionFolder] = MacPermissions.folders()
 	@Published var errorMessage: String?
@@ -73,6 +74,8 @@ final class AppModel: ObservableObject {
 	private let service: MacUsageService
 	private let retentionStore: RetentionStore
 	private let hiddenStore: HiddenDeviceStore
+	private let colorStore: DeviceColorStore
+	private let migrateLegacyColors: Bool
 	private let syncService: MacSyncService
 	private var server: HTTPServer?
 	private var syncServer: HTTPServer?
@@ -90,8 +93,18 @@ final class AppModel: ObservableObject {
 		let hostName = Host.current().localizedName ?? "Mac"
 		let retentionStore = RetentionStore()
 		let hiddenStore = HiddenDeviceStore()
-		let service = MacUsageService(retention: retentionStore, hiddenDevices: hiddenStore)
-		let usageService = MacUsageService(retention: retentionStore, hiddenDevices: hiddenStore)
+		let colorStore = DeviceColorStore()
+		let priorDataURLs = [
+			LibreScreenTimePaths.defaultSnapshotURL(),
+			LibreScreenTimePaths.defaultConfigURL(),
+			LibreScreenTimePaths.defaultRetentionURL(),
+			LibreScreenTimePaths.defaultDeviceAliasesURL(),
+			LibreScreenTimePaths.defaultHiddenDevicesURL(),
+			LibreScreenTimePaths.applicationSupportDirectory().appendingPathComponent("sync-state.json"),
+		]
+		let migrateLegacyColors = priorDataURLs.contains { FileManager.default.fileExists(atPath: $0.path) }
+		let service = MacUsageService(retention: retentionStore, hiddenDevices: hiddenStore, deviceColors: colorStore)
+		let usageService = MacUsageService(retention: retentionStore, hiddenDevices: hiddenStore, deviceColors: colorStore)
 		self.serverPort = savedPort
 		self.serverToken = savedToken
 		self.serverEnabled = savedServerEnabled
@@ -99,6 +112,8 @@ final class AppModel: ObservableObject {
 		self.syncServiceName = "Libre Screen Time - \(hostName)"
 		self.retentionStore = retentionStore
 		self.hiddenStore = hiddenStore
+		self.colorStore = colorStore
+		self.migrateLegacyColors = migrateLegacyColors
 		self.service = service
 		self.retentionPolicy = retentionStore.policy()
 		self.syncService = MacSyncService(
@@ -130,8 +145,16 @@ final class AppModel: ObservableObject {
 				if let localAlias = aliases.removeValue(forKey: DeviceInfo.localID) {
 					aliases[macDeviceID] = localAlias
 				}
+				let colorIDs = collection.devices.map(\.id) + [DeviceInfo.localID]
+				_ = usageService.deviceColors.prepare(deviceIDs: colorIDs, seedLegacy: migrateLegacyColors)
+				var colors = usageService.deviceColors.colors()
+				if let localColor = colors.removeValue(forKey: DeviceInfo.localID) {
+					colors[macDeviceID] = localColor
+				}
+				let deviceIDs = Set(devices.map(\.id))
+				colors = colors.filter { deviceIDs.contains($0.key) }
 				let snapshot = UsageSnapshotFile(generatedAt: current, samples: samples, devices: devices, sources: collection.sources, notes: collection.notes)
-				return SyncSnapshotPayload(generatedAt: current, macDeviceID: macDeviceID, macName: localName, snapshot: snapshot, retention: retentionStore.setting(), deviceAliases: aliases.isEmpty ? nil : aliases)
+				return SyncSnapshotPayload(generatedAt: current, macDeviceID: macDeviceID, macName: localName, snapshot: snapshot, retention: retentionStore.setting(), deviceAliases: aliases.isEmpty ? nil : aliases, deviceColors: colors.isEmpty ? nil : colors)
 			}
 		)
 		self.pairedPhones = syncService.phones()
@@ -343,6 +366,7 @@ final class AppModel: ObservableObject {
 				weekReport = nil
 			}
 			let allDevices = try await service.allDevices()
+			deviceColors = colorStore.prepare(deviceIDs: allDevices.map(\.id), seedLegacy: migrateLegacyColors)
 			let hiddenIDs = hiddenStore.hiddenDeviceIDs()
 			hiddenDevices = allDevices.filter { hiddenIDs.contains($0.id) }
 			devices = allDevices.filter { !hiddenIDs.contains($0.id) }
@@ -721,6 +745,14 @@ final class AppModel: ObservableObject {
 			return
 		}
 		await refresh()
+	}
+
+	func setDeviceColor(id: String, hex: String) {
+		do {
+			deviceColors = try colorStore.setColor(hex, for: id)
+		} catch {
+			self.errorMessage = "Could not save the device color: \(error.localizedDescription)"
+		}
 	}
 
 	func openFilesAndFoldersSettings() {
