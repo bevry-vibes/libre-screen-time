@@ -13,32 +13,21 @@ struct ContentView: View {
 	var body: some View {
 		ScrollView {
 			VStack(alignment: .leading, spacing: 20) {
-				header
-				if model.needsPermissionSetup {
-					permissionsCard
-				} else if let error = model.errorMessage {
-					errorCard(error)
+				switch model.selectedTab {
+				case .today:
+					todayContent
+				case .macSync:
+					macSyncContent
+				case .settings:
+					settingsContent
 				}
-				if let report = model.report {
-					if let month = model.monthReport {
-						calendarCard(month)
-					}
-					summary(report)
-					if case .week = model.selection, let week = model.weekReport {
-						weeklyChartCard(week, report: report)
-					}
-					if !report.devices.isEmpty { devicesSection(report) }
-					applicationsSection(report)
-					websitesSection(report)
-				}
-				syncSection
-				automationSection
-				retentionSection
-				sourcesSection
 			}
 			.padding(24)
 		}
 		.toolbar {
+			ToolbarItem(placement: .principal) {
+				titlebarTabs
+			}
 			ToolbarItemGroup {
 				Button {
 					Task { await model.refresh() }
@@ -48,6 +37,89 @@ struct ContentView: View {
 				.disabled(model.isLoading)
 			}
 		}
+	}
+
+	private var titlebarTabs: some View {
+		Picker("Section", selection: $model.selectedTab) {
+			ForEach(MacAppTab.allCases) { tab in
+				Label(tab.title, systemImage: tab.systemImage).tag(tab)
+			}
+		}
+		.pickerStyle(.segmented)
+		.labelsHidden()
+		.frame(width: 340)
+		.accessibilityLabel("Section")
+	}
+
+	@ViewBuilder
+	private var todayContent: some View {
+		header
+		if model.needsPermissionSetup {
+			permissionsCard
+		} else if let error = model.errorMessage {
+			errorCard(error)
+		}
+		if let report = model.report {
+			if let month = model.monthReport {
+				calendarCard(month)
+			}
+			summary(report)
+			if case .week = model.selection, let week = model.weekReport {
+				weeklyChartCard(week, report: report)
+			}
+			if !report.devices.isEmpty { devicesSection(report) }
+			applicationsSection(report)
+			websitesSection(report)
+		}
+	}
+
+	private var macSyncHeader: some View {
+		HStack(alignment: .firstTextBaseline) {
+			VStack(alignment: .leading, spacing: 4) {
+				Text("Mac Sync")
+					.font(.largeTitle.bold())
+				Text("Pair with iPhone over Bonjour and encrypted local sync.")
+					.foregroundStyle(.secondary)
+			}
+			Spacer()
+			if let updated = model.lastUpdated {
+				Text("Updated \(updated.formatted(date: .omitted, time: .shortened))")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+			}
+		}
+	}
+
+	@ViewBuilder
+	private var macSyncContent: some View {
+		macSyncHeader
+		syncSection
+	}
+
+	private var settingsHeader: some View {
+		HStack(alignment: .firstTextBaseline) {
+			VStack(alignment: .leading, spacing: 4) {
+				Text("Settings")
+					.font(.largeTitle.bold())
+				Text("History retention, hidden devices, automation, and data sources.")
+					.foregroundStyle(.secondary)
+			}
+			Spacer()
+			if let updated = model.lastUpdated {
+				Text("Updated \(updated.formatted(date: .omitted, time: .shortened))")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+			}
+		}
+	}
+
+	@ViewBuilder
+	private var settingsContent: some View {
+		settingsHeader
+		retentionSection
+		hiddenDevicesSection
+		automationSection
+		sourcesSection
 	}
 
 	private var header: some View {
@@ -147,8 +219,14 @@ struct ContentView: View {
 		.background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
 	}
 
+	private func activeClickedDeviceIDs(in report: UsageReport) -> Set<String>? {
+		guard !clickedDeviceIDs.isEmpty else { return nil }
+		let valid = clickedDeviceIDs.intersection(Set(report.devices.map(\.deviceID)))
+		return valid.isEmpty ? nil : valid
+	}
+
 	private func activeDeviceIDs(in report: UsageReport) -> Set<String>? {
-		if !clickedDeviceIDs.isEmpty { return clickedDeviceIDs }
+		if let clicked = activeClickedDeviceIDs(in: report) { return clicked }
 		if let hoverPreviewDeviceID, report.devices.contains(where: { $0.deviceID == hoverPreviewDeviceID }) {
 			return [hoverPreviewDeviceID]
 		}
@@ -352,7 +430,7 @@ struct ContentView: View {
 
 	private func weeklyChartCard(_ week: UsageWeekReport, report: UsageReport) -> some View {
 		let active = activeDeviceIDs(in: report)
-		let selected = clickedDeviceIDs.isEmpty ? nil : clickedDeviceIDs
+		let selected = activeClickedDeviceIDs(in: report)
 		let preview = selected == nil ? hoverPreviewDeviceID : nil
 		let average = averageInfo(report, active: active)?.seconds ?? 0
 		return VStack(alignment: .leading, spacing: 10) {
@@ -461,6 +539,13 @@ struct ContentView: View {
 		.onHover { hovering in
 			handleDeviceRowHover(device.deviceID, hovering: hovering)
 		}
+		.contextMenu {
+			Button(role: .destructive) {
+				Task { await model.hideDevice(id: device.deviceID) }
+			} label: {
+				Label("Hide \(device.deviceName)", systemImage: "eye.slash")
+			}
+		}
 	}
 
 	private func deviceSymbol(for device: DeviceUsage) -> String {
@@ -469,7 +554,7 @@ struct ContentView: View {
 
 	@ViewBuilder
 	private func applicationsSection(_ report: UsageReport) -> some View {
-		let selected = clickedDeviceIDs.isEmpty ? nil : clickedDeviceIDs
+		let selected = activeClickedDeviceIDs(in: report)
 		let preview = selected == nil ? hoverPreviewDeviceID : nil
 		let displayed = displayedItems(report.applications, selectedDeviceIDs: selected)
 		if !displayed.items.isEmpty {
@@ -485,7 +570,7 @@ struct ContentView: View {
 
 	@ViewBuilder
 	private func websitesSection(_ report: UsageReport) -> some View {
-		let selected = clickedDeviceIDs.isEmpty ? nil : clickedDeviceIDs
+		let selected = activeClickedDeviceIDs(in: report)
 		let preview = selected == nil ? hoverPreviewDeviceID : nil
 		let displayed = displayedItems(report.websites, selectedDeviceIDs: selected)
 		if !displayed.items.isEmpty {
@@ -554,6 +639,43 @@ struct ContentView: View {
 									.foregroundStyle(.secondary)
 								Spacer()
 								Button("Remove") { model.removePhone(phone) }
+							}
+						}
+					}
+				}
+			}
+			.padding(14)
+			.frame(maxWidth: .infinity, alignment: .leading)
+			.background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 12))
+		}
+	}
+
+	private var hiddenDevicesSection: some View {
+		VStack(alignment: .leading, spacing: 12) {
+			Text("Hidden Devices")
+				.font(.title3.bold())
+			VStack(alignment: .leading, spacing: 8) {
+				if model.hiddenDevices.isEmpty {
+					Text("No hidden devices. Right-click a device in Today and choose Hide to hide it.")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				} else {
+					ForEach(Array(model.hiddenDevices.enumerated()), id: \.element.id) { index, device in
+						if index > 0 { Divider() }
+						HStack(alignment: .center, spacing: 10) {
+							Image(systemName: platformSymbol(for: device.platform))
+								.foregroundStyle(DeviceColor.color(for: device.id))
+								.frame(width: 22)
+							VStack(alignment: .leading, spacing: 2) {
+								Text(device.name)
+									.font(.callout.weight(.medium))
+								Text(device.platform)
+									.font(.caption)
+									.foregroundStyle(.secondary)
+							}
+							Spacer()
+							Button("Unhide") {
+								Task { await model.unhideDevice(id: device.id) }
 							}
 						}
 					}

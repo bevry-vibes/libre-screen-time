@@ -372,6 +372,7 @@ final class SettingsModel: ObservableObject {
 struct SettingsTab: View {
 	@ObservedObject private var center = AuthorizationCenter.shared
 	@ObservedObject private var sync = MacSyncController.shared
+	@ObservedObject private var visibility = DeviceVisibilityModel.shared
 	@StateObject private var model = SettingsModel()
 	@State private var statuses: [SourceStatus] = []
 
@@ -382,6 +383,7 @@ struct SettingsTab: View {
 					IOSPageHeader(title: "Settings", subtitle: "Access, automation, and the local HTTP API.")
 					screenTimeSection
 					retentionSection
+					hiddenDevicesSection
 					if IOSUsageRuntime.hasFamilyControlsEntitlement {
 						thresholdSection
 					}
@@ -446,6 +448,58 @@ struct SettingsTab: View {
 					}
 					Divider()
 					IOSInfoNote(systemImage: "clock.arrow.circlepath", text: "\(policy.detail) Limits how far back Libre Screen Time reads Screen Time history and syncs it to your Mac or iPhone. Changes sync on the next Mac Sync.")
+				}
+			}
+		}
+	}
+
+	private var hiddenDevicesSection: some View {
+		var known: [String: DeviceInfo] = [:]
+		for snapshot in SyncedMacStore.shared.snapshots() {
+			for device in snapshot.payload.snapshot.devices where known[device.id] == nil {
+				known[device.id] = device
+			}
+		}
+		let hidden = visibility.hiddenDeviceIDs.sorted { lhs, rhs in
+			let left = known[lhs]?.name ?? lhs
+			let right = known[rhs]?.name ?? rhs
+			return left.localizedCaseInsensitiveCompare(right) == .orderedAscending
+		}
+		return VStack(alignment: .leading, spacing: 10) {
+			IOSSectionTitle(title: "Hidden Devices")
+			IOSCard {
+				if hidden.isEmpty {
+					IOSInfoNote(systemImage: "eye.slash", text: "No hidden devices. Swipe a device left on Today to hide it.")
+				} else {
+					VStack(alignment: .leading, spacing: 12) {
+						ForEach(Array(hidden.enumerated()), id: \.element) { index, deviceID in
+							if index > 0 { Divider() }
+							let device = known[deviceID]
+							HStack(alignment: .center, spacing: 10) {
+								Image(systemName: "eye.slash")
+									.font(.footnote)
+									.foregroundStyle(.secondary)
+									.frame(width: 20)
+								VStack(alignment: .leading, spacing: 2) {
+									Text(device?.name ?? deviceID)
+										.font(.subheadline.weight(.medium))
+										.lineLimit(1)
+									Text(device?.platform ?? "Hidden device")
+										.font(.caption)
+										.foregroundStyle(.secondary)
+								}
+								Spacer(minLength: 8)
+								Button("Unhide") {
+									withAnimation(.snappy(duration: 0.2)) {
+										visibility.unhide(deviceID)
+									}
+								}
+								.font(.footnote.weight(.semibold))
+								.buttonStyle(.bordered)
+								.controlSize(.small)
+							}
+						}
+					}
 				}
 			}
 		}

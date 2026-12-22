@@ -80,13 +80,15 @@ final class SyncedUsageModel: ObservableObject {
 
 	private var combined: SyncedMacStore.Combined?
 	private var policy: RetentionPolicy = .unlimited
+	private var hiddenDeviceIDs: Set<String> = []
 	private var reloadTask: Task<Void, Never>?
 	private var selectionTask: Task<Void, Never>?
 	private var reloadGeneration = 0
 	private var selectionGeneration = 0
 
-	func reload(policy: RetentionPolicy) {
+	func reload(policy: RetentionPolicy, hiddenDeviceIDs: Set<String> = []) {
 		self.policy = policy
+		self.hiddenDeviceIDs = hiddenDeviceIDs
 		reloadGeneration += 1
 		selectionGeneration += 1
 		let generation = reloadGeneration
@@ -100,7 +102,7 @@ final class SyncedUsageModel: ObservableObject {
 		reloadTask = Task { [weak self] in
 			let output = await Task.detached(priority: .userInitiated) { () -> SyncedReloadOutput in
 				let calendar = Calendar.current
-				let combined = store.combinedSnapshot(policy: policy, now: now)
+				let combined = store.combinedSnapshot(policy: policy, now: now, hiddenDeviceIDs: hiddenDeviceIDs)
 				let todayStart = calendar.startOfDay(for: now)
 				let latestMonth = UsageCalendar.monthStart(for: now, calendar: calendar)
 				let cutoff = policy.cutoff(now: now, calendar: calendar)
@@ -168,7 +170,7 @@ final class SyncedUsageModel: ObservableObject {
 
 	private func loadMonth(_ targetMonth: Date, selection newSelection: UsageCalendarSelection) {
 		guard let combined else {
-			reload(policy: policy)
+			reload(policy: policy, hiddenDeviceIDs: hiddenDeviceIDs)
 			return
 		}
 		reloadGeneration += 1

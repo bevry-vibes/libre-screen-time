@@ -10,18 +10,6 @@ struct MenuBarView: View {
 			if let report = model.todayReport ?? model.report {
 				Text("Today: \(TimeSupport.formatDuration(report.totalSeconds))")
 					.font(.headline)
-				ForEach(report.devices) { device in
-					Text("\(device.deviceName): \(TimeSupport.formatDuration(device.seconds))")
-						.font(.caption)
-						.foregroundStyle(.secondary)
-				}
-				if !report.applications.isEmpty {
-					Divider()
-					ForEach(report.applications.prefix(3)) { item in
-						Text("\(item.name) — \(TimeSupport.formatDuration(item.seconds))")
-							.font(.caption)
-					}
-				}
 			} else if let error = model.errorMessage {
 				Text("Screen Time unavailable")
 					.font(.headline)
@@ -35,6 +23,7 @@ struct MenuBarView: View {
 
 			Divider()
 			Button("Open Dashboard") {
+				model.selectedTab = .today
 				openWindow(id: "main")
 				NSApp.activate(ignoringOtherApps: true)
 			}

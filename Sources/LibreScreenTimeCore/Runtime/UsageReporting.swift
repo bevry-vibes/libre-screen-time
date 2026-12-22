@@ -66,6 +66,15 @@ public enum LibreScreenTimePaths {
 #endif
 	}
 
+	public static func defaultHiddenDevicesURL(home: URL? = nil) -> URL {
+#if os(iOS)
+		return applicationSupportDirectory().appendingPathComponent("hidden-devices.json")
+#else
+		let base = home ?? FileManager.default.homeDirectoryForCurrentUser
+		return base.appendingPathComponent("Library/Application Support/LibreScreenTime/hidden-devices.json", isDirectory: false)
+#endif
+	}
+
 	public static func defaultDeviceAliasesURL(home: URL? = nil) -> URL {
 #if os(iOS)
 		let base = home ?? URL(fileURLWithPath: NSHomeDirectory())

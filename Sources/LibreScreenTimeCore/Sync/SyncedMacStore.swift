@@ -108,7 +108,7 @@ public final class SyncedMacStore: @unchecked Sendable {
 		public var generatedAt: Date
 	}
 
-	public func combinedSnapshot(policy: RetentionPolicy = .unlimited, now: Date = Date(), calendar: Calendar = .current) -> Combined? {
+	public func combinedSnapshot(policy: RetentionPolicy = .unlimited, now: Date = Date(), calendar: Calendar = .current, hiddenDeviceIDs: Set<String> = []) -> Combined? {
 		lock.lock()
 		let snapshots = state.snapshots
 		lock.unlock()
@@ -135,11 +135,12 @@ public final class SyncedMacStore: @unchecked Sendable {
 					copy.start = max(sample.start, cutoff)
 					guard copy.end > copy.start else { return nil }
 				}
+				if hiddenDeviceIDs.contains(copy.deviceID) { return nil }
 				if let alias = aliases[copy.deviceID], !alias.isEmpty { copy.deviceName = alias }
 				return copy
 			}
 			samples.append(contentsOf: retained)
-			for device in snapshot.payload.snapshot.devices where !devices.contains(where: { $0.id == device.id }) {
+			for device in snapshot.payload.snapshot.devices where !hiddenDeviceIDs.contains(device.id) && !devices.contains(where: { $0.id == device.id }) {
 				var copy = device
 				if let alias = aliases[copy.id], !alias.isEmpty { copy.name = alias }
 				devices.append(copy)

@@ -9,14 +9,16 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 	public let knowledge: KnowledgeCProvider
 	public let deviceAliases: DeviceAliasStore
 	public let retention: RetentionStore
+	public let hiddenDevices: HiddenDeviceStore
 
-	public init(home: URL = FileManager.default.homeDirectoryForCurrentUser, now: @escaping @Sendable () -> Date = { Date() }, deviceAliases: DeviceAliasStore? = nil, retention: RetentionStore? = nil) {
+	public init(home: URL = FileManager.default.homeDirectoryForCurrentUser, now: @escaping @Sendable () -> Date = { Date() }, deviceAliases: DeviceAliasStore? = nil, retention: RetentionStore? = nil, hiddenDevices: HiddenDeviceStore? = nil) {
 		self.home = home
 		self.now = now
 		self.biome = BiomeProvider(home: home)
 		self.knowledge = KnowledgeCProvider(home: home)
 		self.deviceAliases = deviceAliases ?? DeviceAliasStore(url: LibreScreenTimePaths.defaultDeviceAliasesURL(home: home))
 		self.retention = retention ?? RetentionStore(url: LibreScreenTimePaths.defaultRetentionURL(home: home))
+		self.hiddenDevices = hiddenDevices ?? HiddenDeviceStore(url: LibreScreenTimePaths.defaultHiddenDevicesURL(home: home))
 	}
 
 	public struct Collection: Sendable {
@@ -51,6 +53,8 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 			let localName = Host.current().localizedName ?? ProcessInfo.processInfo.hostName
 			devices = applyingAliases(to: [DeviceInfo(id: DeviceInfo.localID, name: localName, model: "Mac", platform: "macOS", isLocal: true)])
 		}
+		let hiddenIDs = hiddenDevices.hiddenDeviceIDs()
+		devices = devices.filter { !hiddenIDs.contains($0.id) }
 		let deviceNames = Dictionary(uniqueKeysWithValues: devices.map { ($0.id, $0) })
 
 		var samples: [UsageSample] = []
@@ -206,6 +210,8 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 				notes.append("Website usage was clipped to browser foreground time.")
 			}
 		}
+
+		samples = samples.filter { !hiddenIDs.contains($0.deviceID) }
 
 		if !anyReadable {
 			if let deviceError, case .fullDiskAccessRequired(let paths) = deviceError {
@@ -398,8 +404,13 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 		return oldest
 	}
 
+	public func allDevices() async throws -> [DeviceInfo] {
+		applyingAliases(to: try biome.deviceDirectory(now: now()))
+	}
+
 	public func devices() async throws -> [DeviceInfo] {
-		try applyingAliases(to: try biome.deviceDirectory(now: now()))
+		let hidden = hiddenDevices.hiddenDeviceIDs()
+		return try await allDevices().filter { !hidden.contains($0.id) }
 	}
 
 	private func applyingAliases(to devices: [DeviceInfo]) -> [DeviceInfo] {
@@ -481,7 +492,8 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 	public func suggestions() async -> UsageSuggestions {
 		let current = now()
 		let cutoff = retention.policy().cutoff(now: current)
-		let deviceList = applyingAliases(to: (try? biome.deviceDirectory(now: current)) ?? [])
+		let hidden = hiddenDevices.hiddenDeviceIDs()
+		let deviceList = applyingAliases(to: (try? biome.deviceDirectory(now: current)) ?? []).filter { !hidden.contains($0.id) }
 		var apps = installedApplications()
 		var knownIDs = Set(apps.map { UsageAnalytics.canonicalApplicationIdentifier($0.id) })
 		let weekStart = max(current.addingTimeInterval(-7 * 86_400), cutoff ?? Date.distantPast)

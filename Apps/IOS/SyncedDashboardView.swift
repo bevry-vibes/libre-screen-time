@@ -4,6 +4,7 @@ import LibreScreenTimeCore
 struct SyncedDashboardView: View {
 	@ObservedObject var sync: MacSyncController
 	@StateObject private var model = SyncedUsageModel()
+	@StateObject private var visibility = DeviceVisibilityModel.shared
 	@State private var selectedDeviceIDs: Set<String> = []
 
 	private func activeDeviceIDs(in report: UsageReport) -> Set<String>? {
@@ -148,9 +149,10 @@ struct SyncedDashboardView: View {
 				}
 			}
 		}
-		.task { model.reload(policy: sync.retentionSetting.policy) }
-		.onChange(of: sync.dataVersion) { _, _ in model.reload(policy: sync.retentionSetting.policy) }
-		.onChange(of: sync.retentionSetting) { _, _ in model.reload(policy: sync.retentionSetting.policy) }
+		.task { model.reload(policy: sync.retentionSetting.policy, hiddenDeviceIDs: visibility.hiddenDeviceIDs) }
+		.onChange(of: sync.dataVersion) { _, _ in model.reload(policy: sync.retentionSetting.policy, hiddenDeviceIDs: visibility.hiddenDeviceIDs) }
+		.onChange(of: sync.retentionSetting) { _, _ in model.reload(policy: sync.retentionSetting.policy, hiddenDeviceIDs: visibility.hiddenDeviceIDs) }
+		.onChange(of: visibility.hiddenDeviceIDs) { _, _ in model.reload(policy: sync.retentionSetting.policy, hiddenDeviceIDs: visibility.hiddenDeviceIDs) }
 	}
 
 	private func summaryCard(report: UsageReport) -> some View {
@@ -282,13 +284,19 @@ struct SyncedDashboardView: View {
 
 	private func devicesSection(report: UsageReport) -> some View {
 		let active = activeDeviceIDs(in: report)
-		let detail = active == nil ? "Tap to filter" : "Filter active"
+		let detail = active == nil ? "Tap to filter. Swipe left to hide." : "Filter active. Swipe left to hide."
 		return VStack(alignment: .leading, spacing: 10) {
 			IOSSectionTitle(title: "Devices", detail: detail)
 			IOSCard(padding: 0) {
 				VStack(spacing: 0) {
 					ForEach(Array(report.devices.enumerated()), id: \.element.id) { index, device in
-						deviceRow(device, active: active)
+						IOSDeviceRow(
+							device: device,
+							isSelected: selectedDeviceIDs.contains(device.deviceID),
+							isActive: active?.contains(device.deviceID) ?? false,
+							onToggle: { toggleDeviceFilter(device.deviceID) },
+							onHide: { withAnimation(.snappy(duration: 0.2)) { visibility.hide(device.deviceID) } }
+						)
 						if index < report.devices.count - 1 {
 							Divider()
 						}
@@ -296,66 +304,6 @@ struct SyncedDashboardView: View {
 				}
 			}
 		}
-	}
-
-	private func deviceRow(_ device: DeviceUsage, active: Set<String>?) -> some View {
-		let color = DeviceColor.color(for: device.deviceID)
-		let isClicked = selectedDeviceIDs.contains(device.deviceID)
-		let isActive = active?.contains(device.deviceID) ?? false
-		return Button {
-			toggleDeviceFilter(device.deviceID)
-		} label: {
-			ZStack(alignment: .leading) {
-				if isActive {
-					Rectangle().fill(color.opacity(0.12))
-				}
-				HStack(spacing: 6) {
-					ZStack {
-						Circle()
-							.fill(color)
-							.frame(width: 14, height: 14)
-						if isClicked {
-							Image(systemName: "checkmark")
-								.font(.system(size: 8, weight: .bold))
-								.foregroundStyle(.white)
-						}
-					}
-					.frame(width: 16, height: 24)
-					Image(systemName: platformSymbol(for: device.platform))
-						.font(.system(size: 16, weight: .medium))
-						.foregroundStyle(color)
-						.frame(width: 22, height: 24)
-					VStack(alignment: .leading, spacing: 2) {
-						Text(device.deviceName)
-							.font(.body.weight(.medium))
-							.foregroundStyle(.primary)
-							.lineLimit(1)
-							.minimumScaleFactor(0.8)
-							.multilineTextAlignment(.leading)
-						Text(device.platform + (device.isEstimate ? " · estimate" : ""))
-							.font(.caption)
-							.foregroundStyle(.secondary)
-							.lineLimit(1)
-					}
-					.frame(maxWidth: .infinity, alignment: .leading)
-					Spacer(minLength: 4)
-					Text(IOSFormat.duration(device.seconds))
-						.font(.subheadline.weight(.semibold))
-						.monospacedDigit()
-						.foregroundStyle(.primary)
-						.lineLimit(1)
-						.layoutPriority(1)
-				}
-				.padding(.horizontal, 12)
-				.padding(.vertical, 11)
-			}
-			.frame(maxWidth: .infinity, alignment: .leading)
-			.contentShape(Rectangle())
-		}
-		.buttonStyle(.plain)
-		.accessibilityElement(children: .combine)
-		.accessibilityAddTraits(isClicked ? [.isButton, .isSelected] : .isButton)
-		.accessibilityHint(isClicked ? "Removes this device from the filter" : "Filters bars and totals to this device")
 	}
 
 	@ViewBuilder
@@ -392,6 +340,125 @@ struct SyncedDashboardView: View {
 				}
 			}
 		}
+	}
+}
+
+private struct IOSDeviceRow: View {
+	let device: DeviceUsage
+	let isSelected: Bool
+	let isActive: Bool
+	let onToggle: () -> Void
+	let onHide: () -> Void
+
+	@State private var offset: CGFloat = 0
+	private let hideWidth: CGFloat = 84
+
+	var body: some View {
+		let color = DeviceColor.color(for: device.deviceID)
+		ZStack(alignment: .trailing) {
+			Button {
+				withAnimation(.snappy(duration: 0.18)) { offset = 0 }
+				onHide()
+			} label: {
+				VStack(spacing: 3) {
+					Image(systemName: "eye.slash")
+						.font(.footnote.weight(.semibold))
+					Text("Hide")
+						.font(.caption2.weight(.semibold))
+				}
+				.foregroundStyle(.white)
+				.frame(width: hideWidth)
+				.frame(maxHeight: .infinity)
+				.background(Color.red)
+			}
+			.buttonStyle(.plain)
+			.accessibilityLabel("Hide \(device.deviceName)")
+			ZStack(alignment: .leading) {
+				if isActive {
+					Rectangle().fill(color.opacity(0.12))
+				}
+				HStack(spacing: 6) {
+					ZStack {
+						Circle()
+							.fill(color)
+							.frame(width: 14, height: 14)
+						if isSelected {
+							Image(systemName: "checkmark")
+								.font(.system(size: 8, weight: .bold))
+								.foregroundStyle(.white)
+						}
+					}
+					.frame(width: 16, height: 24)
+					Image(systemName: platformSymbol(for: device.platform))
+						.font(.system(size: 16, weight: .medium))
+						.foregroundStyle(color)
+						.frame(width: 22, height: 24)
+					VStack(alignment: .leading, spacing: 2) {
+						Text(device.deviceName)
+							.font(.body.weight(.medium))
+							.foregroundStyle(.primary)
+							.lineLimit(1)
+							.minimumScaleFactor(0.8)
+							.multilineTextAlignment(.leading)
+						Text(device.platform + (device.isEstimate ? " · estimate" : ""))
+							.font(.caption)
+							.foregroundStyle(.secondary)
+							.lineLimit(1)
+					}
+					.frame(maxWidth: .infinity, alignment: .leading)
+					Spacer(minLength: 4)
+					Text(IOSFormat.duration(device.seconds))
+						.font(.subheadline.weight(.semibold))
+						.monospacedDigit()
+						.foregroundStyle(.primary)
+						.lineLimit(1)
+						.layoutPriority(1)
+				}
+				.padding(.horizontal, 12)
+				.padding(.vertical, 11)
+			}
+			.frame(maxWidth: .infinity, alignment: .leading)
+			.contentShape(Rectangle())
+			.background(Color(.secondarySystemGroupedBackground))
+			.offset(x: offset)
+			.onTapGesture {
+				if offset < 0 {
+					withAnimation(.snappy(duration: 0.18)) { offset = 0 }
+				} else {
+					onToggle()
+				}
+			}
+			.simultaneousGesture(
+				DragGesture(minimumDistance: 18)
+					.onChanged { value in
+						guard abs(value.translation.width) > abs(value.translation.height) else { return }
+						let translation = value.translation.width
+						if translation < 0 {
+							offset = max(-hideWidth, translation)
+						} else if offset < 0 {
+							offset = min(0, -hideWidth + translation)
+						}
+					}
+					.onEnded { value in
+						let translation = value.translation.width
+						let predicted = value.predictedEndTranslation.width
+						if translation < -hideWidth * 1.05 || predicted < -hideWidth * 1.55 {
+							withAnimation(.snappy(duration: 0.18)) { offset = 0 }
+							onHide()
+						} else if offset < -hideWidth * 0.4 {
+							withAnimation(.snappy(duration: 0.2)) { offset = -hideWidth }
+						} else {
+							withAnimation(.snappy(duration: 0.2)) { offset = 0 }
+						}
+					}
+			)
+			.accessibilityElement(children: .combine)
+			.accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+			.accessibilityHint(isSelected ? "Removes this device from the filter" : "Filters bars and totals to this device")
+			.accessibilityAction(named: "Hide") { onHide() }
+		}
+		.clipped()
+		.background(Color(.secondarySystemGroupedBackground))
 	}
 }
 

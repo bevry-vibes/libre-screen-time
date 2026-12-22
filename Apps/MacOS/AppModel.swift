@@ -3,6 +3,30 @@ import SwiftUI
 import AppKit
 import LibreScreenTimeCore
 
+enum MacAppTab: String, CaseIterable, Identifiable {
+	case today
+	case macSync
+	case settings
+
+	var id: String { rawValue }
+
+	var title: String {
+		switch self {
+		case .today: return "Today"
+		case .macSync: return "Mac Sync"
+		case .settings: return "Settings"
+		}
+	}
+
+	var systemImage: String {
+		switch self {
+		case .today: return "hourglass"
+		case .macSync: return "laptopcomputer.and.iphone"
+		case .settings: return "gearshape"
+		}
+	}
+}
+
 @MainActor
 final class AppModel: ObservableObject {
 	@Published var report: UsageReport?
@@ -15,7 +39,9 @@ final class AppModel: ObservableObject {
 	@Published var earliestMonthStart: Date = UsageCalendar.monthStart(for: Date())
 	@Published var latestMonthStart: Date = UsageCalendar.monthStart(for: Date())
 	@Published var retentionPolicy: RetentionPolicy = .unlimited
+	@Published var selectedTab: MacAppTab = .today
 	@Published var devices: [DeviceInfo] = []
+	@Published var hiddenDevices: [DeviceInfo] = []
 	@Published var sources: [SourceStatus] = []
 	@Published var folders: [PermissionFolder] = MacPermissions.folders()
 	@Published var errorMessage: String?
@@ -45,6 +71,7 @@ final class AppModel: ObservableObject {
 
 	private let service: MacUsageService
 	private let retentionStore: RetentionStore
+	private let hiddenStore: HiddenDeviceStore
 	private let syncService: MacSyncService
 	private var server: HTTPServer?
 	private var syncServer: HTTPServer?
@@ -59,14 +86,16 @@ final class AppModel: ObservableObject {
 		let savedSyncEnabled = (UserDefaults.standard.object(forKey: "syncEnabled") as? Bool) ?? true
 		let hostName = Host.current().localizedName ?? "Mac"
 		let retentionStore = RetentionStore()
-		let service = MacUsageService(retention: retentionStore)
-		let usageService = MacUsageService(retention: retentionStore)
+		let hiddenStore = HiddenDeviceStore()
+		let service = MacUsageService(retention: retentionStore, hiddenDevices: hiddenStore)
+		let usageService = MacUsageService(retention: retentionStore, hiddenDevices: hiddenStore)
 		self.serverPort = savedPort
 		self.serverToken = savedToken
 		self.serverEnabled = savedServerEnabled
 		self.syncEnabled = savedSyncEnabled
 		self.syncServiceName = "Libre Screen Time - \(hostName)"
 		self.retentionStore = retentionStore
+		self.hiddenStore = hiddenStore
 		self.service = service
 		self.retentionPolicy = retentionStore.policy()
 		self.syncService = MacSyncService(
@@ -276,7 +305,10 @@ final class AppModel: ObservableObject {
 				report = loaded.report
 				weekReport = loaded.week
 			}
-			devices = try await service.devices()
+			let allDevices = try await service.allDevices()
+			let hiddenIDs = hiddenStore.hiddenDeviceIDs()
+			hiddenDevices = allDevices.filter { hiddenIDs.contains($0.id) }
+			devices = allDevices.filter { !hiddenIDs.contains($0.id) }
 			sources = await service.status()
 			errorMessage = nil
 			lastUpdated = now
@@ -387,6 +419,26 @@ final class AppModel: ObservableObject {
 			retentionPolicy = setting.policy
 		} catch {
 			self.errorMessage = "Could not save retention: \(error.localizedDescription)"
+			return
+		}
+		await refresh()
+	}
+
+	func hideDevice(id: String) async {
+		do {
+			try hiddenStore.hide(id)
+		} catch {
+			self.errorMessage = "Could not hide device: \(error.localizedDescription)"
+			return
+		}
+		await refresh()
+	}
+
+	func unhideDevice(id: String) async {
+		do {
+			try hiddenStore.unhide(id)
+		} catch {
+			self.errorMessage = "Could not unhide device: \(error.localizedDescription)"
 			return
 		}
 		await refresh()

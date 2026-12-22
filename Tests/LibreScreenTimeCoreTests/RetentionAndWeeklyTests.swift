@@ -231,4 +231,64 @@ import Testing
 		#expect(report.applications.first?.name == "Kagi Assistant")
 	}
 
+	@Test func hiddenDevicesPersistAndAreExcludedFromMacReports() async throws {
+		let home = FileManager.default.temporaryDirectory.appendingPathComponent("ost-hidden-\(UUID().uuidString)", isDirectory: true)
+		defer { try? FileManager.default.removeItem(at: home) }
+		let dbURL = home.appendingPathComponent("Library/Application Support/Knowledge/knowledgeC.db")
+		let start = TimeSupport.coreData(TestSupport.date("2026-12-22T09:00:00Z"))
+		try SQLiteFixture.createKnowledgeDatabase(at: dbURL, statements: [
+			"CREATE TABLE ZOBJECT (Z_PK INTEGER PRIMARY KEY, ZSTREAMNAME TEXT, ZVALUESTRING TEXT, ZSTARTDATE REAL, ZENDDATE REAL, ZSTRUCTUREDMETADATA INTEGER, ZSOURCE INTEGER)",
+			"CREATE TABLE ZSOURCE (Z_PK INTEGER PRIMARY KEY, ZBUNDLEID TEXT, ZDEVICEID TEXT)",
+			"CREATE TABLE ZSTRUCTUREDMETADATA (Z_PK INTEGER PRIMARY KEY, Z_DKDIGITALHEALTHMETADATAKEY__WEBDOMAIN TEXT)",
+			"INSERT INTO ZSOURCE (Z_PK, ZBUNDLEID, ZDEVICEID) VALUES (1, 'com.apple.Safari', NULL)",
+			"INSERT INTO ZSOURCE (Z_PK, ZBUNDLEID, ZDEVICEID) VALUES (2, 'com.apple.mobilemail', 'hidden-phone')",
+			"INSERT INTO ZOBJECT (Z_PK, ZSTREAMNAME, ZVALUESTRING, ZSTARTDATE, ZENDDATE, ZSTRUCTUREDMETADATA, ZSOURCE) VALUES (1, '/app/usage', 'com.example.local', \(start), \(start + 600), NULL, 1)",
+			"INSERT INTO ZOBJECT (Z_PK, ZSTREAMNAME, ZVALUESTRING, ZSTARTDATE, ZENDDATE, ZSTRUCTUREDMETADATA, ZSOURCE) VALUES (2, '/app/usage', 'com.apple.mobilemail', \(start), \(start + 1200), NULL, 2)",
+		])
+		let remoteDir = home.appendingPathComponent("Library/Biome/streams/restricted/App.InFocus/remote/hidden-phone")
+		try FileManager.default.createDirectory(at: remoteDir, withIntermediateDirectories: true)
+		let data = SEGBBuilder.build(entries: [.init(payload: Data([1, 2, 3]), state: 1, stamp: 0)], creation: TestSupport.date("2026-12-22T09:00:00Z"))
+		try data.write(to: remoteDir.appendingPathComponent("800000000000000"))
+		let hiddenURL = LibreScreenTimePaths.defaultHiddenDevicesURL(home: home)
+		let hiddenStore = HiddenDeviceStore(url: hiddenURL)
+		#expect(hiddenStore.hiddenDeviceIDs().isEmpty)
+		try hiddenStore.hide("hidden-phone")
+		#expect(HiddenDeviceStore(url: hiddenURL).isHidden("hidden-phone"))
+		let now: @Sendable () -> Date = { TestSupport.date("2026-12-22T12:00:00Z") }
+		let service = MacUsageService(home: home, now: now, hiddenDevices: HiddenDeviceStore(url: hiddenURL))
+		let all = try await service.allDevices()
+		#expect(all.contains { $0.id == "hidden-phone" })
+		let visible = try await service.devices()
+		#expect(visible.contains { $0.id == "hidden-phone" } == false)
+		let query = UsageQuery(start: TestSupport.date("2026-12-22T00:00:00Z"), end: TestSupport.date("2026-12-23T00:00:00Z"))
+		let report = try await service.report(for: query)
+		#expect(abs(report.totalSeconds - 600) < 0.001)
+		#expect(report.devices.contains { $0.deviceID == "hidden-phone" } == false)
+		let suggestions = await service.suggestions()
+		#expect(suggestions.devices.contains { $0.id == "hidden-phone" } == false)
+		try hiddenStore.unhide("hidden-phone")
+		let restored = try await service.report(for: query)
+		#expect(abs(restored.totalSeconds - 1800) < 0.001)
+		#expect(restored.devices.contains { $0.deviceID == "hidden-phone" })
+	}
+
+	@Test func syncedMacStoreFiltersHiddenDevices() throws {
+		let url = FileManager.default.temporaryDirectory.appendingPathComponent("lst-macsync-hidden-\(UUID().uuidString).json")
+		defer { try? FileManager.default.removeItem(at: url) }
+		let store = SyncedMacStore(url: url)
+		let devices = [
+			DeviceInfo(id: "mac-abc12345", name: "Test Mac", model: "Mac", platform: "macOS", isLocal: false),
+			DeviceInfo(id: "phone-1", name: "Synced iPhone", model: "24C101", platform: "iOS", isLocal: false),
+		]
+		let samples = [
+			UsageSample(kind: .application, identifier: "com.example.mac", name: "Mac App", deviceID: "mac-abc12345", deviceName: "Test Mac", start: TestSupport.date("2026-12-22T09:00:00Z"), end: TestSupport.date("2026-12-22T10:00:00Z"), source: "test"),
+			UsageSample(kind: .application, identifier: "com.example.phone", name: "Phone App", deviceID: "phone-1", deviceName: "Synced iPhone", start: TestSupport.date("2026-12-22T09:00:00Z"), end: TestSupport.date("2026-12-22T09:30:00Z"), source: "test"),
+		]
+		let payload = SyncSnapshotPayload(generatedAt: TestSupport.date("2026-12-22T10:00:00Z"), macDeviceID: "mac-abc12345", macName: "Test Mac", snapshot: UsageSnapshotFile(generatedAt: TestSupport.date("2026-12-22T10:00:00Z"), samples: samples, devices: devices))
+		store.upsertSnapshot(SyncedMacSnapshot(macPublicKey: "macpub", macName: "Test Mac", syncedAt: TestSupport.date("2026-12-22T10:05:00Z"), payload: payload))
+		let combined = store.combinedSnapshot(hiddenDeviceIDs: ["phone-1"])
+		#expect(combined?.devices.map(\.id) == ["mac-abc12345"])
+		#expect(combined?.samples.map(\.identifier) == ["com.example.mac"])
+	}
+
 }

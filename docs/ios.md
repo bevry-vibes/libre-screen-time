@@ -85,6 +85,7 @@ Limits:
 - The iPhone refreshes only when the app or the refresh intent runs. iOS background limits apply.
 - The snapshot covers the Mac's retention setting (Unlimited, 3 months, 1 month, 3 weeks, 2 weeks, 1 week, 3 days, or Today). Change it in Settings > History Retention on iPhone or History Retention on macOS; the newest setting wins and syncs on the next pull. The iPhone prunes stored snapshots to match.
 - Device aliases set on the Mac travel inside the encrypted snapshot payload and are applied to device rows and reports on the iPhone.
+- Swipe a device row left on the Today tab to hide it; hidden devices are listed in Settings > Hidden Devices with an Unhide button. Hidden devices are excluded from synced reports and totals until unhidden.
 - The iPhone stores paired Mac keys and snapshots in its app container with file protection enabled.
 
 ## first run on iPhone with a Family Controls build

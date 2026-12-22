@@ -89,7 +89,7 @@ final class IOSUsageRuntime: UsageReporting, @unchecked Sendable {
 	}
 
 	private func syncedMacReport(for query: UsageQuery, policy: RetentionPolicy, now: Date) -> UsageReport? {
-		guard let combined = SyncedMacStore.shared.combinedSnapshot(policy: policy, now: now) else { return nil }
+		guard let combined = SyncedMacStore.shared.combinedSnapshot(policy: policy, now: now, hiddenDeviceIDs: HiddenDeviceStore().hiddenDeviceIDs()) else { return nil }
 		let source = SourceStatus(id: "mac.sync", path: SyncedMacStore.shared.url.path, available: true, readable: true, recordCount: combined.samples.count, note: "End-to-end encrypted snapshot synced from paired Macs.")
 		return UsageAnalytics.report(samples: combined.samples, devices: combined.devices, query: query, sources: [source] + combined.sources, notes: combined.notes, generatedAt: combined.generatedAt)
 	}
@@ -136,7 +136,7 @@ final class IOSUsageRuntime: UsageReporting, @unchecked Sendable {
 			}
 		}
 		var deviceSuggestions = [UsageSuggestion(id: device.id, name: device.name, detail: device.platform)]
-		if let combined = SyncedMacStore.shared.combinedSnapshot(policy: RetentionStore().policy()) {
+		if let combined = SyncedMacStore.shared.combinedSnapshot(policy: RetentionStore().policy(), hiddenDeviceIDs: HiddenDeviceStore().hiddenDeviceIDs()) {
 			for syncedDevice in combined.devices where !deviceSuggestions.contains(where: { $0.id == syncedDevice.id }) {
 				deviceSuggestions.append(UsageSuggestion(id: syncedDevice.id, name: syncedDevice.name, detail: syncedDevice.platform))
 			}
