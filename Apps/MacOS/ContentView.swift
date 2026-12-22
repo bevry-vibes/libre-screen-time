@@ -26,6 +26,7 @@ struct ContentView: View {
 			.padding(.horizontal, 24)
 			.padding(.top, 8)
 			.padding(.bottom, 72)
+			.background(OverlayScrollerConfigurator().frame(width: 0, height: 0))
 		}
 		.overlay(alignment: .bottom) {
 			bottomTabBar
@@ -1154,5 +1155,40 @@ private final class EditableNameField: NSTextField {
 		let result = super.resignFirstResponder()
 		if result { allowFocus = false }
 		return result
+	}
+}
+
+private struct OverlayScrollerConfigurator: NSViewRepresentable {
+	final class ProbeView: NSView {
+		override func viewDidMoveToWindow() {
+			super.viewDidMoveToWindow()
+			configure()
+		}
+
+		override func layout() {
+			super.layout()
+			configure()
+		}
+
+		func configure() {
+			var candidate = superview
+			while let view = candidate {
+				if let scrollView = view as? NSScrollView {
+					if scrollView.scrollerStyle != .overlay {
+						scrollView.scrollerStyle = .overlay
+					}
+					return
+				}
+				candidate = view.superview
+			}
+		}
+	}
+
+	func makeNSView(context: Context) -> ProbeView {
+		ProbeView()
+	}
+
+	func updateNSView(_ nsView: ProbeView, context: Context) {
+		nsView.configure()
 	}
 }
