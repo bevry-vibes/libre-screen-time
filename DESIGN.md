@@ -78,7 +78,7 @@ Only written entries with a valid CRC-32 are read.
 - Pseudo applications `com.apple.loginwindow`, `com.apple.IdleScreen`, `com.apple.springboard`, and `com.apple.backboardd` are excluded.
 - Foreground spells pair start and stop events. A new start closes any other open application. A spell with no end is closed at the next application start, at 30 minutes, or now, whichever comes first.
 - Device names: the local Mac uses its host name. Remote devices use `DevicePeer.name` when present, then a platform-aware fallback with the first 8 characters of the UUID such as "Synced iPhone 96C9457C" or "Synced Apple TV BB66DDD8". Apple leaves `DevicePeer.name` empty on current builds, so the fallback is the normal result. User aliases in `~/Library/Application Support/LibreScreenTime/device-aliases.json` (0600) override names for the dashboard, reports, CLI, HTTP API, snapshots, and iPhone sync; an empty alias resets to the default name. The dashboard edits the alias inline from the device name: click selects all, Return saves, Escape cancels.
-- Dashboard bars: each device gets a persistent colour from a hash of its device ID. Application and website bars are stacked by device using per-item device seconds. Clicking device rows toggles a multi-device filter that recalculates bar values, ordering, and totals to the selected devices. Hovering a device row for 2 seconds starts preview mode for that device, highlighting its segments, dimming others, and adapting totals while leaving bar values unchanged; while preview mode is active, moving across other device rows switches the preview immediately, and leaving the device rows ends it. Hovering time bars does nothing. Clicking selected devices clears the filter. Device rows sit flush against their dividers and the active tint spans the full row.
+- Dashboard bars: each device gets a persistent colour from a hash of its device ID. Application and website bars are stacked by device using per-item device seconds. Clicking device cards toggles a multi-device filter that recalculates heatmap values, bar values, ordering, and totals to the selected devices. Clicking selected cards clears the filter; the hover-preview mode was removed because the calendar and device-card selection model makes it redundant. Device cards show every known visible device without a heading or per-card totals, size to their content with one-row or stacked two-line layouts, and center as a group. With no active device filter, every card shows a checked badge but no active highlight; selected subsets show checks and the same blue selection border used by the calendar only on included cards (the card tint remains device-coloured). Device names are plain clickable selection targets unless rename mode is active; right-clicking a card opens Rename and Hide, and Rename always cancels any prior rename, resets to the active name, switches only the name into the inline text field with select-all, Return to save, and click-away or Escape to cancel.
 - Application names: AppNameCatalog.australianTopApps covers the top 100 free and top 100 paid Australian App Store apps. AppNameCatalog.commonAppNames covers common Apple system and service bundle identifiers, cross-platform Mac/iPhone/tvOS apps, and developer identifiers. MacUsageService also scans installed Mac apps (skipping empty display names and preferring catalogue names) so local names resolve from Info.plist when available. UsageAnalytics resolves blank or raw-identifier sample names through the catalogue. Truly unknown bundle identifiers display as the bundle identifier. Website visits from knowledgeC are capped at 6 hours and clipped to matching browser foreground intervals per device.
 
 ## Data sources on iOS
@@ -123,14 +123,14 @@ The free Personal Team build has no Family Controls entitlement. Mac Sync sends 
 - **Snapshot:** the Mac collects only the retained window for the effective policy: Unlimited reads all available data, Today starts at local midnight, 3 days/1 week/2 weeks/3 weeks include today and the previous 2/6/13/20 days, and 1 month/3 months subtract calendar months. The Mac rewrites its local device to `mac-<public key prefix>`. Remote devices synced to the Mac keep their UUIDs. The iPhone merges all synced Mac snapshots filtered by its retention policy. When the iPhone has no own Screen Time data, `report`, App Intents, and the HTTP API answer from the synced snapshots.
 - **App Intent:** `RefreshScreenTimeSyncIntent` calls `refreshSync()` on the active provider. On iOS it discovers paired Macs, pulls, and summarizes the result. On Mac it refreshes the local snapshot. App Shortcut phrases are registered in both app targets.
 - **What is exposed in plaintext:** the Bonjour service name (Mac host name), the Mac public key, protocol version, and pairing availability. No Screen Time content.
-- **Month heatmap calendar:** both macOS and iOS drop the separate Day / Week picker in favour of a continuously scrollable vertical calendar of unique weeks across available data. The timeline is bounded to the week containing the earliest available sample through the week containing the current day: no padding weeks before or after available data are rendered, and the scroll viewport shrinks when all available weeks fit, preventing scrolling beyond available data. A small internal grid inset keeps selection rings on edge rows fully visible without adding scrollable empty weeks. Rows use one pass of daily buckets from the timeline sample set, with red heatmap cells using stepped red opacities and shades; week-number cells are heatmapped separately by weekly total and contain both the week number and its total. Text on heatmap cells uses primary contrast colour rather than blue on red. Unselected day and week cells are never dimmed or faded based on the active month or selection; only the blue selection ring marks the selected day or week, and disabled dates outside the available range keep their disabled state. A new column left of the week numbers spells the month name vertically (for example D E C E M B E R), falling back to a rotated single-line month name when a partial month block is too short for stacked letters; clicking or tapping a month label selects that month's totals and centers its block, and only the active month filter's label block gets a blue outline, while day/week filters show no blue month outline and inactive labels have no background or border. Month day and week cells have no month outline (selected day/week rings and month navigation stay blue). The current day is selected by default (day totals). Clicking a day selects that day, clicking a week number selects that week (weekly total, daily average, seven-day chart with a dashed daily average line, and aggregated lists), and clicking the selected day or week again selects month totals. Previous/next month arrows animate the scroll to center that month's owned week block, and when month totals are already active they also select that month (needed when all available weeks fit on screen); scrolling never changes a day/week filter, and while month totals are active manual scrolling selects the majority visible month once another month has more visible week weight. Week number cells belong to their majority-owned month block, so selecting a boundary week keeps its month context consistent. Today scrolls to and selects the current day. Calendar weeks, week numbers, timeline day buckets, month blocks, month labels, and the vertical month name live in Core (`UsageCalendar`, `UsageCalendarTimeline`, `UsageCalendarMonthBlock`, `UsageMonthReport`). Device colours remain persistent for per-device segments, while unsegmented progress bars use red. macOS and the iPhone synced dashboard use the same calendar; the macOS menu bar always shows today.
+- **Month heatmap calendar:** both macOS and iOS drop the separate Day / Week picker in favour of a continuously scrollable vertical calendar of unique weeks across available data. The timeline is bounded to the week containing the earliest available sample through the week containing the current day: no padding weeks before or after available data are rendered, and the scroll viewport shrinks when all available weeks fit, preventing scrolling beyond available data. A small internal grid inset keeps selection rings on edge rows fully visible without adding scrollable empty weeks, and the column-heading row sits tightly above the grid so there is minimal vertical whitespace between headings and cells. Rows use one pass of daily buckets from the timeline sample set, with red heatmap cells using stepped red opacities and shades; week-number cells are heatmapped separately by weekly total and contain both the week number and its total. Day cells show hours and minutes when every available day has both units; if any available day lacks both units (it is an exact hour or under an hour), all day cells use a single dominant unit (hours only when an hour or more, otherwise minutes) for consistency. Week cell totals always use that single dominant unit so the narrow week cards are not cramped, matching the iOS guidance on both platforms. Column heading labels share a compact, equal semibold text size (the Month heading is no longer smaller than the others). When a device filter is active, day cells and week totals use only those devices' seconds and rescale to the filtered maximum. Text on heatmap cells uses primary contrast colour rather than blue on red. Unselected day and week cells are never dimmed or faded based on the active month or selection; only the blue selection ring marks the selected day or week, and disabled dates outside the available range keep their disabled state. Consecutive months are separated by a faint grey divider stroke drawn only along internal cell edges between adjacent months, not around the outer perimeter, with no wrapping outline and no rounded frame; each bend where the divider steps between days is smoothly rounded (day cells follow their own calendar month, boundary week cells follow their touching month). The divider steps through the grid gaps so a boundary day such as 30 November stays grouped with November within a December-owned week while the month-name column itself stays background-free. A new column left of the week numbers spells the month name vertically (for example D E C E M B E R), falling back to a rotated single-line month name when a partial month block is too short for stacked letters; clicking or tapping a month label selects that month's totals and centers its block, clicking the already-selected month label again returns to today and scrolls back to the current day, and only the active month filter's label block gets a blue outline, while day/week filters show no blue month outline and inactive labels have no background or border; the selected month's outline is taller than its block by one block-spacing on both top and bottom, giving single-row months like November visible top and bottom whitespace, with its bottom edge capped at the next month's top edge; the top expansion applies only to the first month block, while later blocks (such as December) keep their top edge aligned to their own block so they do not extend into the previous month's whitespace. Month day and week cells have no month outline (selected day/week rings and month navigation stay blue). The Month and Week column headings are clickable/tappable buttons with the tooltips "Select all visible Months" and "Select all visible Weeks"; clicking them selects all visible months or weeks, with heading Months/Weeks and pills such as Nov – Dec 2026 (cross-year Nov 2025 – Jan 2026) or 2026 W48 – 52, highlighting the month labels or week cells blue, and clicking the already-selected heading again returns to today; there is no second select-all state for week/month headers. Weekday column headers use the tooltip/accessibility label "Select all Wednesdays" and select the entire weekday column across all available dates, marking matching day cells with the blue ring and tinting the weekday header blue; the heading is the plural weekday (Wednesdays) and the pill is a semicolon-separated grouped date list with the year attached (for example 25 Nov; 2, 9, 16 Dec 2026, or 24 Dec 2025; 7 Jan 2026 across years). Once that weekday column is selected, its heading has no hover and clicking it again unselects the weekday column and selects the month with the majority of visible weekdays for that weekday. Navigation arrows are disabled while a weekday/week/month aggregate is selected. Disabled calendar controls have no hover tooltip, while every selectable calendar control has one. The current day is selected by default (day totals). Clicking a day selects that day, clicking a week number selects that week (weekly total and aggregated lists) and marks every available day cell of that week with the blue selection ring just as weekday selection marks all matching days, and clicking the selected day or week again selects month totals; the Weeks heading highlights all available days of the visible weeks; month summaries and month-filter headers show the month's available data date range (from max month start/earliest day through min month end/current day) instead of a generic month-totals label. Previous/next arrows step the current selection by one day, week, or month respectively (clamped to available data, with the matching previous/next day, week, or month label) and scroll the target into view; scrolling never changes a day/week filter, and while month totals are active manual scrolling selects the majority visible month once another month has more visible week weight. Week number cells belong to their majority-owned month block, so selecting a boundary week keeps its month context consistent. Today scrolls to and selects the current day. Calendar weeks, week numbers, timeline day buckets, month blocks, month labels, and the vertical month name live in Core (`UsageCalendar`, `UsageCalendarTimeline`, `UsageCalendarMonthBlock`, `UsageMonthReport`). Device colours remain persistent for per-device segments, while unsegmented progress bars use red. The calendar header adapts to the selection: a day uses a year-month-date heading (for example 2026 December 22) with a Today, Yesterday, or weekday-name pill; a week uses a year-and-spelled-week heading (for example 2026 Week 52) with the plain date-range pill; a month uses a year-and-month heading (for example 2026 December) with the available-data range pill; the Weeks, Months, and plural weekday headings use their respective aggregate pills. The selected filtered total (and estimate badge when needed) sits right after the pill; on macOS the total is centered in the header and stays directly after the date pill, while on iOS the heading, date pill, total, and optional estimate badge all share a single line and uniformly scale down through stepped font sizes until they fit; the navigation buttons appear beside that headline only when the complete natural-size headline fits with them, otherwise prior/next/Today are dropped together and the headline total is aligned to the right edge of the row while the heading and pill stay left. There is no separate summary card or bottom footer, and the old hint text, hover-preview copy, daily-average line, and sync/encryption verbosity are removed. On both macOS and iOS a separate averages card above the calendar shows the monthly average (left), weekly average (middle), and daily average (right) computed across the available timeline (fractional covered months, average week, and average day) for the active device filter, with each label and value centered in its equal one-third column; on iOS the word "average" wraps onto its own centered second line for each label so all three labels keep comfortable horizontal whitespace. macOS and the iPhone synced dashboard use the same calendar; the macOS menu bar always shows today.
 - **Retention enforcement:** `MacUsageService.collect(in:)` clamps every read interval to the retention cutoff, so Biome file discovery, knowledgeC SQL, website reads, snapshots, suggestions, CLI/HTTP/MCP direct queries, and Mac-to-iPhone sync never fetch usage before the cutoff. Mac source selection between Biome and knowledgeC is per calendar day so a multi-day week or month query cannot lose knowledgeC-only days when Biome covers another day of the same week. iOS clamps local `IOSUsageRuntime` queries and report-extension week intervals, and `SyncedMacStore.combinedSnapshot(policy:)` plus `pruneSnapshots(policy:)` filter and remove samples older than the cutoff on the iPhone. The retention picker lives in macOS History Retention and iOS Settings > History Retention.
-- **Device alias sync:** the Mac includes its `deviceAliases` map (including the local Mac alias keyed by its synced `mac-<prefix>` id) in `SyncSnapshotPayload`. `SyncedMacStore.combinedSnapshot` applies the latest aliases to devices and sample names, so renamed devices appear on the iPhone with the next encrypted pull. The iPhone triggers a background refresh when it becomes active.
+- **Device alias sync:** the Mac includes its `deviceAliases` map (including the local Mac alias keyed by its synced `mac-<prefix>` id) in `SyncSnapshotPayload`. `SyncedMacStore.combinedSnapshot` applies the latest aliases to devices and sample names, so renamed devices appear on the iPhone with the next encrypted pull. The iPhone triggers a background refresh when it becomes active. A rename made on the iPhone is stored in local-device-aliases.json as a local override applied after synced aliases.
 - **Application names:** `AppNameCatalog.commonAppNames` covers common macOS, iOS, tvOS, system service, Australian App Store, and developer bundle identifiers; `AppNameCatalog.builtInName` resolves them. `UsageAnalytics.report` falls back to the catalog when a sample has no name or a raw bundle identifier, and `MacUsageService.installedApplications` skips empty display names and prefers the catalog's friendly name.
 - **Website usage sanity:** `KnowledgeCProvider.webSamples` caps each visit at 6 hours (matching Biome), and `MacUsageService` clips website samples to matching browser foreground intervals per device. This keeps stale open web-usage rows from inflating website totals beyond browser usage.
 - **iOS refresh responsiveness:** `MacSyncController` runs discovery, encrypted pulls, snapshot writes, retention sync, and pruning in detached background work; `SyncedUsageModel` computes month and selected reports off the main actor and recomputes selection from cached snapshots. The iOS calendar stays interactive while a sync is in progress, and taps made during a background reload are preserved rather than overwritten by the completed reload.
-- **macOS window and hiding devices:** the macOS window uses a floating Liquid Glass capsule tab bar at the bottom of the window with Usage, Mac Sync, and Settings tabs mirroring the iOS tabs, leaving the titlebar for the window title and refresh control, with compact top padding below the titlebar. The main scroll view uses overlay scrollers so switching between days and weeks never shifts the layout when the scrollbar appears or disappears. Usage holds the calendar, summary, device rows, and charts; with enough width, Applications and Websites render side by side in two equal panes (Applications left, Websites right), falling back to stacked sections on narrow windows. Mac Sync holds the iPhone pairing and sync controls; Settings holds History Retention, Hidden Devices, Automation, and Sources. The menu bar menu shows only today's total plus actions. Right-clicking a device row offers Hide, which persists the device ID in `hidden-devices.json` (0600). `MacUsageService` excludes hidden device samples and devices from reports, snapshots, API/CLI answers, and suggestions while retaining all devices for the Settings Hidden Devices list and Unhide action.
-- **iOS dashboard:** the iOS Usage tab uses the same card, summary, device, and bar layout as the macOS dashboard for the synced snapshot. The summary card shows the filtered total, estimate badge, active filter caption, refresh button, last sync time, and encryption note. Device rows use the shared persistent colour hash (`Apps/Shared/DeviceVisualStyle.swift`) and platform symbols, and tapping a device toggles multi-device filtering. Swiping a device row left reveals a red Hide action and a full swipe hides the device; Settings lists hidden devices with an Unhide button, backed by `hidden-devices.json`. Applications and websites render stacked device-coloured bars and recompute ordering, bar maxima, and totals for the selected devices; they sit side by side in equal panes when width supports two 300-point columns and otherwise stack vertically, and sections with no matching items after filtering are hidden. The iOS page uses custom page headers with hidden navigation bars, grouped cards, and compact status cards so the synced data is first on the Usage tab. The report extension view uses the same typography and bar geometry for local Screen Time reports.
+- **macOS window and hiding devices:** the macOS window uses a floating Liquid Glass capsule tab bar at the bottom of the window with Usage, Mac Sync, and Settings tabs mirroring the iOS tabs, leaving the titlebar for the window title and refresh control, with compact top padding below the titlebar and enough bottom clearance below the scrolling content to keep every row clearly above the floating tab bar. The main scroll view uses overlay scrollers so switching between days and weeks never shifts the layout when the scrollbar appears or disappears. Usage places device cards, then the averages card, then the calendar, then the device-filtered application and website lists; device cards have no heading and no per-card totals, always show every known visible device even when it has no usage in the selected period, and size to their content: content stays on one row when it fits with the device type sharing the device name's text baseline, otherwise the device name drops to a second line, with the card group centered; with enough width, Applications and Websites render side by side in two equal panes (Applications left, Websites right), falling back to stacked sections on narrow windows; when a selection has no website data, the Websites column still appears with its heading, a "No website data for this selection." message, and a note that iOS websites and non-Safari websites are not yet trackable. Mac Sync holds the iPhone pairing and sync controls; Settings holds History Retention, Hidden Devices, Automation, and Sources. The menu bar menu shows only today's total plus actions. Right-clicking a device card opens Rename and Hide; Rename activates inline editing of the device name only, and Hide persists the device ID in `hidden-devices.json` (0600). `MacUsageService` excludes hidden device samples and devices from reports, snapshots, API/CLI answers, and suggestions while retaining all devices for the Settings Hidden Devices list and Unhide action.
+- **iOS dashboard:** the iOS Usage tab uses the same card, summary, device, and bar layout as the macOS dashboard for the synced snapshot. The selected total lives in the calendar header right after the exact-date pill (with estimate badge when needed), and the averages card centered in equal one-third columns sits above the calendar; refresh uses the page's pull-to-refresh gesture. The verbose sync/encryption copy, daily-average line, and scroll hint are removed. Device cards use the shared persistent colour hash (`Apps/Shared/DeviceVisualStyle.swift`) and platform symbols, always list every known device without a heading or per-card totals, size to their content with one-row or stacked layouts, and tapping a device toggles multi-device filtering. Holding or force-touching a device card opens the Rename and Hide context menu; Rename always resets to the active name, enters inline edit, and selects all, saving a local alias override, while Hide removes the device. Swipe-to-hide is removed; Settings lists hidden devices with an Unhide button, backed by `hidden-devices.json`. Applications and websites render stacked device-coloured bars and recompute ordering, bar maxima, and totals for the selected devices; they sit side by side in equal panes when width supports two 300-point columns and otherwise stack vertically; the Websites section remains with its heading, a no-data message, and the iOS/non-Safari tracking note whenever the selection has no website data, while Applications is hidden if empty. The iOS page uses custom page headers with hidden navigation bars, grouped cards, and compact status cards so the synced data is first on the Usage tab. The report extension view uses the same typography and bar geometry for local Screen Time reports.
 
 ## Query and aggregation rules
 
@@ -220,6 +220,185 @@ The free Personal Team build has no Family Controls entitlement. Mac Sync sends 
 | Month heatmap calendar replaces the Day/Week picker with red opacity-stepped cells | Screen Time is a warning signal, so red intensity communicates danger at a glance; day, week, and month filters share one control. | A multi-week trend chart becomes a requirement. |
 | Mac source selection between Biome and knowledgeC is per calendar day | A multi-day week or month query must not drop knowledgeC-only days when Biome has records on another day of the same week. | A source exposes a reliable unified range API. |
 | Website usage capped per visit and clipped to browser foreground | Stale open knowledgeC webUsage rows produced impossible 160-hour visits; clipping keeps website totals within browser usage. | A source exposes reliable visit end events. |
+
+
+## Consumer README reference moved to DESIGN
+
+### macOS Files & Folders grant reference
+
+Libre Screen Time reads Screen Time from two folders only. Grant these folders in System Settings > Privacy & Security > Files & Folders. Do not grant Full Disk Access or all-files access.
+
+- `~/Library/Biome` — application usage, synced device usage, and synced device metadata from Screen Time. This parent folder covers the Biome streams and sync database, so no separate subfolder grant is needed.
+- `~/Library/Application Support/Knowledge` — website usage from `knowledgeC.db`.
+
+Grant the folders on macOS 27.3 or later:
+
+1. Click **Open Files & Folders** in the Libre Screen Time dashboard, or open System Settings > Privacy & Security > Files & Folders.
+2. Find Libre Screen Time.app in the list. If it is not listed or under **+** > **Recently Requested**, click **+** below the list, choose **Choose App…**, press Command-Shift-G, paste the app path from **Copy App Path**, press Return, and select Libre Screen Time.app. Quit and reopen System Settings if the list looks stale.
+3. Click the info button beside Libre Screen Time.app, then click **+** to open the folder picker.
+4. In the folder picker press Command-Shift-G, paste a folder path copied by clicking that folder row in the dashboard, press Return, and click Add. Repeat for the other folder.
+5. Click **Done**. The app polls for the grants and fills the report without a relaunch.
+
+The Full Disk Access deep link is retired in macOS 27.3, and apps are no longer pre-added to Full Disk Access or Files & Folders just by trying to read a protected path: denied private-folder probes are not stored as TCC records and do not create a **Recently Requested** entry. macOS also has no API to prefill folders or trigger the folder prompt from an app. Files & Folders is the supported pane for folder-scoped grants. Edit folder grants later from the info button beside the app in Files & Folders.
+
+If an older build left a stale entry such as another app under **Access to Protected Folders** in the info sheet, reset `SystemPolicyAppDataDetailed` and `SystemPolicyAppData` for `com.bevry.libre-screen-time` with `tccutil`, then reopen System Settings. Libre Screen Time needs only the two folder grants above.
+
+Do not grant access to a terminal or to an agent host. The app bundle holds the folder grants. The app serves the HTTP API and MCP endpoint in its own process. The CLI uses the app API when the app is running, so the terminal needs no file access.
+
+### macOS quick start and login agent
+
+1. Build and install the app, CLI, and login agent with `scripts/install.sh --build`.
+2. Grant the two folders to `Libre Screen Time.app` in System Settings > Privacy & Security > Files & Folders as described above.
+3. Relaunch the app and verify the CLI with `libre-screen-time status` and `libre-screen-time today`.
+4. Check the HTTP API with `curl 'http://127.0.0.1:47129/v1/usage?date=today&format=text'`.
+
+The login agent opens the app at login with `open -g`. The app starts the HTTP API and MCP endpoint automatically. Disable the server in the app's Automation section if you do not want it.
+
+### Apple Shortcuts intents reference
+
+| intent | result | use |
+| --- | --- | --- |
+| Get Devices | device entities | List devices to filter and pass into Check/Get Screen Time |
+| Get Applications | application entities | List applications to filter and pass into Check/Get Screen Time |
+| Get Websites | website entities | List websites to filter and pass into Check/Get Screen Time |
+| Check Screen Time | boolean | Check whether Screen Time today is more than a time limit |
+| Get Screen Time | integer minutes | Get the total for today in minutes |
+| Get Screen Time Summary | text | Get a readable summary of today |
+| Refresh Screen Time Sync | text | Pull the latest encrypted snapshot from paired Macs on iPhone, or refresh the local snapshot on Mac |
+
+Filter options:
+
+- **Time Limit** (Check only): a duration such as 2 hours or 90 minutes. The check is strictly greater than the limit.
+- **Devices**: selected devices, or empty for all devices.
+- **Applications**: selected applications, or empty for all applications.
+- **Websites**: selected websites or domains, or empty for no website filter.
+- **Include Synced Devices**: include usage synced from other devices on the same Apple Account.
+
+Use **Get Devices**, **Get Applications**, or **Get Websites**, apply a Shortcuts **Filter** or **Choose from List**, and pass the result into the matching input of Check Screen Time, Get Screen Time, or Get Screen Time Summary.
+
+Example Shortcut:
+
+1. Add **Check Screen Time** and set Time Limit to 2 hours.
+2. Add an **If** action that tests the result.
+3. If the result is true, turn on a Focus mode or show a notification.
+
+On macOS, the intents read exact local data and synced device data. On iOS, the intents read exact data when Data Access is active. Without Data Access, the intents answer from the DeviceActivity threshold ladder, or from synced Mac snapshots when a Mac is paired. The threshold ladder is an estimate with a configurable step, 5 minutes by default. See [docs/shortcuts.md](docs/shortcuts.md) and [docs/ios.md](docs/ios.md).
+
+### Mac to iPhone sync pairing reference
+
+1. In the Mac app's **iPhone Sync** section, keep **Sync with iPhone over Bonjour (encrypted)** on. The Mac advertises `_libre-screen-time._tcp` on port 47130. Approve the macOS Local Network prompt if it appears.
+2. On the iPhone, open the **Mac Sync** tab, tap **Find Macs**, then **Pair** beside the Mac. The Mac opens a **Pair with iPhone** window with a single-use 6-digit code valid for 10 minutes. Enter the code on the iPhone. You can also click **Show Pairing Code** in the Mac app first. If Bonjour is blocked, use **Pair Manually** with the Mac address, port 47130, and the code.
+3. After pairing, the Mac moves from the discovered list into **Paired Macs** on the iPhone. The iPhone pulls an encrypted snapshot of the last 7 days (or the active retention window). The Usage tab shows the synced Mac data, and App Intents and the HTTP API answer from it.
+4. Refresh from the **Mac Sync** tab or with the **Refresh Screen Time Sync** App Intent (also an App Shortcut phrase).
+
+Encryption: pairing and sync use X25519 key agreement and AES-GCM with per-request nonces, authenticated additional data, timestamps, and replay rejection. The Mac sync server serves only `/v1/sync/info`, `/v1/sync/pair`, and `/v1/sync/pull`; `GET /v1/sync/info?requestPairing=1` asks the Mac app to show its pairing window without returning the code, and Screen Time data never crosses the network in plaintext. The pairing code is single-use and expires after 10 minutes. Bonjour exposes the service name on the local network, and public Wi-Fi users can see that encrypted sync traffic exists.
+
+Limits: the Mac app must run, and both devices must reach each other on the same LAN (or use the manual address). Sync runs when the iPhone app refreshes in the foreground or when the Refresh Screen Time Sync intent runs. Shortcuts use the last synced snapshot and show its sync time. Paired iPhone data in the Mac snapshot is included as a synced device.
+
+### CLI reference
+
+```sh
+libre-screen-time today
+libre-screen-time today --device "My iPhone"
+libre-screen-time today --app com.apple.Safari --json
+libre-screen-time today --website github.com
+libre-screen-time check --over 2h
+libre-screen-time check --minutes 90 --app Safari --exit-code
+libre-screen-time apps --date yesterday
+libre-screen-time websites --date 2026-12-18
+libre-screen-time devices
+libre-screen-time status
+libre-screen-time serve --port 47129
+libre-screen-time mcp
+```
+
+The CLI tries the running app at `http://127.0.0.1:47129` first. If the app is not running, the CLI reads local files directly and uses the file access of its parent process. Use `--direct` to force a direct read. Read [docs/cli.md](docs/cli.md) for all commands and options.
+
+### MCP server reference
+
+Use the HTTP MCP endpoint while the app runs at `http://127.0.0.1:47129/mcp`, or start the stdio server with `libre-screen-time mcp`. When the app runs, the stdio server proxies to the app API and needs no terminal file access.
+
+Example MCP client configuration:
+
+```json
+{
+  "mcpServers": {
+    "libre-screen-time": {
+      "command": "/Users/you/.local/bin/libre-screen-time",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Tools: `get_screen_time`, `check_screen_time`, `list_apps`, `list_websites`, `list_devices`, `get_status`. Read [docs/mcp.md](docs/mcp.md).
+
+### HTTP API reference
+
+The app serves the HTTP API on `127.0.0.1:47129` by default. Change the port or token in the app's Automation section. A standalone server is also available with `libre-screen-time serve --host 127.0.0.1 --port 47129`; that process uses the file access of its parent.
+
+```sh
+curl 'http://127.0.0.1:47129/v1/usage?date=today'
+curl 'http://127.0.0.1:47129/v1/check?threshold_minutes=120'
+curl -X POST 'http://127.0.0.1:47129/v1/check' -H 'Content-Type: application/json' \
+  -d '{"threshold_minutes": 120, "applications": ["com.apple.Safari"], "include_synced": false}'
+curl 'http://127.0.0.1:47129/v1/devices'
+curl 'http://127.0.0.1:47129/v1/status'
+```
+
+Read [docs/http-api.md](docs/http-api.md) for routes, parameters, and response shapes.
+
+### Screen Time counting reference
+
+- With no content filter, the total counts applications only. Website usage is a breakdown of browser activity and does not add to the total.
+- With an application filter, the total counts matching application usage.
+- With a website filter, the total counts matching website usage only.
+- With both filters, the total is the union. Website usage inside a selected browser application is not counted twice.
+- Device filters apply to all queries. Application filters match bundle identifiers or application names. Website filters match domains, subdomains, and URLs.
+
+### iOS app targets and build modes
+
+The iOS app has three targets: `Libre Screen Time`, `LibreScreenTimeReport`, and `LibreScreenTimeMonitor`. It has three tabs: Usage, Mac Sync, and Settings.
+
+Apple rules from the Screen Time frameworks:
+
+- Screen Time APIs on iPhone need the `com.apple.developer.family-controls` entitlement.
+- Free Personal Teams cannot sign Family Controls. Xcode reports a signing error when a build requests it.
+- TestFlight and App Store builds need the paid Apple Developer Program. This project does not target App Store builds.
+
+Build modes:
+
+| command | configuration | entitlements | use |
+| --- | --- | --- | --- |
+| `scripts/build-ios.sh` | Debug | none, unsigned | Simulator compile check |
+| `scripts/build-ios.sh --device` | Debug | none | Free Personal Team sideload. Runs the app shell, Mac Sync, settings, App Intents, and HTTP API. Shows synced Mac Screen Time data. iPhone's own Screen Time data needs Family Controls. |
+| `scripts/build-ios.sh --family-controls` | Release | Family Controls and App Group | Paid team sideload with Screen Time report, threshold ladder, and intents |
+
+For device builds, enable Developer Mode on the iPhone first: Settings > Privacy & Security > Developer Mode. Then connect the iPhone, trust the computer, and run one of the device commands. Add `--install` to install and launch on the connected iPhone. For a free Personal Team build, open Settings > General > VPN & Device Management on the iPhone (not the top-level Settings > VPN row), select the Apple Development certificate, and tap Trust before the first launch.
+
+Read [docs/ios.md](docs/ios.md) and [docs/permissions.md](docs/permissions.md).
+
+### Development workflow and layout
+
+- `swift test` runs the core test suite.
+- `scripts/build-cli.sh` builds the CLI.
+- `scripts/build-macos.sh` builds and signs the macOS app and helper CLI.
+- `scripts/build-ios.sh` builds the iOS app and extensions.
+- `scripts/install.sh` installs the app, CLI, and login agent.
+- `scripts/uninstall.sh` removes the app, CLI, and login agent. Add `--purge` to remove preferences, caches, and logs.
+
+Layout:
+
+- `Sources/LibreScreenTimeCore`: models, query engine, macOS data providers, folder permission checks, snapshot store, HTTP router, server, API client, MCP handler, App Intents.
+- `Sources/LibreScreenTimeCLI`: the `libre-screen-time` command-line tool.
+- `Apps/MacOS`: macOS menu-bar app and dashboard.
+- `Apps/IOS`: iOS app, report extension, monitor extension, entitlements.
+- `Apps/Shared/ThresholdLadder.swift`: shared threshold ladder code for the app and monitor extension.
+- `project.yml`: XcodeGen project definition. Run `xcodegen generate` after adding files.
+- `DESIGN.md`: architecture, data source facts, decisions, and open items.
+- `docs/`: CLI, MCP, HTTP API, Shortcuts, permissions, and iOS guides.
+
+Read DESIGN.md before changing a data source or a usage rule.
 
 ## Open items
 
