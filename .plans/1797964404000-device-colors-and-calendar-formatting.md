@@ -28,3 +28,7 @@ Give every device a persistent, visually distinct color with a right-click / hol
 - Removed unused Core helpers/constants and throwing-path redundancy, removed the unused iOS badge view, fixed a test variable warning, and fixed the `IOSUsageRuntime` actor-isolation warning.
 - Updated README, DESIGN, iOS/HTTP/scripts docs, and AGENTS storage notes for the current colour sync, calendar formatting, auth, and status behavior; removed a stray trailer from DESIGN.md.
 - Verified `swift test` (56 tests in 8 suites), macOS Debug build, iOS simulator build, and signed iOS device build.
+
+## Column navigation
+
+- Calendar previous/next arrows now also work for column selections: weekday column selections move to the previous/next selectable weekday column, Weeks aggregate steps to the adjacent week selection (anchored on the last week of the active month), and Months aggregate steps to the adjacent month selection, all clamped at available data bounds and scrolling the target into view.

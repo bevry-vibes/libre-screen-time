@@ -4046,3 +4046,74 @@ I rebuilt, installed, and relaunched the Mac app. The live app now displays full
 ```
 
 do a thorough code and project quality review sweep, including check for orphans and unwarranted redundancies, make sure all references and docs and comments are up to date and consistent
+
+---
+
+# response
+
+``` json
+{ "agent": "opencode-opencodego-deepseekv41flash", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_29f488c5f0014yLO31e0tyEaA9", "time": "2026-12-22T19:44:21.612Z" }
+```
+
+Completed the quality review sweep and pushed the fixes to `origin/main`.
+
+### Code cleanup
+- Removed unused/orphaned APIs and helpers: `TimeSupport` dead formatters/utilities, `RetentionPolicy.includes`, `SyncedMacStore.phoneIdentity`/`markSynced`, `KnowledgeCProvider.streamCount`, `UsagePeriod`, `IOSBadge`, `AppModel.currentMonthStart`, `SyncKeyPair.publicKeyPrefix`, and unused `DeviceColorStore` lookup/reset branches.
+- Consolidated the duplicate sync-port constant onto `SyncCrypto.syncPort`.
+- Removed the orphaned iOS week report extension scene/view and its unused `LibreScreenTimeWeek` context; moved the remaining report context into `Apps/Shared/DeviceActivityReportContext.swift` so the app and report extension share one definition. Regenerated `project.pbxproj` and report `Info.plist`.
+- Fixed the test `devices` warning and the `IOSUsageRuntime` main-actor isolation warning.
+- Resolved the Mac device-name field Swift 6 actor-isolation warnings with proper `@MainActor` coordinator isolation and `isolated deinit`.
+
+### Documentation and consistency
+- Updated `README.md`, `DESIGN.md`, `docs/ios.md`, `docs/http-api.md`, `scripts/README.md`, and `AGENTS.md` for:
+  - persisted distinct device colours, swatch picker, and synced/local overrides
+  - current macOS/iOS day-cell formatting and fit rules
+  - unified report context and removal of week report surfaces
+  - HTTP auth/preflight, repeated query parameter, `202 Accepted`, and hourly/daily Data Access segment details
+  - current sync retention wording and storage file names
+- Removed a stray `Assisted-by:` trailer from `DESIGN.md`.
+- Refreshed architecture/decision-register entries and open items.
+
+### Verification
+- `swift test`: **56 tests in 8 suites pass**.
+- macOS Debug build succeeds without warnings.
+- iOS simulator and signed device builds succeed.
+- Working tree clean; latest commits pushed:
+  - `613eda7` — dead helper/shared code cleanup
+  - `6c0d179` — removed orphaned week report scene, shared report context
+  - `68833e8` — documentation reconciliation
+  - `60787bd` — plan/companion quality-sweep record
+  - `3dedf15` — device name field actor-isolation warning fix
+
+---
+
+# prompt
+
+``` json
+{ "harness": "opencode", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_29f4a5930001yLwFmlKBp8kW8U", "time": "2026-12-22T19:46:19.588Z" }
+```
+
+rebuild and relaunch and send to ios
+
+---
+
+# response
+
+``` json
+{ "agent": "opencode-opencodego-deepseekv41flash", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_29f4c29dd001YQMQ8lkQWvYL1B", "time": "2026-12-22T19:48:18.538Z" }
+```
+
+Rebuilt and deployed both apps:
+
+- **macOS:** Release 0.4.0 built, signed with the Bevry self-signing identity, installed to `~/Applications/Libre Screen Time.app`, and relaunched. `/health` reports `ok` on port `47129`.
+- **iOS:** Signed Debug device build rebuilt, installed, and launched on **Ben's iPhone SE**; the app process is running on the device.
+
+---
+
+# prompt
+
+``` json
+{ "harness": "opencode", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_29f4d4005001bbKhFwaS3gUyzG", "time": "2026-12-22T19:49:29.758Z" }
+```
+
+prev/next buttons seems to work for everything except for the column selections, make them work for the column selections too

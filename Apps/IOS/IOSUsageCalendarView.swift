@@ -660,21 +660,48 @@ struct IOSUsageCalendarView: View {
 		return rowAnchorID(block.weekStarts[block.weekStarts.count / 2])
 	}
 
+	private var selectableWeekdays: [Int] {
+		(0..<7).map(weekdayNumber(forColumn:)).filter(hasSelectableWeekday)
+	}
+
+	private var anchorWeekStart: Date? {
+		if let last = timeline.monthBlock(forMonthStartingAt: activeMonth, calendar: calendar)?.weekStarts.last {
+			return last
+		}
+		return timeline.weeks.last?.weekStart
+	}
+
+	private func weekStepTarget(delta: Int, from weekStart: Date) -> (row: UsageCalendarWeekRow, month: Date)? {
+		guard let raw = calendar.date(byAdding: .day, value: delta * 7, to: weekStart) else { return nil }
+		let target = UsageWeekCalendar.weekStart(for: raw, calendar: calendar)
+		let targetEnd = UsageWeekCalendar.weekEnd(startingAt: target, calendar: calendar)
+		guard target <= UsageWeekCalendar.weekStart(for: now, calendar: calendar),
+			targetEnd > earliestDay,
+			let row = timeline.weeks.first(where: { calendar.isDate($0.weekStart, inSameDayAs: target) }) else { return nil }
+		return (row, clampedMonth(UsageCalendar.ownerMonthStart(for: row, calendar: calendar)))
+	}
+
+	private func monthStepTarget(delta: Int, from month: Date) -> Date? {
+		guard let raw = calendar.date(byAdding: .month, value: delta, to: month) else { return nil }
+		let target = clampedMonth(raw)
+		return target == month ? nil : target
+	}
+
 	private var previousStepLabel: String {
 		switch selection {
 		case .day: return "Previous day"
-		case .week: return "Previous week"
-		case .month: return "Previous month"
-		case .weekday, .weeks, .months: return "Previous"
+		case .week, .weeks: return "Previous week"
+		case .month, .months: return "Previous month"
+		case .weekday: return "Previous weekday"
 		}
 	}
 
 	private var nextStepLabel: String {
 		switch selection {
 		case .day: return "Next day"
-		case .week: return "Next week"
-		case .month: return "Next month"
-		case .weekday, .weeks, .months: return "Next"
+		case .week, .weeks: return "Next week"
+		case .month, .months: return "Next month"
+		case .weekday: return "Next weekday"
 		}
 	}
 
@@ -686,18 +713,17 @@ struct IOSUsageCalendarView: View {
 			guard target >= calendar.startOfDay(for: earliestDay), target <= todayStart else { return false }
 			return timeline.month(containing: target, calendar: calendar) != nil
 		case .week(let weekStart):
-			guard let raw = calendar.date(byAdding: .day, value: delta * 7, to: weekStart) else { return false }
-			let target = UsageWeekCalendar.weekStart(for: raw, calendar: calendar)
-			let targetEnd = UsageWeekCalendar.weekEnd(startingAt: target, calendar: calendar)
-			return target <= UsageWeekCalendar.weekStart(for: now, calendar: calendar)
-				&& targetEnd > earliestDay
-				&& timeline.weeks.contains { calendar.isDate($0.weekStart, inSameDayAs: target) }
+			return weekStepTarget(delta: delta, from: weekStart) != nil
 		case .month:
-			guard let raw = calendar.date(byAdding: .month, value: delta, to: activeMonth) else { return false }
-			return clampedMonth(raw) != activeMonth
-	
-		case .weekday, .weeks, .months:
-			return false
+			return monthStepTarget(delta: delta, from: activeMonth) != nil
+		case .weekday(let weekday):
+			guard let index = selectableWeekdays.firstIndex(of: weekday) else { return false }
+			return selectableWeekdays.indices.contains(index + delta)
+		case .weeks:
+			guard let anchor = anchorWeekStart else { return false }
+			return weekStepTarget(delta: delta, from: anchor) != nil
+		case .months:
+			return monthStepTarget(delta: delta, from: activeMonth) != nil
 		}
 	}
 
@@ -711,26 +737,30 @@ struct IOSUsageCalendarView: View {
 			onSelectDay(target)
 			scrollToMonth(targetMonth, proxy: proxy, animated: true)
 		case .week(let weekStart):
-			guard let raw = calendar.date(byAdding: .day, value: delta * 7, to: weekStart) else { return }
-			let target = UsageWeekCalendar.weekStart(for: raw, calendar: calendar)
-			let targetEnd = UsageWeekCalendar.weekEnd(startingAt: target, calendar: calendar)
-			guard target <= UsageWeekCalendar.weekStart(for: now, calendar: calendar), targetEnd > earliestDay,
-				let row = timeline.weeks.first(where: { calendar.isDate($0.weekStart, inSameDayAs: target) }) else { return }
-			let targetMonth = clampedMonth(UsageCalendar.ownerMonthStart(for: row, calendar: calendar))
-			visibleMonthStart = targetMonth
-			onSelectWeek(target, targetMonth)
+			guard let step = weekStepTarget(delta: delta, from: weekStart) else { return }
+			visibleMonthStart = step.month
+			onSelectWeek(step.row.weekStart, step.month)
 			withAnimation(.snappy(duration: 0.28)) {
-				proxy.scrollTo(rowAnchorID(target), anchor: .center)
+				proxy.scrollTo(rowAnchorID(step.row.weekStart), anchor: .center)
 			}
 		case .month:
-			guard let raw = calendar.date(byAdding: .month, value: delta, to: activeMonth) else { return }
-			let target = clampedMonth(raw)
-			guard target != activeMonth else { return }
+			guard let target = monthStepTarget(delta: delta, from: activeMonth) else { return }
 			onSelectMonth(target)
 			scrollToMonth(target, proxy: proxy, animated: true)
-	
-		case .weekday, .weeks, .months:
-			return
+		case .weekday(let weekday):
+			guard let index = selectableWeekdays.firstIndex(of: weekday), selectableWeekdays.indices.contains(index + delta) else { return }
+			onSelectWeekday(selectableWeekdays[index + delta])
+		case .weeks:
+			guard let anchor = anchorWeekStart, let step = weekStepTarget(delta: delta, from: anchor) else { return }
+			visibleMonthStart = step.month
+			onSelectWeek(step.row.weekStart, step.month)
+			withAnimation(.snappy(duration: 0.28)) {
+				proxy.scrollTo(rowAnchorID(step.row.weekStart), anchor: .center)
+			}
+		case .months:
+			guard let target = monthStepTarget(delta: delta, from: activeMonth) else { return }
+			onSelectMonth(target)
+			scrollToMonth(target, proxy: proxy, animated: true)
 		}
 	}
 
