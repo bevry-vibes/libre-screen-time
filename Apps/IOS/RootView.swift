@@ -43,7 +43,7 @@ struct UsageTab: View {
 		NavigationStack {
 			IOSPage {
 				VStack(alignment: .leading, spacing: IOSDesign.sectionSpacing) {
-					IOSPageHeader(title: "Libre Screen Time", subtitle: "Screen Time observations from your synced Mac and this iPhone.")
+					IOSPageHeader(title: "Usage", subtitle: "Screen Time observations from your synced Mac and this iPhone.")
 					if isLocalAuthorized {
 						reportCard
 						thresholdCard
@@ -469,7 +469,7 @@ struct SettingsTab: View {
 			IOSSectionTitle(title: "Hidden Devices")
 			IOSCard {
 				if hidden.isEmpty {
-					IOSInfoNote(systemImage: "eye.slash", text: "No hidden devices. Swipe a device left on Today to hide it.")
+					IOSInfoNote(systemImage: "eye.slash", text: "No hidden devices. Swipe a device left on Usage to hide it.")
 				} else {
 					VStack(alignment: .leading, spacing: 12) {
 						ForEach(Array(hidden.enumerated()), id: \.element) { index, deviceID in

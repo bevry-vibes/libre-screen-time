@@ -222,13 +222,15 @@ public struct UsageMonthReport: Codable, Sendable, Hashable {
 	public var monthEnd: Date
 	public var weeks: [UsageCalendarWeekRow]
 	public var days: [UsageDayBucket]
+	public var calendarDays: [UsageDayBucket]
 	public var report: UsageReport
 
-	public init(monthStart: Date, monthEnd: Date, weeks: [UsageCalendarWeekRow], days: [UsageDayBucket], report: UsageReport) {
+	public init(monthStart: Date, monthEnd: Date, weeks: [UsageCalendarWeekRow], days: [UsageDayBucket], calendarDays: [UsageDayBucket]? = nil, report: UsageReport) {
 		self.monthStart = monthStart
 		self.monthEnd = monthEnd
 		self.weeks = weeks
 		self.days = days
+		self.calendarDays = calendarDays ?? days
 		self.report = report
 	}
 
@@ -281,12 +283,25 @@ extension UsageAnalytics {
 	) -> UsageMonthReport {
 		let monthEnd = UsageCalendar.monthEnd(startingAt: monthStart, calendar: calendar)
 		let report = UsageAnalytics.report(samples: samples, devices: devices, query: query, sources: sources, notes: notes, generatedAt: generatedAt)
-		let buckets = UsageAnalytics.dayBuckets(samples: samples, devices: devices, query: query, in: DateInterval(start: monthStart, end: monthEnd), calendar: calendar)
+		let weeks = UsageCalendar.weeks(forMonthStartingAt: monthStart, calendar: calendar)
+		let calendarStart = weeks.first?.weekStart ?? monthStart
+		let calendarEnd = UsageWeekCalendar.weekEnd(startingAt: weeks.last?.weekStart ?? monthStart, calendar: calendar)
+		var bucketQuery = query
+		bucketQuery.start = calendarStart
+		bucketQuery.end = max(calendarEnd, query.end)
+		let buckets = UsageAnalytics.dayBuckets(samples: samples, devices: devices, query: bucketQuery, in: DateInterval(start: calendarStart, end: calendarEnd), calendar: calendar)
 		let bucketMap = Dictionary(uniqueKeysWithValues: buckets.map { ($0.date, $0) })
+		var calendarDays: [UsageDayBucket] = []
+		for week in weeks {
+			for cell in week.days {
+				let day = calendar.startOfDay(for: cell.date)
+				if let last = calendarDays.last, calendar.isDate(last.date, inSameDayAs: day) { continue }
+				calendarDays.append(bucketMap[day] ?? UsageDayBucket(date: day, seconds: 0))
+			}
+		}
 		let days = UsageCalendar.daysInMonth(startingAt: monthStart, calendar: calendar).map { day in
 			bucketMap[day] ?? UsageDayBucket(date: day, seconds: 0)
 		}
-		let weeks = UsageCalendar.weeks(forMonthStartingAt: monthStart, calendar: calendar)
-		return UsageMonthReport(monthStart: monthStart, monthEnd: monthEnd, weeks: weeks, days: days, report: report)
+		return UsageMonthReport(monthStart: monthStart, monthEnd: monthEnd, weeks: weeks, days: days, calendarDays: calendarDays, report: report)
 	}
 }

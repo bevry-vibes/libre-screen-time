@@ -380,7 +380,10 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 		let current = now()
 		let clamped = clampedQuery(query, now: current)
 		let readRemote = clamped.query.includeSyncedDevices || !clamped.query.deviceIDs.isEmpty
-		let collection = try collect(in: DateInterval(start: clamped.query.start, end: clamped.query.end), readingRemoteDevices: readRemote)
+		let weeks = UsageCalendar.weeks(forMonthStartingAt: monthStart, calendar: .current)
+		let calendarStart = weeks.first?.weekStart ?? clamped.query.start
+		let calendarEnd = UsageWeekCalendar.weekEnd(startingAt: weeks.last?.weekStart ?? monthStart, calendar: .current)
+		let collection = try collect(in: DateInterval(start: calendarStart, end: max(calendarEnd, clamped.query.end)), readingRemoteDevices: readRemote)
 		var notes = collection.notes
 		if let note = clamped.note, !notes.contains(note) { notes.append(note) }
 		return UsageAnalytics.monthReport(samples: collection.samples, devices: collection.devices, query: clamped.query, monthStart: monthStart, sources: collection.sources, notes: notes, generatedAt: current)

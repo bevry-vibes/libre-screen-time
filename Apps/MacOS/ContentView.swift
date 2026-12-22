@@ -156,7 +156,7 @@ struct ContentView: View {
 	private var header: some View {
 		HStack(alignment: .firstTextBaseline) {
 			VStack(alignment: .leading, spacing: 4) {
-				Text("Libre Screen Time")
+				Text("Usage")
 					.font(.largeTitle.bold())
 				Text("Screen Time observations from this Mac and synced devices.")
 					.foregroundStyle(.secondary)
@@ -174,7 +174,7 @@ struct ContentView: View {
 		MacUsageCalendarView(
 			monthStart: month.monthStart,
 			weeks: month.weeks,
-			days: month.days,
+			days: month.calendarDays,
 			selection: model.selection,
 			earliestDay: model.earliestDay,
 			earliestMonthStart: model.earliestMonthStart,
@@ -687,7 +687,7 @@ struct ContentView: View {
 				.font(.title3.bold())
 			VStack(alignment: .leading, spacing: 8) {
 				if model.hiddenDevices.isEmpty {
-					Text("No hidden devices. Right-click a device in Today and choose Hide to hide it.")
+					Text("No hidden devices. Right-click a device in Usage and choose Hide to hide it.")
 						.font(.caption)
 						.foregroundStyle(.secondary)
 				} else {

@@ -112,7 +112,7 @@ struct SyncedDashboardView: View {
 					IOSUsageCalendarView(
 						monthStart: month.monthStart,
 						weeks: month.weeks,
-						days: month.days,
+						days: month.calendarDays,
 						selection: model.selection,
 						earliestDay: model.earliestDay,
 						earliestMonthStart: model.earliestMonthStart,

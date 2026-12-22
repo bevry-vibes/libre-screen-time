@@ -157,6 +157,7 @@ import Testing
 		#expect(UsageCalendar.elapsedDayCount(monthStart: monthStart, now: TestSupport.date("2026-12-22T10:00:00Z"), calendar: calendar) == 22)
 
 		let samples = [
+			TestSupport.sample(id: "com.example.prev", start: "2026-11-30T10:00:00Z", end: "2026-11-30T11:00:00Z"),
 			TestSupport.sample(id: "com.example.a", start: "2026-12-01T10:00:00Z", end: "2026-12-01T11:00:00Z"),
 			TestSupport.sample(id: "com.example.a", start: "2026-12-15T09:00:00Z", end: "2026-12-15T10:30:00Z"),
 			TestSupport.sample(.website, id: "github.com", start: "2026-12-15T09:00:00Z", end: "2026-12-15T09:30:00Z", browserID: "com.apple.Safari"),
@@ -164,7 +165,13 @@ import Testing
 		let query = UsageQuery(start: monthStart, end: TestSupport.date("2026-12-22T10:00:00Z"))
 		let month = UsageAnalytics.monthReport(samples: samples, devices: [], query: query, monthStart: monthStart, generatedAt: TestSupport.date("2026-12-22T10:00:00Z"), calendar: calendar)
 		#expect(month.days.count == 31)
+		#expect(month.calendarDays.count == 35)
+		#expect(month.calendarDays.first?.date == TestSupport.date("2026-11-30T00:00:00Z"))
+		#expect(abs((month.calendarDays.first?.seconds ?? 0) - 3600) < 0.001)
+		#expect(month.calendarDays.last?.date == TestSupport.date("2027-01-03T00:00:00Z"))
 		#expect(month.weeks.count == 5)
+		#expect(month.report.websites.first?.identifier == "github.com")
+		#expect(abs((month.report.websites.first?.seconds ?? 0) - 1800) < 0.001)
 		#expect(abs((month.bucket(for: TestSupport.date("2026-12-01T12:00:00Z"), calendar: calendar)?.seconds ?? 0) - 3600) < 0.001)
 		#expect(abs((month.bucket(for: TestSupport.date("2026-12-15T12:00:00Z"), calendar: calendar)?.seconds ?? 0) - 5400) < 0.001)
 		#expect(abs(month.totalSeconds() - 9000) < 0.001)
