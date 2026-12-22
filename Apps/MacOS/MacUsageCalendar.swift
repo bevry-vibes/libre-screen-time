@@ -48,11 +48,27 @@ struct MacUsageCalendarView: View {
 		calendar.startOfDay(for: now)
 	}
 
-	private var weekdaySymbols: [String] {
-		let symbols = calendar.veryShortWeekdaySymbols
+	private func orderedSymbols(_ symbols: [String]) -> [String] {
 		guard !symbols.isEmpty else { return [] }
 		let offset = max(0, min(6, calendar.firstWeekday - 1))
 		return (0..<7).map { symbols[(offset + $0) % symbols.count] }
+	}
+
+	private var fullWeekdaySymbols: [String] { orderedSymbols(calendar.weekdaySymbols) }
+	private var shortWeekdaySymbols: [String] { orderedSymbols(calendar.shortWeekdaySymbols) }
+	private var veryShortWeekdaySymbols: [String] { orderedSymbols(calendar.veryShortWeekdaySymbols) }
+
+	private func weekdayHeaderRow(_ symbols: [String]) -> some View {
+		HStack(spacing: cellSpacing) {
+			ForEach(Array(symbols.enumerated()), id: \.offset) { _, symbol in
+				Text(symbol)
+					.font(.caption2.weight(.semibold))
+					.foregroundStyle(.secondary)
+					.lineLimit(1)
+					.fixedSize(horizontal: true, vertical: false)
+					.frame(maxWidth: .infinity, minHeight: 18)
+			}
+		}
 	}
 
 	var body: some View {
@@ -88,15 +104,18 @@ struct MacUsageCalendarView: View {
 					.help("Show today")
 			}
 			HStack(spacing: cellSpacing) {
-				Text("Wk")
-					.font(.caption2.weight(.semibold))
-					.foregroundStyle(.secondary)
-					.frame(width: weekColumnWidth, height: 18)
-				ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { _, symbol in
-					Text(symbol)
-						.font(.caption2.weight(.semibold))
-						.foregroundStyle(.secondary)
-						.frame(maxWidth: .infinity, minHeight: 18)
+				ViewThatFits(in: .horizontal) {
+					Text("Week")
+					Text("Wk")
+				}
+				.font(.caption2.weight(.semibold))
+				.foregroundStyle(.secondary)
+				.lineLimit(1)
+				.frame(width: weekColumnWidth, height: 18)
+				ViewThatFits(in: .horizontal) {
+					weekdayHeaderRow(fullWeekdaySymbols)
+					weekdayHeaderRow(shortWeekdaySymbols)
+					weekdayHeaderRow(veryShortWeekdaySymbols)
 				}
 			}
 			VStack(spacing: cellSpacing) {
