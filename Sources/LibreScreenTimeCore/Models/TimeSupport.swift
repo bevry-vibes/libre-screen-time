@@ -1,24 +1,12 @@
 import Foundation
 
 public enum TimeSupport {
-	public static let coreDataOffset: TimeInterval = 978_307_200
-
 	public static func date(coreData seconds: Double) -> Date {
 		Date(timeIntervalSinceReferenceDate: seconds)
 	}
 
 	public static func coreData(_ date: Date) -> Double {
 		date.timeIntervalSinceReferenceDate
-	}
-
-	public static func unix(_ date: Date) -> Double {
-		date.timeIntervalSince1970
-	}
-
-	public static func dayRange(for date: Date, calendar: Calendar = .current) -> DateInterval {
-		let start = calendar.startOfDay(for: date)
-		let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
-		return DateInterval(start: start, end: end)
 	}
 
 	public static func parseDateOnly(_ text: String, calendar: Calendar = .current) -> Date? {
@@ -105,25 +93,6 @@ public enum TimeSupport {
 			return "\(minutes)m \(String(format: "%02d", secs))s"
 		}
 		return "\(secs)s"
-	}
-
-	public static func formatCompactDuration(_ seconds: Double) -> String {
-		let total = Int(max(0, seconds).rounded())
-		let hours = total / 3600
-		let minutes = (total % 3600) / 60
-		if hours > 0 {
-			return minutes > 0 ? "\(hours)h\(minutes)m" : "\(hours)h"
-		}
-		if minutes > 0 { return "\(minutes)m" }
-		return "\(total)s"
-	}
-
-	public static func formatClockDuration(_ seconds: Double) -> String {
-		let total = Int(max(0, seconds).rounded())
-		let hours = total / 3600
-		let minutes = (total % 3600) / 60
-		let secs = total % 60
-		return String(format: "%d:%02d:%02d", hours, minutes, secs)
 	}
 
 	public static func parseDurationText(_ text: String) -> Double? {

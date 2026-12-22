@@ -180,10 +180,6 @@ final class AppModel: ObservableObject {
 		return TimeSupport.formatDuration(todayReport.totalSeconds) + (todayReport.totalIsEstimate ? "~" : "")
 	}
 
-	var currentMonthStart: Date {
-		UsageCalendar.monthStart(for: Date())
-	}
-
 	var missingRequiredFolders: [PermissionFolder] {
 		folders.filter { $0.required && !$0.readable }
 	}

@@ -1,19 +1,5 @@
 import Foundation
 
-public enum UsagePeriod: String, Codable, Sendable, CaseIterable, Identifiable, Hashable {
-	case day
-	case week
-
-	public var id: String { rawValue }
-
-	public var title: String {
-		switch self {
-		case .day: return "Day"
-		case .week: return "Week"
-		}
-	}
-}
-
 public enum UsageWeekCalendar {
 	public static func weekStart(for date: Date, calendar: Calendar = .current) -> Date {
 		calendar.dateInterval(of: .weekOfYear, for: date)?.start ?? calendar.startOfDay(for: date)

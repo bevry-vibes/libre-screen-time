@@ -58,11 +58,6 @@ public enum RetentionPolicy: String, Codable, Sendable, CaseIterable, Identifiab
 			return calendar.startOfDay(for: calendar.date(byAdding: .month, value: -3, to: now) ?? now)
 		}
 	}
-
-	public func includes(_ date: Date, now: Date = Date(), calendar: Calendar = .current) -> Bool {
-		guard let cutoff = cutoff(now: now, calendar: calendar) else { return true }
-		return date >= cutoff
-	}
 }
 
 public struct RetentionSetting: Codable, Sendable, Equatable {

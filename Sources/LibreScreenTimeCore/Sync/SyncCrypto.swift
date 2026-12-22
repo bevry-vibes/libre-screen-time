@@ -49,10 +49,6 @@ public struct SyncKeyPair: Codable, Sendable, Equatable {
 			publicKey: key.publicKey.rawRepresentation.base64EncodedString()
 		)
 	}
-
-	public var publicKeyPrefix: String {
-		String(publicKey.filter { $0.isLetter || $0.isNumber }.prefix(8))
-	}
 }
 
 public struct SyncEncryptedPayload: Codable, Sendable, Equatable {

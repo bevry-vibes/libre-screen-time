@@ -25,7 +25,8 @@ public struct DeviceColorSwatch: Codable, Sendable, Hashable, Identifiable {
 
 public enum DeviceColorPalette {
 	/// Swatches offered in the device color picker. Blue comes last and is only used
-	/// automatically after the non-blue swatches are exhausted.
+	/// automatically after the non-blue swatches are exhausted. Red is excluded because
+	/// it conflicts with the heatmap palette.
 	public static let swatches: [DeviceColorSwatch] = [
 		DeviceColorSwatch(hex: "#D97A20", name: "Orange"),
 		DeviceColorSwatch(hex: "#D9B414", name: "Gold"),
@@ -188,14 +189,8 @@ public final class DeviceColorStore: @unchecked Sendable {
 		return state.colors
 	}
 
-	public func color(for deviceID: String) -> String? {
-		lock.lock()
-		defer { lock.unlock() }
-		return state.colors[deviceID]
-	}
-
 	/// Ensures every listed device has a persisted color. On an existing install the
-	/// first call seeds the colors devices already display; later calls assign new
+	/// first call seeds the colors that devices already display; later calls assign new
 	/// devices from the palette, avoiding every existing device color.
 	@discardableResult
 	public func prepare(deviceIDs: [String], seedLegacy: Bool) -> [String: String] {
@@ -227,17 +222,13 @@ public final class DeviceColorStore: @unchecked Sendable {
 	}
 
 	@discardableResult
-	public func setColor(_ hex: String?, for deviceID: String) throws -> [String: String] {
+	public func setColor(_ hex: String, for deviceID: String) throws -> [String: String] {
 		lock.lock()
 		defer { lock.unlock() }
-		if let hex {
-			guard let normalized = DeviceColorPalette.normalizeHex(hex) else {
-				throw DeviceColorError.invalidHex(hex)
-			}
-			state.colors[deviceID] = normalized
-		} else {
-			state.colors.removeValue(forKey: deviceID)
+		guard let normalized = DeviceColorPalette.normalizeHex(hex) else {
+			throw DeviceColorError.invalidHex(hex)
 		}
+		state.colors[deviceID] = normalized
 		try writeLocked()
 		return state.colors
 	}

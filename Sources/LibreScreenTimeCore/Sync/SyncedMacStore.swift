@@ -47,10 +47,6 @@ public final class SyncedMacStore: @unchecked Sendable {
 		return state.identity
 	}
 
-	public func phoneIdentity() -> SyncKeyPair {
-		identity()
-	}
-
 	public func pairedMacs() -> [PairedMac] {
 		lock.lock()
 		defer { lock.unlock() }
@@ -68,15 +64,6 @@ public final class SyncedMacStore: @unchecked Sendable {
 		state.pairedMacs.removeAll { $0.macPublicKey == mac.macPublicKey }
 		state.pairedMacs.append(mac)
 		writeLocked()
-		lock.unlock()
-	}
-
-	public func markSynced(macPublicKey: String, at date: Date) {
-		lock.lock()
-		if let index = state.pairedMacs.firstIndex(where: { $0.macPublicKey == macPublicKey }) {
-			state.pairedMacs[index].lastSyncedAt = date
-			writeLocked()
-		}
 		lock.unlock()
 	}
 

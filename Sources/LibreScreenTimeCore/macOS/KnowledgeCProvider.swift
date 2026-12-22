@@ -116,20 +116,5 @@ public struct KnowledgeCProvider: Sendable {
 		guard let oldest, oldest > 0 else { return nil }
 		return TimeSupport.date(coreData: oldest)
 	}
-
-	public func streamCount(_ streamName: String, in interval: DateInterval? = nil) throws -> Int {
-		let snapshot = try SQLiteSnapshot(url: databaseURL)
-		var count = 0
-		if let interval {
-			try snapshot.query("SELECT COUNT(*) FROM ZOBJECT o WHERE o.ZSTREAMNAME = ? AND o.ZENDDATE > ? AND o.ZSTARTDATE < ?", [.text(streamName), .real(TimeSupport.coreData(interval.start)), .real(TimeSupport.coreData(interval.end))]) { row in
-				count = Int(row.column(0).int ?? 0)
-			}
-		} else {
-			try snapshot.query("SELECT COUNT(*) FROM ZOBJECT o WHERE o.ZSTREAMNAME = ?", [.text(streamName)]) { row in
-				count = Int(row.column(0).int ?? 0)
-			}
-		}
-		return count
-	}
 }
 #endif

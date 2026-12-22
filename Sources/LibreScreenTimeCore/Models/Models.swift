@@ -3,9 +3,7 @@ import Foundation
 public enum LibreScreenTimeVersion {
 	public static let string = "0.4.0"
 	public static let appGroupIdentifier = "group.com.bevry.libre-screen-time"
-	public static let macBundleIdentifier = "com.bevry.libre-screen-time"
 	public static let defaultHTTPPort = 47129
-	public static let defaultSyncPort = 47130
 }
 
 public enum LibreScreenTimeError: Error, LocalizedError, Sendable, Equatable {

@@ -9,7 +9,7 @@ enum DeviceColor {
 		return DeviceColorPalette.legacyHex(for: deviceID)
 	}
 
-	static func color(for deviceID: String, colors: [String: String] = [:]) -> Color {
+	static func color(for deviceID: String, colors: [String: String]) -> Color {
 		color(hex: hex(for: deviceID, colors: colors))
 	}
 

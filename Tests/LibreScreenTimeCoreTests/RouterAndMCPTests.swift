@@ -9,11 +9,10 @@ import Testing
 			TestSupport.sample(.website, id: "github.com", start: "2026-12-19T09:00:00Z", end: "2026-12-19T09:30:00Z", browserID: "com.apple.Safari"),
 			TestSupport.sample(id: "com.example.phone", name: "Phone App", start: "2026-12-19T09:00:00Z", end: "2026-12-19T09:30:00Z", device: "phone-1", deviceName: "Test iPhone"),
 		]
-		var devices = [
+		let devices = [
 			DeviceInfo(id: DeviceInfo.localID, name: "Test Mac", model: "Mac", platform: "macOS", isLocal: true),
 			DeviceInfo(id: "phone-1", name: "Test iPhone", model: "iPhone", platform: "iOS", isLocal: false),
 		]
-		_ = devices
 		return FakeProvider(
 			samples: samples,
 			devices: devices,

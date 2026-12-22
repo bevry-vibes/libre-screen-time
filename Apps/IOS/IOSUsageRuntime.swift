@@ -36,7 +36,7 @@ final class IOSUsageRuntime: UsageReporting, @unchecked Sendable {
 		LibreScreenTimeRuntime.shared.register(self)
 	}
 
-	static func localDevice() -> DeviceInfo {
+	@MainActor static func localDevice() -> DeviceInfo {
 		DeviceInfo(id: DeviceInfo.localID, name: UIDevice.current.name, model: UIDevice.current.model, platform: "iOS", isLocal: true)
 	}
 
@@ -46,7 +46,7 @@ final class IOSUsageRuntime: UsageReporting, @unchecked Sendable {
 	}
 
 	func report(for query: UsageQuery) async throws -> UsageReport {
-		let device = Self.localDevice()
+		let device = await Self.localDevice()
 		let now = Date()
 		let retention = RetentionStore()
 		let policy = retention.policy()
@@ -95,7 +95,7 @@ final class IOSUsageRuntime: UsageReporting, @unchecked Sendable {
 	}
 
 	func devices() async throws -> [DeviceInfo] {
-		[Self.localDevice()]
+		[await Self.localDevice()]
 	}
 
 	func status() async -> [SourceStatus] {
@@ -116,7 +116,7 @@ final class IOSUsageRuntime: UsageReporting, @unchecked Sendable {
 	}
 
 	func suggestions() async -> UsageSuggestions {
-		let device = Self.localDevice()
+		let device = await Self.localDevice()
 		var apps: [UsageSuggestion] = []
 		var websites: [UsageSuggestion] = []
 		let status = await authorizationStatus()
@@ -174,7 +174,7 @@ final class IOSUsageRuntime: UsageReporting, @unchecked Sendable {
 		let now = Date()
 		let query = UsageQuery.today(now: now)
 		if let cutoff = RetentionStore().policy().cutoff(now: now), query.end <= cutoff { return }
-		let device = Self.localDevice()
+		let device = await Self.localDevice()
 		let status = await authorizationStatus()
 		if status == .approvedWithDataAccess, let report = try? await directReport(for: query, device: device) {
 			_ = report

@@ -1,7 +1,7 @@
 import Foundation
 
 public enum UsageCalendarFormatting {
-	/// Single dominant unit used by week cells and every iOS day cell: hours when an hour or more, otherwise minutes, otherwise seconds.
+	/// Single dominant unit used by week cells and when iOS day cells switch to compact mode: hours when an hour or more, otherwise minutes, otherwise seconds.
 	public static func compactCellDuration(_ seconds: Double) -> String {
 		let total = Int(max(0, seconds).rounded())
 		let hours = total / 3600
@@ -21,7 +21,7 @@ public enum UsageCalendarFormatting {
 		}
 	}
 
-	/// Full duration used when there is room for both units: always hours and minutes together (for example "1h 0m" and "0h 32m"), or seconds for under-minute totals.
+	/// Full both-unit duration used on macOS day cells and on iOS day cells when the fit check passes: always hours and minutes together (for example "1h 0m" and "0h 32m"), or seconds for under-minute totals.
 	public static func fullDayDuration(_ seconds: Double) -> String {
 		let total = Int(max(0, seconds).rounded())
 		let hours = total / 3600

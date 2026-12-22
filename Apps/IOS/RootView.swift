@@ -469,7 +469,7 @@ struct SettingsTab: View {
 			IOSSectionTitle(title: "Hidden Devices")
 			IOSCard {
 				if hidden.isEmpty {
-					IOSInfoNote(systemImage: "eye.slash", text: "No hidden devices. Swipe a device left on Usage to hide it.")
+					IOSInfoNote(systemImage: "eye.slash", text: "No hidden devices. Hold a device card on Usage and choose Hide to hide it.")
 				} else {
 					VStack(alignment: .leading, spacing: 12) {
 						ForEach(Array(hidden.enumerated()), id: \.element) { index, deviceID in
@@ -825,7 +825,7 @@ struct MacSyncTab: View {
 					.buttonStyle(.borderedProminent)
 					.controlSize(.large)
 					.disabled(manualAddress.isEmpty || manualCode.isEmpty || controller.isSyncing)
-					IOSInfoNote(systemImage: "info.circle", text: "Use this when Bonjour is blocked on the network. Enter the Mac IP address and port \(LibreScreenTimeVersion.defaultSyncPort), for example 192.168.1.20:\(LibreScreenTimeVersion.defaultSyncPort).")
+					IOSInfoNote(systemImage: "info.circle", text: "Use this when Bonjour is blocked on the network. Enter the Mac IP address and port \(SyncCrypto.syncPort), for example 192.168.1.20:\(SyncCrypto.syncPort).")
 				}
 			}
 		}
