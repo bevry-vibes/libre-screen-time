@@ -23,7 +23,6 @@ struct MacUsageCalendarView: View {
 	private let monthLetterSize: CGFloat = 10
 	private let weekColumnWidth: CGFloat = 48
 	private let visibleWeekCount: CGFloat = 5
-	private let borderMargin: CGFloat = 6
 
 	private struct ScrollMetrics: Equatable {
 		var offset: CGFloat
@@ -31,11 +30,7 @@ struct MacUsageCalendarView: View {
 	}
 
 	private var viewportHeight: CGFloat {
-		visibleWeekCount * cellHeight + (visibleWeekCount - 1) * cellSpacing + 2 * borderMargin
-	}
-
-	private var verticalInset: CGFloat {
-		(viewportHeight - cellHeight) / 2
+		visibleWeekCount * cellHeight + (visibleWeekCount - 1) * cellSpacing
 	}
 
 	private var earliestMonth: Date {
@@ -203,6 +198,13 @@ struct MacUsageCalendarView: View {
 		}
 	}
 
+	private var gridFrameHeight: CGFloat {
+		let rowCount = timeline.weeks.count
+		guard rowCount > 0 else { return cellHeight }
+		let contentHeight = CGFloat(rowCount) * cellHeight + CGFloat(rowCount - 1) * cellSpacing
+		return min(viewportHeight, contentHeight)
+	}
+
 	private func grid(proxy: ScrollViewProxy) -> some View {
 		let dayMap = Dictionary(uniqueKeysWithValues: timeline.days.map { ($0.date, $0) })
 		let blocks = timeline.monthBlocks(calendar: calendar)
@@ -246,7 +248,7 @@ struct MacUsageCalendarView: View {
 							weekTotal: weekTotals[week.weekStart] ?? 0,
 							maxDay: maxDay,
 							maxWeek: maxWeek,
-							isRowActive: calendar.isDate(rowBlock, inSameDayAs: activeMonth),
+							ownerMonth: clampedMonth(rowBlock),
 							proxy: proxy
 						)
 						.frame(height: cellHeight)
@@ -267,9 +269,8 @@ struct MacUsageCalendarView: View {
 				}
 				.frame(maxWidth: .infinity)
 			}
-			.padding(.vertical, verticalInset)
 		}
-		.frame(height: viewportHeight)
+		.frame(height: gridFrameHeight)
 		.clipped()
 		.onScrollGeometryChange(for: ScrollMetrics.self) { geometry in
 			ScrollMetrics(
@@ -287,25 +288,26 @@ struct MacUsageCalendarView: View {
 		weekTotal: Double,
 		maxDay: Double,
 		maxWeek: Double,
-		isRowActive: Bool,
+		ownerMonth: Date,
 		proxy: ScrollViewProxy
 	) -> some View {
 		HStack(spacing: cellSpacing) {
-			weekButton(week, total: weekTotal, maxWeek: maxWeek, isInActiveMonth: isRowActive, proxy: proxy)
+			weekButton(week, total: weekTotal, maxWeek: maxWeek, ownerMonth: ownerMonth, proxy: proxy)
 			ForEach(Array(week.days.enumerated()), id: \.element.date) { _, cell in
-				dayButton(cell, dayMap: dayMap, maxDay: maxDay, isRowActive: isRowActive, proxy: proxy)
+				dayButton(cell, dayMap: dayMap, maxDay: maxDay, proxy: proxy)
 			}
 		}
 	}
 
-	private func weekButton(_ week: UsageCalendarWeekRow, total: Double, maxWeek: Double, isInActiveMonth: Bool, proxy: ScrollViewProxy) -> some View {
+	private func weekButton(_ week: UsageCalendarWeekRow, total: Double, maxWeek: Double, ownerMonth: Date, proxy: ScrollViewProxy) -> some View {
 		let isSelected = selection.selectedWeekStart.map { calendar.isDate($0, inSameDayAs: week.weekStart) } ?? false
 		let weekEnd = UsageWeekCalendar.weekEnd(startingAt: week.weekStart, calendar: calendar)
 		let disabled = week.weekStart > UsageWeekCalendar.weekStart(for: now, calendar: calendar) || weekEnd <= earliestDay
 		let ratio = maxWeek > 0 ? min(1, max(0, total / maxWeek)) : 0
 		let fill = total > 0 ? ScreenTimePalette.heat(ratio: ratio, selected: isSelected) : Color.secondary.opacity(0.08)
 		return Button {
-			let targetMonth = weekTouchesActiveMonth(week) ? activeMonth : UsageCalendar.ownerMonthStart(for: week, calendar: calendar)
+			let targetMonth = ownerMonth
+			visibleMonthStart = targetMonth
 			if case .week(let selected) = selection, calendar.isDate(selected, inSameDayAs: week.weekStart) {
 				scrollToMonth(targetMonth, proxy: proxy, animated: true)
 			}
@@ -331,7 +333,6 @@ struct MacUsageCalendarView: View {
 						.stroke(Color.accentColor, lineWidth: 2)
 				}
 			}
-			.opacity(isInActiveMonth ? 1 : 0.4)
 		}
 		.buttonStyle(.plain)
 		.focusEffectDisabled()
@@ -344,7 +345,6 @@ struct MacUsageCalendarView: View {
 		_ cell: UsageCalendarCell,
 		dayMap: [Date: UsageDayBucket],
 		maxDay: Double,
-		isRowActive: Bool,
 		proxy: ScrollViewProxy
 	) -> some View {
 		let day = calendar.startOfDay(for: cell.date)
@@ -357,8 +357,6 @@ struct MacUsageCalendarView: View {
 		let dayNumber = calendar.component(.day, from: day)
 		let durationText = seconds > 0 ? TimeSupport.formatCompactDuration(seconds) : " "
 		let tooltip = "\(day.formatted(.dateTime.weekday(.wide).day().month(.wide))): \(TimeSupport.formatDuration(seconds))"
-		let activeMonthEnd = UsageCalendar.monthEnd(startingAt: activeMonth, calendar: calendar)
-		let isInActiveMonth = isRowActive && day >= activeMonth && day < activeMonthEnd
 		return Button {
 			let dayMonth = UsageCalendar.monthStart(for: day, calendar: calendar)
 			if case .day(let selected) = selection, calendar.isDate(selected, inSameDayAs: day) {
@@ -372,11 +370,11 @@ struct MacUsageCalendarView: View {
 				Text("\(dayNumber)")
 					.font(.system(size: 11, weight: isToday || isSelected ? .bold : .medium))
 					.monospacedDigit()
-					.foregroundStyle(isInActiveMonth ? Color.primary : Color.secondary)
+					.foregroundStyle(Color.primary)
 				Text(durationText)
 					.font(.system(size: 8, weight: .medium))
 					.monospacedDigit()
-					.foregroundStyle(Color.primary.opacity(isInActiveMonth ? 0.82 : 0.5))
+					.foregroundStyle(Color.primary.opacity(0.82))
 					.lineLimit(1)
 					.minimumScaleFactor(0.7)
 			}
@@ -388,7 +386,6 @@ struct MacUsageCalendarView: View {
 						.stroke(Color.accentColor, lineWidth: 2)
 				}
 			}
-			.opacity(isInActiveMonth ? 1 : 0.4)
 		}
 		.buttonStyle(.plain)
 		.focusEffectDisabled()
@@ -398,11 +395,6 @@ struct MacUsageCalendarView: View {
 		.accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
 	}
 
-	private func weekTouchesActiveMonth(_ week: UsageCalendarWeekRow) -> Bool {
-		let monthEnd = UsageCalendar.monthEnd(startingAt: activeMonth, calendar: calendar)
-		let weekEnd = UsageWeekCalendar.weekEnd(startingAt: week.weekStart, calendar: calendar)
-		return week.weekStart < monthEnd && weekEnd > activeMonth
-	}
 
 	private func heatColor(ratio: Double, seconds: Double, selected: Bool) -> Color {
 		guard seconds > 0 else {
@@ -430,10 +422,13 @@ struct MacUsageCalendarView: View {
 		guard let raw = calendar.date(byAdding: .month, value: delta, to: activeMonth) else { return }
 		let target = clampedMonth(raw)
 		guard target != activeMonth else { return }
+		if isMonthFilter { onSelectMonth(target) }
 		scrollToMonth(target, proxy: proxy, animated: true)
 	}
 
 	private func scrollToMonth(_ target: Date, proxy: ScrollViewProxy, animated: Bool) {
+		let target = clampedMonth(target)
+		visibleMonthStart = target
 		guard let id = monthCenterTarget(target) else { return }
 		if animated {
 			withAnimation(.snappy(duration: 0.28)) {
@@ -472,7 +467,7 @@ struct MacUsageCalendarView: View {
 		let maxY = metrics.offset + metrics.visibleHeight
 		var weights: [Date: Double] = [:]
 		for (index, week) in timeline.weeks.enumerated() {
-			let top = verticalInset + CGFloat(index) * (cellHeight + cellSpacing)
+			let top = CGFloat(index) * (cellHeight + cellSpacing)
 			let bottom = top + cellHeight
 			let overlap = max(0, min(maxY, bottom) - max(minY, top))
 			if overlap > 0 {

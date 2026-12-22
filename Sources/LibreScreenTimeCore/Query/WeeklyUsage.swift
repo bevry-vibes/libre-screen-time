@@ -206,6 +206,26 @@ public enum UsageCalendar {
 		return rows.sorted { $0.weekStart < $1.weekStart }
 	}
 
+	public static func timelineWeeks(startingAt earliestDay: Date, through latestDay: Date, calendar: Calendar = .current) -> [UsageCalendarWeekRow] {
+		let firstWeek = UsageWeekCalendar.weekStart(for: min(earliestDay, latestDay), calendar: calendar)
+		let lastWeek = UsageWeekCalendar.weekStart(for: max(earliestDay, latestDay), calendar: calendar)
+		guard firstWeek <= lastWeek else { return [] }
+		var rows: [UsageCalendarWeekRow] = []
+		var cursor = firstWeek
+		var guardCount = 0
+		while cursor <= lastWeek && guardCount < 2400 {
+			let days = (0..<7).compactMap { offset -> UsageCalendarCell? in
+				guard let raw = calendar.date(byAdding: .day, value: offset, to: cursor) else { return nil }
+				return UsageCalendarCell(date: calendar.startOfDay(for: raw), inMonth: true)
+			}
+			rows.append(UsageCalendarWeekRow(weekNumber: weekNumber(for: cursor, calendar: calendar), weekStart: cursor, days: days))
+			guard let next = calendar.date(byAdding: .day, value: 7, to: cursor) else { break }
+			cursor = next
+			guardCount += 1
+		}
+		return rows
+	}
+
 	public static func ownerMonthStart(for week: UsageCalendarWeekRow, calendar: Calendar = .current) -> Date {
 		var counts: [Date: Int] = [:]
 		for cell in week.days {
@@ -450,15 +470,21 @@ extension UsageAnalytics {
 		samples: [UsageSample],
 		devices: [DeviceInfo],
 		query: UsageQuery,
-		earliestMonthStart: Date,
-		latestMonthStart: Date,
+		earliestDay: Date,
+		latestDay: Date,
 		sources: [SourceStatus] = [],
 		notes: [String] = [],
 		generatedAt: Date = Date(),
 		calendar: Calendar = .current
 	) -> UsageCalendarTimeline {
-		let months = UsageCalendar.timelineMonths(from: earliestMonthStart, through: latestMonthStart, calendar: calendar)
-		let weeks = UsageCalendar.timelineWeeks(from: earliestMonthStart, through: latestMonthStart, calendar: calendar)
+		let firstDay = calendar.startOfDay(for: min(earliestDay, latestDay))
+		let lastDay = calendar.startOfDay(for: max(earliestDay, latestDay))
+		let months = UsageCalendar.timelineMonths(
+			from: UsageCalendar.monthStart(for: firstDay, calendar: calendar),
+			through: UsageCalendar.monthStart(for: lastDay, calendar: calendar),
+			calendar: calendar
+		)
+		let weeks = UsageCalendar.timelineWeeks(startingAt: firstDay, through: lastDay, calendar: calendar)
 		guard let firstWeek = weeks.first?.weekStart, let lastWeek = weeks.last?.weekStart else {
 			return UsageCalendarTimeline(months: months, weeks: [], days: [])
 		}

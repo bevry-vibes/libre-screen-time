@@ -137,6 +137,8 @@ import Testing
 		let timeline = try await service.calendarTimeline(now: now)
 		#expect(timeline.months.map(\.monthStart) == [UsageCalendar.monthStart(for: now)])
 		#expect(timeline.firstUsageDay == Calendar.current.startOfDay(for: TestSupport.date("2026-12-10T09:00:00Z")))
+		#expect(timeline.weeks.first?.weekStart == UsageWeekCalendar.weekStart(for: TestSupport.date("2026-12-10T09:00:00Z")))
+		#expect(timeline.weeks.last?.weekStart == UsageWeekCalendar.weekStart(for: now))
 		#expect(abs((timeline.day(for: TestSupport.date("2026-12-19T12:00:00Z"))?.seconds ?? 0) - 900) < 0.001)
 	}
 	@Test func calendarTimelineSharesBoundaryWeeksAndPicksMajorityVisibleMonth() throws {
@@ -191,24 +193,32 @@ import Testing
 			TestSupport.sample(.website, id: "github.com", start: "2026-12-15T10:00:00Z", end: "2026-12-15T10:30:00Z", browserID: "com.apple.Safari"),
 		]
 		let query = UsageQuery(start: nov, end: TestSupport.date("2026-12-22T10:00:00Z"))
-		let timeline = UsageAnalytics.calendarTimeline(samples: samples, devices: [], query: query, earliestMonthStart: nov, latestMonthStart: dec, generatedAt: TestSupport.date("2026-12-22T10:00:00Z"), calendar: calendar)
+		let trimmed = UsageCalendar.timelineWeeks(startingAt: TestSupport.date("2026-11-23T12:00:00Z"), through: TestSupport.date("2026-12-22T12:00:00Z"), calendar: calendar)
+		#expect(trimmed.map(\.weekStart) == [
+			TestSupport.date("2026-11-22T00:00:00Z"),
+			TestSupport.date("2026-11-29T00:00:00Z"),
+			TestSupport.date("2026-12-06T00:00:00Z"),
+			TestSupport.date("2026-12-13T00:00:00Z"),
+			TestSupport.date("2026-12-20T00:00:00Z"),
+		])
+		let timeline = UsageAnalytics.calendarTimeline(samples: samples, devices: [], query: query, earliestDay: nov, latestDay: TestSupport.date("2026-12-22T10:00:00Z"), generatedAt: TestSupport.date("2026-12-22T10:00:00Z"), calendar: calendar)
 		#expect(timeline.earliestMonthStart == nov)
 		#expect(timeline.latestMonthStart == dec)
-		#expect(timeline.weeks.count == 9)
-		#expect(timeline.days.count == 63)
+		#expect(timeline.weeks.count == 8)
+		#expect(timeline.days.count == 56)
 		#expect(timeline.days.first?.date == nov)
-		#expect(timeline.days.last?.date == TestSupport.date("2027-01-02T00:00:00Z"))
+		#expect(timeline.days.last?.date == TestSupport.date("2026-12-26T00:00:00Z"))
 		#expect(timeline.firstUsageDay == TestSupport.date("2026-11-30T00:00:00Z"))
 		#expect(abs((timeline.day(for: TestSupport.date("2026-11-30T12:00:00Z"), calendar: calendar)?.seconds ?? 0) - 3600) < 0.001)
 		#expect(abs((timeline.day(for: TestSupport.date("2026-12-15T12:00:00Z"), calendar: calendar)?.seconds ?? 0) - 5400) < 0.001)
 		#expect(timeline.weeks(forMonthStartingAt: nov, calendar: calendar).count == 5)
-		#expect(timeline.weeks(forMonthStartingAt: dec, calendar: calendar).count == 5)
+		#expect(timeline.weeks(forMonthStartingAt: dec, calendar: calendar).count == 4)
 		let timelineBlocks = timeline.monthBlocks(calendar: calendar)
 		#expect(timelineBlocks.count == 2)
 		#expect(timelineBlocks[0].monthStart == nov)
 		#expect(timelineBlocks[0].weekStarts.count == 4)
 		#expect(timelineBlocks[1].monthStart == dec)
-		#expect(timelineBlocks[1].weekStarts.count == 5)
+		#expect(timelineBlocks[1].weekStarts.count == 4)
 		#expect(timeline.monthBlock(forMonthStartingAt: dec, calendar: calendar)?.weekStarts == timelineBlocks[1].weekStarts)
 
 		let weights: [Date: Double] = [

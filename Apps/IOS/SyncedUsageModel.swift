@@ -154,15 +154,14 @@ final class SyncedUsageModel: ObservableObject {
 				let devices = combined?.devices ?? []
 				let notes = combined?.notes ?? []
 				let generatedAt = combined?.generatedAt ?? now
-				let weeks = UsageCalendar.timelineWeeks(from: earliestMonth, through: latestMonth, calendar: calendar)
-				let timelineStart = weeks.first?.weekStart ?? clampedMonth
+				let timelineStart = UsageWeekCalendar.weekStart(for: earliestDay, calendar: calendar)
 				let timelineQuery = UsageQuery(start: timelineStart, end: max(now, timelineStart))
 				let timeline = UsageAnalytics.calendarTimeline(
 					samples: samples,
 					devices: devices,
 					query: timelineQuery,
-					earliestMonthStart: earliestMonth,
-					latestMonthStart: latestMonth,
+					earliestDay: earliestDay,
+					latestDay: todayStart,
 					notes: notes,
 					generatedAt: generatedAt,
 					calendar: calendar

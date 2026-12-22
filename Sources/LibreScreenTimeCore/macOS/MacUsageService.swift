@@ -412,16 +412,14 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 		let collection = try collect(in: DateInterval(start: metadataStart, end: calendarEnd), readingRemoteDevices: true)
 		let actualEarliestDay = collection.samples.map(\.start).min().map { calendar.startOfDay(for: $0) } ?? todayStart
 		let earliestDay = min(actualEarliestDay, todayStart)
-		let earliestMonth = UsageCalendar.monthStart(for: earliestDay, calendar: calendar)
-		let weeks = UsageCalendar.timelineWeeks(from: earliestMonth, through: latestMonth, calendar: calendar)
-		let calendarStart = weeks.first?.weekStart ?? earliestMonth
+		let calendarStart = UsageWeekCalendar.weekStart(for: earliestDay, calendar: calendar)
 		let query = UsageQuery(start: calendarStart, end: max(currentTime, calendarStart))
 		return UsageAnalytics.calendarTimeline(
 			samples: collection.samples,
 			devices: collection.devices,
 			query: query,
-			earliestMonthStart: earliestMonth,
-			latestMonthStart: latestMonth,
+			earliestDay: earliestDay,
+			latestDay: todayStart,
 			sources: collection.sources,
 			notes: collection.notes,
 			generatedAt: currentTime,
