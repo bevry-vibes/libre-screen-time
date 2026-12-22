@@ -403,7 +403,7 @@ Read DESIGN.md before changing a data source or a usage rule.
 
 ## Open items
 
-- Unlock the connected iPhone and launch the installed 0.4.0 free Personal Team build to verify the sideloaded app shell on device. Queued for the owner.
+- Verify the 0.5.0 free Personal Team sideload shell and synced dashboard interactions on the connected iPhone. Queued for the owner.
 - Decide on paid Apple Developer Program membership for Screen Time data on iPhone. Family Controls is not available to Personal Teams. Queued for the owner.
 - Verify the Release Family Controls build, report rendering, threshold callback recording, and intent results on a physical iPhone after a paid team is available.
 - Verify Data Access on an EU device or Apple-provided development profile. It also needs the opt-in `com.apple.developer.family-controls.app-and-website-usage` entitlement.

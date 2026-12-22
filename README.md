@@ -4,7 +4,7 @@ Read macOS and iOS Screen Time at a glance, with a private native dashboard on y
 
 Libre Screen Time is a pure Swift app that shows how you spend your time across your Mac and synced devices. All usage data stays on your devices. It has no accounts, no telemetry, and no network upload.
 
-**Status:** early release 0.4.0. macOS 27.3 and iOS 27 are supported. The iPhone app sideloads with a free Personal Team for app shell, Mac Sync, settings, automation, and synced Mac data; reading iPhone-local Screen Time requires the Family Controls entitlement.
+**Status:** early release 0.5.0. macOS 27.3 and iOS 27 are supported. The iPhone app sideloads with a free Personal Team for app shell, Mac Sync, settings, automation, and synced Mac data; reading iPhone-local Screen Time requires the Family Controls entitlement.
 
 ## Features
 
@@ -22,9 +22,10 @@ Libre Screen Time is a pure Swift app that shows how you spend your time across 
 
 ### macOS
 
-| Today | Week (W51) | Month (December) | Mac Sync | Settings |
-| --- | --- | --- | --- | --- |
-| <img src="docs/screenshots/macos-light-today.png" width="170" alt="macOS Today view"> | <img src="docs/screenshots/macos-light-week-w51.png" width="170" alt="macOS Week 51 view"> | <img src="docs/screenshots/macos-light-month-december.png" width="170" alt="macOS December month view"> | <img src="docs/screenshots/macos-light-mac-sync.png" width="170" alt="macOS Mac Sync tab"> | <img src="docs/screenshots/macos-light-settings.png" width="170" alt="macOS Settings tab"> |
+| | Today | Week (W51) | Month (December) | Mac Sync | Settings |
+| --- | --- | --- | --- | --- | --- |
+| Light | <img src="docs/screenshots/macos-light-today.png" width="170" alt="macOS Today view in light mode"> | <img src="docs/screenshots/macos-light-week-w51.png" width="170" alt="macOS Week 51 view in light mode"> | <img src="docs/screenshots/macos-light-month-december.png" width="170" alt="macOS December month view in light mode"> | <img src="docs/screenshots/macos-light-mac-sync.png" width="170" alt="macOS Mac Sync tab in light mode"> | <img src="docs/screenshots/macos-light-settings.png" width="170" alt="macOS Settings tab in light mode"> |
+| Dark | <img src="docs/screenshots/macos-dark-today.png" width="170" alt="macOS Today view in dark mode"> | <img src="docs/screenshots/macos-dark-week-w51.png" width="170" alt="macOS Week 51 view in dark mode"> | <img src="docs/screenshots/macos-dark-month-december.png" width="170" alt="macOS December month view in dark mode"> | <img src="docs/screenshots/macos-dark-mac-sync.png" width="170" alt="macOS Mac Sync tab in dark mode"> | <img src="docs/screenshots/macos-dark-settings.png" width="170" alt="macOS Settings tab in dark mode"> |
 
 ### iPhone
 
