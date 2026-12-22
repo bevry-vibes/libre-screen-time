@@ -76,6 +76,7 @@ targets:
           - Assets.xcassets
       - path: Apps/IOS/Assets.xcassets
         buildPhase: resources
+      - path: Apps/Shared/DeviceActivityReportContext.swift
       - path: Apps/Shared/DeviceVisualStyle.swift
       - path: Apps/Shared/UsageCalendarMonthLabel.swift
       - path: Apps/Shared/UsageCalendarMonthDivider.swift
@@ -131,6 +132,7 @@ targets:
     deploymentTarget: "27.0"
     sources:
       - path: Apps/IOS/ReportExtension
+      - path: Apps/Shared/DeviceActivityReportContext.swift
     info:
       path: Apps/IOS/ReportExtension/Info.plist
       properties:
@@ -143,7 +145,6 @@ targets:
             DeviceActivityReportExtension:
               ContextIdentifiers:
                 - LibreScreenTimeToday
-                - LibreScreenTimeWeek
         EXAppExtensionAttributes:
           EXExtensionPointIdentifier: com.apple.deviceactivityui.report-extension
     settings:

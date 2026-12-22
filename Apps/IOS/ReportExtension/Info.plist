@@ -34,7 +34,6 @@
 				<key>ContextIdentifiers</key>
 				<array>
 					<string>LibreScreenTimeToday</string>
-					<string>LibreScreenTimeWeek</string>
 				</array>
 			</dict>
 		</dict>
