@@ -31,6 +31,11 @@ private func syncedValidatedSelection(_ candidate: UsageCalendarSelection, month
 		let weekEnd = UsageWeekCalendar.weekEnd(startingAt: weekStart, calendar: calendar)
 		guard weekStart < monthEnd, weekEnd > monthStart, weekStart <= UsageWeekCalendar.weekStart(for: now, calendar: calendar), weekEnd > earliestDay else { return fallback }
 		return .week(weekStart)
+	case .weekday(let weekday):
+		guard !UsageCalendar.weekdayDates(forWeekday: weekday, from: earliestDay, through: todayStart, calendar: calendar).isEmpty else { return fallback }
+		return .weekday(weekday)
+	case .weeks, .months:
+		return candidate
 	}
 }
 
@@ -49,7 +54,7 @@ private func syncedMonthReport(monthStart: Date, combined: SyncedMacStore.Combin
 	)
 }
 
-private func syncedSelectedReport(selection: UsageCalendarSelection, month: UsageMonthReport? = nil, combined: SyncedMacStore.Combined?, now: Date, calendar: Calendar) -> (report: UsageReport, week: UsageWeekReport?) {
+private func syncedSelectedReport(selection: UsageCalendarSelection, month: UsageMonthReport? = nil, combined: SyncedMacStore.Combined?, earliestDay: Date, now: Date, calendar: Calendar) -> (report: UsageReport, week: UsageWeekReport?) {
 	let samples = combined?.samples ?? []
 	let devices = combined?.devices ?? []
 	let notes = combined?.notes ?? []
@@ -80,12 +85,37 @@ private func syncedSelectedReport(selection: UsageCalendarSelection, month: Usag
 		let emptyQuery = UsageQuery(start: weekStart, end: weekStart)
 		let week = UsageAnalytics.weekReport(samples: [], devices: [], query: emptyQuery, weekStart: weekStart, notes: notes, generatedAt: generatedAt, calendar: calendar)
 		return (week.report, week)
+	case .weekday(let weekday):
+		let start = calendar.startOfDay(for: earliestDay)
+		let query = UsageQuery(start: start, end: max(start, now))
+		let report = UsageAnalytics.weekdayReport(samples: samples, devices: devices, query: query, weekday: weekday, earliestDay: start, latestDay: now, notes: notes, generatedAt: generatedAt, calendar: calendar)
+		return (report, nil)
+	case .weeks, .months:
+		let start = calendar.startOfDay(for: earliestDay)
+		let query = UsageQuery(start: start, end: max(start, now))
+		return (UsageAnalytics.report(samples: samples, devices: devices, query: query, notes: notes, generatedAt: generatedAt), nil)
 	}
+}
+
+private func syncedApplyingLocalAliases(_ aliases: [String: String], to combined: SyncedMacStore.Combined?) -> SyncedMacStore.Combined? {
+	guard !aliases.isEmpty, var merged = combined else { return combined }
+	for index in merged.devices.indices {
+		if let alias = aliases[merged.devices[index].id] {
+			merged.devices[index].name = alias
+		}
+	}
+	for index in merged.samples.indices {
+		if let alias = aliases[merged.samples[index].deviceID] {
+			merged.samples[index].deviceName = alias
+		}
+	}
+	return merged
 }
 
 @MainActor
 final class SyncedUsageModel: ObservableObject {
 	@Published private(set) var calendarTimeline: UsageCalendarTimeline?
+	@Published private(set) var knownDevices: [DeviceInfo] = []
 	@Published private(set) var monthReport: UsageMonthReport?
 	@Published private(set) var selectedReport: UsageReport?
 	@Published private(set) var weekReport: UsageWeekReport?
@@ -98,6 +128,7 @@ final class SyncedUsageModel: ObservableObject {
 	@Published private(set) var errorMessage: String?
 
 	private var combined: SyncedMacStore.Combined?
+	private let localAliases = DeviceAliasStore(url: LibreScreenTimePaths.applicationSupportDirectory().appendingPathComponent("local-device-aliases.json"))
 	private var policy: RetentionPolicy = .unlimited
 	private var hiddenDeviceIDs: Set<String> = []
 	private var monthReports: [Date: UsageMonthReport] = [:]
@@ -126,12 +157,13 @@ final class SyncedUsageModel: ObservableObject {
 		let store = SyncedMacStore.shared
 		let preferredMonth = monthStart
 		let preferredSelection = selection
+		let localAliases = self.localAliases.aliases()
 		let now = Date()
 		isLoading = true
 		reloadTask = Task { [weak self] in
 			let output = await Task.detached(priority: .userInitiated) { () -> SyncedReloadOutput in
 				let calendar = Calendar.current
-				let combined = store.combinedSnapshot(policy: policy, now: now, hiddenDeviceIDs: hiddenDeviceIDs)
+				let combined = syncedApplyingLocalAliases(localAliases, to: store.combinedSnapshot(policy: policy, now: now, hiddenDeviceIDs: hiddenDeviceIDs))
 				let todayStart = calendar.startOfDay(for: now)
 				let latestMonth = UsageCalendar.monthStart(for: now, calendar: calendar)
 				let cutoff = policy.cutoff(now: now, calendar: calendar)
@@ -167,7 +199,7 @@ final class SyncedUsageModel: ObservableObject {
 					calendar: calendar
 				)
 				let month = syncedMonthReport(monthStart: clampedMonth, combined: combined, now: now, calendar: calendar)
-				let selected = syncedSelectedReport(selection: validated, month: month, combined: combined, now: now, calendar: calendar)
+				let selected = syncedSelectedReport(selection: validated, month: month, combined: combined, earliestDay: earliestDay, now: now, calendar: calendar)
 				return SyncedReloadOutput(
 					combined: combined,
 					timeline: timeline,
@@ -183,6 +215,7 @@ final class SyncedUsageModel: ObservableObject {
 			}.value
 			guard !Task.isCancelled, let self, generation == self.reloadGeneration else { return }
 			self.combined = output.combined
+			self.knownDevices = output.combined?.devices ?? []
 			self.calendarTimeline = output.timeline
 			self.earliestDay = output.earliestDay
 			self.earliestMonthStart = output.earliestMonthStart
@@ -264,11 +297,12 @@ final class SyncedUsageModel: ObservableObject {
 		isLoading = false
 		guard let combined else { return }
 		let currentSelection = selection
+			let earliestDay = self.earliestDay
 		let now = Date()
 		selectionTask = Task { [weak self] in
 			let output = await Task.detached(priority: .userInitiated) {
 				let calendar = Calendar.current
-				return syncedSelectedReport(selection: currentSelection, combined: combined, now: now, calendar: calendar)
+				return syncedSelectedReport(selection: currentSelection, combined: combined, earliestDay: earliestDay, now: now, calendar: calendar)
 			}.value
 			guard !Task.isCancelled, let self, generation == self.selectionGeneration else { return }
 			self.selectedReport = output.report
@@ -320,9 +354,56 @@ final class SyncedUsageModel: ObservableObject {
 		updateSelectionReport()
 	}
 
+	func selectWeeks() {
+		if case .weeks = selection {
+			goToToday()
+			return
+		}
+		selection = .weeks
+		updateSelectionReport()
+	}
+
+	func selectMonths() {
+		if case .months = selection {
+			goToToday()
+			return
+		}
+		selection = .months
+		updateSelectionReport()
+	}
+
+	func selectWeekday(_ weekday: Int) {
+		let calendar = Calendar.current
+		let now = Date()
+		let start = calendar.startOfDay(for: earliestDay)
+		let todayStart = calendar.startOfDay(for: now)
+		guard !UsageCalendar.weekdayDates(forWeekday: weekday, from: start, through: todayStart, calendar: calendar).isEmpty else { return }
+		if case .weekday(let current) = selection, current == weekday {
+			if let month = UsageCalendar.majorityMonth(forWeekday: weekday, from: start, through: todayStart, calendar: calendar) {
+				selectMonth(month)
+			}
+			return
+		}
+		selection = .weekday(weekday)
+		updateSelectionReport()
+	}
+
+	func renameDevice(id: String, to name: String) {
+		do {
+			_ = try localAliases.setAlias(name, for: id)
+		} catch {
+			errorMessage = "Could not save device name: \(error.localizedDescription)"
+			return
+		}
+		reload(policy: policy, hiddenDeviceIDs: hiddenDeviceIDs)
+	}
+
 	func selectMonth(_ month: Date) {
 		let target = clampedMonth(month)
-		if case .month = selection, target == monthStart, monthReport != nil { return }
+		if case .month = selection, target == monthStart {
+			goToToday()
+			return
+		}
 		applyMonthSelection(target)
 	}
 

@@ -221,6 +221,11 @@ final class AppModel: ObservableObject {
 			let weekEnd = UsageWeekCalendar.weekEnd(startingAt: weekStart, calendar: calendar)
 			guard weekStart < monthEnd, weekEnd > monthStart, weekStart <= UsageWeekCalendar.weekStart(for: now, calendar: calendar), weekEnd > earliestDay else { return fallback }
 			return .week(weekStart)
+		case .weekday(let weekday):
+			guard !UsageCalendar.weekdayDates(forWeekday: weekday, from: earliestDay, through: todayStart, calendar: calendar).isEmpty else { return fallback }
+			return .weekday(weekday)
+		case .weeks, .months:
+			return candidate
 		}
 	}
 
@@ -263,6 +268,21 @@ final class AppModel: ObservableObject {
 			let emptyQuery = UsageQuery(start: weekStart, end: weekStart)
 			let emptyWeek = UsageAnalytics.weekReport(samples: [], devices: [], query: emptyQuery, weekStart: weekStart, generatedAt: now)
 			return (emptyWeek.report, emptyWeek)
+		case .weekday(let weekday):
+			let start = calendar.startOfDay(for: earliestDay)
+			if now > start {
+				let loaded = try await service.weekdayReport(for: UsageQuery(start: start, end: now), weekday: weekday, earliestDay: start, latestDay: now)
+				return (loaded, nil)
+			}
+			let emptyQuery = UsageQuery(start: start, end: start)
+			return (UsageAnalytics.report(samples: [], devices: [], query: emptyQuery, generatedAt: now), nil)
+		case .weeks, .months:
+			let start = calendar.startOfDay(for: earliestDay)
+			if now > start {
+				return (try await service.report(for: UsageQuery(start: start, end: now)), nil)
+			}
+			let emptyQuery = UsageQuery(start: start, end: start)
+			return (UsageAnalytics.report(samples: [], devices: [], query: emptyQuery, generatedAt: now), nil)
 		}
 	}
 
@@ -315,6 +335,12 @@ final class AppModel: ObservableObject {
 				let loaded = try await loadReport(for: selection, now: now, calendar: calendar)
 				report = loaded.report
 				weekReport = loaded.week
+		
+			case .weekday, .weeks, .months:
+				monthReport = nil
+				let loaded = try await loadReport(for: selection, now: now, calendar: calendar)
+				report = loaded.report
+				weekReport = nil
 			}
 			let allDevices = try await service.allDevices()
 			let hiddenIDs = hiddenStore.hiddenDeviceIDs()
@@ -435,7 +461,10 @@ final class AppModel: ObservableObject {
 			return
 		}
 		let target = clampedMonth(month)
-		if case .month = selection, target == calendarMonthStart, monthReport != nil { return }
+		if case .month = selection, target == calendarMonthStart {
+			await goToToday()
+			return
+		}
 		calendarMonthStart = target
 		selection = .month
 		await updateSelectedReport()
@@ -447,6 +476,40 @@ final class AppModel: ObservableObject {
 		guard target != calendarMonthStart || monthReport == nil else { return }
 		calendarMonthStart = target
 		selection = .month
+		await updateSelectedReport()
+	}
+
+	func selectWeeks() async {
+		if case .weeks = selection {
+			await goToToday()
+			return
+		}
+		selection = .weeks
+		await updateSelectedReport()
+	}
+
+	func selectMonths() async {
+		if case .months = selection {
+			await goToToday()
+			return
+		}
+		selection = .months
+		await updateSelectedReport()
+	}
+
+	func selectWeekday(_ weekday: Int) async {
+		let calendar = Calendar.current
+		let now = Date()
+		let start = calendar.startOfDay(for: earliestDay)
+		let todayStart = calendar.startOfDay(for: now)
+		guard !UsageCalendar.weekdayDates(forWeekday: weekday, from: start, through: todayStart, calendar: calendar).isEmpty else { return }
+		if case .weekday(let current) = selection, current == weekday {
+			if let month = UsageCalendar.majorityMonth(forWeekday: weekday, from: start, through: todayStart, calendar: calendar) {
+				await selectMonth(month)
+			}
+			return
+		}
+		selection = .weekday(weekday)
 		await updateSelectedReport()
 	}
 

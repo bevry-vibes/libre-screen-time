@@ -31,6 +31,9 @@ func platformSymbol(for platform: String) -> String {
 
 enum ScreenTimePalette {
 	static let danger = Color(hue: 0.0, saturation: 0.82, brightness: 0.96)
+	static func monthDivider(for colorScheme: ColorScheme) -> Color {
+		colorScheme == .dark ? Color.white.opacity(0.22) : Color.gray.opacity(0.32)
+	}
 
 	static func heat(ratio: Double, selected: Bool) -> Color {
 		let opacity: Double

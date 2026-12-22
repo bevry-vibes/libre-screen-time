@@ -4,6 +4,8 @@ import LibreScreenTimeCore
 struct UsageCalendarMonthLabel: View {
 	let monthStart: Date
 	let height: CGFloat
+	let topExpansion: CGFloat
+	let bottomExpansion: CGFloat
 	let width: CGFloat
 	let fontSize: CGFloat
 	let isActive: Bool
@@ -52,9 +54,14 @@ struct UsageCalendarMonthLabel: View {
 			if isActive {
 				RoundedRectangle(cornerRadius: 8, style: .continuous)
 					.strokeBorder(Color.accentColor, lineWidth: 2)
+					.frame(width: width, height: height + topExpansion + bottomExpansion)
+					.offset(y: (bottomExpansion - topExpansion) / 2)
 					.allowsHitTesting(false)
 			}
 		}
+		#if os(macOS)
+		.help("Select all visible \(label)")
+		#endif
 		.accessibilityElement(children: .ignore)
 		.accessibilityLabel(label)
 		.accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)

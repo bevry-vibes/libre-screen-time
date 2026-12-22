@@ -32,16 +32,16 @@
 		846C4BFF85956232B6FF41F5 /* LibreScreenTimeReportExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C638FFF135F3E76166F4496 /* LibreScreenTimeReportExtension.swift */; };
 		887A771E9B92CE2B5D209F4A /* TodayReportScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA9CCAE83E8E5E8A7787EFBF /* TodayReportScene.swift */; };
 		94E633F0F478E9F53DB8C95B /* SyncedUsageModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAC1EF30F49C6C954FC1A9A /* SyncedUsageModel.swift */; };
-		A068254CC778AB9CDE1F99D4 /* WeeklyUsageChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C66F8ABD7E69812987F55B4 /* WeeklyUsageChart.swift */; };
 		A8D5F4026A014C3C6BB084FF /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B16ECDF24AFBD1CAD883F50 /* RootView.swift */; };
 		ACFFC844702430E7058D3F44 /* MacUsageCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 572F30F3E2EDB6DEAEC7B9FC /* MacUsageCalendar.swift */; };
 		BF185D9FA72291DBBBB1C2C8 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33F17C61CF3178FFBD67FF6A /* ContentView.swift */; };
 		BF3C9EB15CAB1AEE7674E896 /* WeekReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68B39EC4CE9B5FAE715B39EC /* WeekReportView.swift */; };
 		BF98C6BF15D577CDCD356D14 /* AppShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29260B43A3363F2C22EA7C85 /* AppShortcuts.swift */; };
 		D462DA91B690A36A94C990D2 /* IOSUsageRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = B844A837BBDA182B7A976B4C /* IOSUsageRuntime.swift */; };
-		DA2F1FC3C6EED39DDF82CE0B /* WeeklyUsageChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C66F8ABD7E69812987F55B4 /* WeeklyUsageChart.swift */; };
+		D601996C49626E06F4B2312B /* UsageCalendarMonthDivider.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5DD011CA8DC3BDB0F8C94EE /* UsageCalendarMonthDivider.swift */; };
 		DB03AAE4AC0187CDC8AD98D0 /* WeekReportScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69480B2CE25152FFB1728567 /* WeekReportScene.swift */; };
 		DC2816543C76A168A4F0A855 /* IOSUsageCalendarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6827C4221BFD201E2F13667 /* IOSUsageCalendarView.swift */; };
+		DD3B154418AC836DB4677E28 /* UsageCalendarMonthDivider.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5DD011CA8DC3BDB0F8C94EE /* UsageCalendarMonthDivider.swift */; };
 		DF54F0E0FF929F457E930319 /* LibreScreenTimeReport.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 22830604E1A8F08E0A756349 /* LibreScreenTimeReport.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E00230378C06AF0B4F8D3E22 /* PairingWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 245B6C3F47532D1767AECE72 /* PairingWindow.swift */; };
 		E417164CCC077A1B9E85AEA3 /* DeviceVisualStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AA4D4AF3F651DD69E1A07C9 /* DeviceVisualStyle.swift */; };
@@ -106,7 +106,6 @@
 		6B53C46F42922BE9919EA852 /* LibreScreenTimeMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LibreScreenTimeMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		79D6B6D4CA20B70DB7C6A927 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		8B16ECDF24AFBD1CAD883F50 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
-		9C66F8ABD7E69812987F55B4 /* WeeklyUsageChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyUsageChart.swift; sourceTree = "<group>"; };
 		A80CD91B0BA8B4C8C71B5EF3 /* TodayReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayReportView.swift; sourceTree = "<group>"; };
 		AA9CCAE83E8E5E8A7787EFBF /* TodayReportScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayReportScene.swift; sourceTree = "<group>"; };
 		B844A837BBDA182B7A976B4C /* IOSUsageRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSUsageRuntime.swift; sourceTree = "<group>"; };
@@ -117,6 +116,7 @@
 		DAE0BCBDF684860ED2122F63 /* LibreScreenTimeMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibreScreenTimeMacApp.swift; sourceTree = "<group>"; };
 		DC214BE038FDD1D06F03D6E5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		DE3558C83F677C5574933B37 /* DeviceActivityReportContext+Today.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DeviceActivityReportContext+Today.swift"; sourceTree = "<group>"; };
+		E5DD011CA8DC3BDB0F8C94EE /* UsageCalendarMonthDivider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageCalendarMonthDivider.swift; sourceTree = "<group>"; };
 		ED5B144477E21CCE14CF2E19 /* MacSyncController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSyncController.swift; sourceTree = "<group>"; };
 		EFAC1EF30F49C6C954FC1A9A /* SyncedUsageModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncedUsageModel.swift; sourceTree = "<group>"; };
 		F86A87E4572D5ABEDF8A5C76 /* LibreScreenTimeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibreScreenTimeApp.swift; sourceTree = "<group>"; };
@@ -235,8 +235,8 @@
 			children = (
 				1AA4D4AF3F651DD69E1A07C9 /* DeviceVisualStyle.swift */,
 				077F4FB80560DEB643DF4F44 /* ThresholdLadder.swift */,
+				E5DD011CA8DC3BDB0F8C94EE /* UsageCalendarMonthDivider.swift */,
 				2E8ADFD7407905933A597EFC /* UsageCalendarMonthLabel.swift */,
-				9C66F8ABD7E69812987F55B4 /* WeeklyUsageChart.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -425,8 +425,8 @@
 				ACFFC844702430E7058D3F44 /* MacUsageCalendar.swift in Sources */,
 				26271CA6C985E60EF10FB69C /* MenuBarView.swift in Sources */,
 				E00230378C06AF0B4F8D3E22 /* PairingWindow.swift in Sources */,
+				DD3B154418AC836DB4677E28 /* UsageCalendarMonthDivider.swift in Sources */,
 				F942AF379FE6FA2FCDA0EC39 /* UsageCalendarMonthLabel.swift in Sources */,
-				DA2F1FC3C6EED39DDF82CE0B /* WeeklyUsageChart.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -461,8 +461,8 @@
 				3574EC6D7C0D222A07AD3E68 /* SyncedDashboardView.swift in Sources */,
 				94E633F0F478E9F53DB8C95B /* SyncedUsageModel.swift in Sources */,
 				47AEE9DC5B2458318FEE0C04 /* ThresholdLadder.swift in Sources */,
+				D601996C49626E06F4B2312B /* UsageCalendarMonthDivider.swift in Sources */,
 				6023422524ECD5A1552FAAD5 /* UsageCalendarMonthLabel.swift in Sources */,
-				A068254CC778AB9CDE1F99D4 /* WeeklyUsageChart.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
