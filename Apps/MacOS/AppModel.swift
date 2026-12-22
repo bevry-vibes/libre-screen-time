@@ -32,6 +32,7 @@ final class AppModel: ObservableObject {
 	@Published var report: UsageReport?
 	@Published var todayReport: UsageReport?
 	@Published var weekReport: UsageWeekReport?
+	@Published var calendarTimeline: UsageCalendarTimeline?
 	@Published var monthReport: UsageMonthReport?
 	@Published var calendarMonthStart: Date = UsageCalendar.monthStart(for: Date())
 	@Published var selection: UsageCalendarSelection = .day(Calendar.current.startOfDay(for: Date()))
@@ -76,6 +77,8 @@ final class AppModel: ObservableObject {
 	private var server: HTTPServer?
 	private var syncServer: HTTPServer?
 	private var didBootstrap = false
+	private var monthReports: [Date: UsageMonthReport] = [:]
+	private var selectionLoadGeneration = 0
 	private var syncTimer: Timer?
 	private var permissionTimer: Timer?
 
@@ -221,9 +224,25 @@ final class AppModel: ObservableObject {
 		}
 	}
 
-	private func loadReport(for selection: UsageCalendarSelection, month: UsageMonthReport, now: Date, calendar: Calendar) async throws -> (report: UsageReport, week: UsageWeekReport?) {
+	private func clampedMonth(_ date: Date, calendar: Calendar = .current) -> Date {
+		let month = UsageCalendar.monthStart(for: date, calendar: calendar)
+		return min(max(month, earliestMonthStart), latestMonthStart)
+	}
+
+	private func loadMonthReport(month: Date, now: Date) async throws -> UsageMonthReport {
+		if let cached = monthReports[month] { return cached }
+		let calendar = Calendar.current
+		let monthEnd = UsageCalendar.monthEnd(startingAt: month, calendar: calendar)
+		let queryEnd = max(month, min(monthEnd, now))
+		let loaded = try await service.monthReport(for: UsageQuery(start: month, end: queryEnd), monthStart: month)
+		monthReports[month] = loaded
+		return loaded
+	}
+
+	private func loadReport(for selection: UsageCalendarSelection, now: Date, calendar: Calendar) async throws -> (report: UsageReport, week: UsageWeekReport?) {
 		switch selection {
 		case .month:
+			let month = try await loadMonthReport(month: calendarMonthStart, now: now)
 			return (month.report, nil)
 		case .day(let date):
 			let dayStart = calendar.startOfDay(for: date)
@@ -249,6 +268,7 @@ final class AppModel: ObservableObject {
 
 	func refresh() async {
 		isLoading = true
+		selectionLoadGeneration += 1
 		defer { isLoading = false }
 		folders = MacPermissions.folders()
 		do {
@@ -274,34 +294,37 @@ final class AppModel: ObservableObject {
 				rawEarliest = todayStart
 			}
 			let earliest = min(calendar.startOfDay(for: rawEarliest), todayStart)
-			earliestDay = earliest
 			let earliestMonth = UsageCalendar.monthStart(for: earliest, calendar: calendar)
-			earliestMonthStart = earliestMonth
-			let month = min(max(calendarMonthStart, earliestMonth), latestMonth)
+			let timeline = try await service.calendarTimeline(now: now)
+			earliestDay = earliest
+			earliestMonthStart = timeline.earliestMonthStart ?? earliestMonth
+			latestMonthStart = timeline.latestMonthStart ?? latestMonth
+			calendarTimeline = timeline
+			monthReports.removeAll()
+
+			let month = clampedMonth(calendarMonthStart, calendar: calendar)
 			calendarMonthStart = month
 			selection = validatedSelection(selection, monthStart: month, earliestDay: earliest, now: now, calendar: calendar)
 
-			let monthEnd = UsageCalendar.monthEnd(startingAt: month, calendar: calendar)
-			let monthQueryEnd = min(monthEnd, now)
-			let monthQuery = UsageQuery(start: month, end: max(month, monthQueryEnd))
-			let loadedMonth = try await service.monthReport(for: monthQuery, monthStart: month)
-			monthReport = loadedMonth
-
 			switch selection {
 			case .month:
+				let loadedMonth = try await loadMonthReport(month: month, now: now)
+				monthReport = loadedMonth
 				report = loadedMonth.report
 				weekReport = nil
 			case .day(let date):
+				monthReport = nil
 				if calendar.isDate(date, inSameDayAs: now) {
 					report = today
 					weekReport = nil
 				} else {
-					let loaded = try await loadReport(for: selection, month: loadedMonth, now: now, calendar: calendar)
+					let loaded = try await loadReport(for: selection, now: now, calendar: calendar)
 					report = loaded.report
 					weekReport = loaded.week
 				}
 			case .week:
-				let loaded = try await loadReport(for: selection, month: loadedMonth, now: now, calendar: calendar)
+				monthReport = nil
+				let loaded = try await loadReport(for: selection, now: now, calendar: calendar)
 				report = loaded.report
 				weekReport = loaded.week
 			}
@@ -316,9 +339,11 @@ final class AppModel: ObservableObject {
 				try? SnapshotStore.write(snapshot, to: LibreScreenTimePaths.defaultSnapshotURL())
 			}
 		} catch {
+			calendarTimeline = nil
 			report = nil
 			weekReport = nil
 			monthReport = nil
+			monthReports.removeAll()
 			errorMessage = error.localizedDescription
 			sources = await service.status()
 		}
@@ -331,24 +356,38 @@ final class AppModel: ObservableObject {
 	}
 
 	private func updateSelectedReport() async {
-		guard let month = monthReport else {
-			await refresh()
-			return
-		}
+		selectionLoadGeneration += 1
+		let generation = selectionLoadGeneration
 		let now = Date()
 		let calendar = Calendar.current
-		if case .day(let date) = selection, calendar.isDate(date, inSameDayAs: now), let todayReport {
-			report = todayReport
-			weekReport = nil
-			return
-		}
+		let currentSelection = selection
+		let currentMonth = calendarMonthStart
 		do {
-			let loaded = try await loadReport(for: selection, month: month, now: now, calendar: calendar)
+			if case .month = currentSelection {
+				let loaded = try await loadMonthReport(month: currentMonth, now: now)
+				guard generation == selectionLoadGeneration, selection == currentSelection, calendarMonthStart == currentMonth else { return }
+				monthReport = loaded
+				report = loaded.report
+				weekReport = nil
+				errorMessage = nil
+				return
+			}
+			if case .day(let date) = currentSelection, calendar.isDate(date, inSameDayAs: now), let todayReport {
+				guard generation == selectionLoadGeneration else { return }
+				report = todayReport
+				weekReport = nil
+				errorMessage = nil
+				return
+			}
+			let loaded = try await loadReport(for: currentSelection, now: now, calendar: calendar)
+			guard generation == selectionLoadGeneration, selection == currentSelection, calendarMonthStart == currentMonth else { return }
 			report = loaded.report
 			weekReport = loaded.week
 			errorMessage = nil
 		} catch {
-			errorMessage = error.localizedDescription
+			if generation == selectionLoadGeneration {
+				errorMessage = error.localizedDescription
+			}
 		}
 	}
 
@@ -358,59 +397,69 @@ final class AppModel: ObservableObject {
 		let day = calendar.startOfDay(for: date)
 		let todayStart = calendar.startOfDay(for: now)
 		guard day <= todayStart, day >= earliestDay else { return }
-		let targetMonth = UsageCalendar.monthStart(for: day, calendar: calendar)
-		if targetMonth != calendarMonthStart {
-			calendarMonthStart = min(max(targetMonth, earliestMonthStart), latestMonthStart)
-			selection = .day(day)
-			await refresh()
-			return
-		}
+		if let timeline = calendarTimeline, timeline.month(containing: day, calendar: calendar) == nil { return }
+		let targetMonth = clampedMonth(day, calendar: calendar)
 		if case .day(let selected) = selection, calendar.isDate(selected, inSameDayAs: day) {
+			calendarMonthStart = targetMonth
 			selection = .month
-			report = monthReport?.report
-			weekReport = nil
+			await updateSelectedReport()
 			return
 		}
+		calendarMonthStart = targetMonth
 		selection = .day(day)
 		await updateSelectedReport()
 	}
 
-	func selectWeek(_ weekStart: Date) async {
+	func selectWeek(_ weekStart: Date, visibleMonth: Date) async {
 		let calendar = Calendar.current
 		let now = Date()
 		let ws = UsageWeekCalendar.weekStart(for: weekStart, calendar: calendar)
 		let weekEnd = UsageWeekCalendar.weekEnd(startingAt: ws, calendar: calendar)
-		let monthEnd = UsageCalendar.monthEnd(startingAt: calendarMonthStart, calendar: calendar)
-		guard ws < monthEnd, weekEnd > calendarMonthStart, ws <= UsageWeekCalendar.weekStart(for: now, calendar: calendar), weekEnd > earliestDay else { return }
+		guard ws <= UsageWeekCalendar.weekStart(for: now, calendar: calendar), weekEnd > earliestDay else { return }
+		let hintedMonth = clampedMonth(visibleMonth, calendar: calendar)
+		let targetMonth: Date
+		if let timeline = calendarTimeline, let week = timeline.weeks.first(where: { calendar.isDate($0.weekStart, inSameDayAs: ws) }), timeline.month(containing: hintedMonth, calendar: calendar) != nil {
+			let hintedEnd = UsageCalendar.monthEnd(startingAt: hintedMonth, calendar: calendar)
+			if ws < hintedEnd, weekEnd > hintedMonth {
+				targetMonth = hintedMonth
+			} else {
+				targetMonth = clampedMonth(UsageCalendar.ownerMonthStart(for: week, calendar: calendar), calendar: calendar)
+			}
+		} else {
+			let monthEnd = UsageCalendar.monthEnd(startingAt: hintedMonth, calendar: calendar)
+			guard ws < monthEnd, weekEnd > hintedMonth else { return }
+			targetMonth = hintedMonth
+		}
 		if case .week(let selected) = selection, calendar.isDate(selected, inSameDayAs: ws) {
+			calendarMonthStart = targetMonth
 			selection = .month
-			report = monthReport?.report
-			weekReport = nil
+			await updateSelectedReport()
 			return
 		}
+		calendarMonthStart = targetMonth
 		selection = .week(ws)
 		await updateSelectedReport()
 	}
 
-	func changeMonth(_ delta: Int) async {
-		let calendar = Calendar.current
-		guard let raw = calendar.date(byAdding: .month, value: delta, to: calendarMonthStart) else { return }
-		let target = min(max(UsageCalendar.monthStart(for: raw, calendar: calendar), earliestMonthStart), latestMonthStart)
-		guard target != calendarMonthStart else { return }
+	func selectVisibleMonth(_ visibleMonth: Date) async {
+		guard case .month = selection else { return }
+		let target = clampedMonth(visibleMonth)
+		guard target != calendarMonthStart || monthReport == nil else { return }
 		calendarMonthStart = target
 		selection = .month
-		monthReport = nil
-		report = nil
-		weekReport = nil
-		await refresh()
+		await updateSelectedReport()
 	}
 
 	func goToToday() async {
+		if calendarTimeline == nil {
+			await refresh()
+			return
+		}
 		let calendar = Calendar.current
 		let now = Date()
-		calendarMonthStart = UsageCalendar.monthStart(for: now, calendar: calendar)
+		calendarMonthStart = clampedMonth(UsageCalendar.monthStart(for: now, calendar: calendar), calendar: calendar)
 		selection = .day(calendar.startOfDay(for: now))
-		await refresh()
+		await updateSelectedReport()
 	}
 
 	func setRetention(_ policy: RetentionPolicy) async {

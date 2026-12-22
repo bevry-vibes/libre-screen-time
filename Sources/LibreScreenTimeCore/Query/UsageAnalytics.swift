@@ -268,8 +268,10 @@ public enum UsageAnalytics {
 		let deviceMap = Dictionary(uniqueKeysWithValues: devices.map { ($0.id, $0) })
 		var buckets: [Date: (seconds: Double, estimate: Bool, deviceSeconds: [String: Double])] = [:]
 		var dayCursor = calendar.startOfDay(for: bounds.start)
+		let estimatedDays = Int(ceil(bounds.end.timeIntervalSince(bounds.start) / 86_400.0)) + 7
+		let dayLimit = min(20_000, max(400, estimatedDays * 2))
 		var guardCount = 0
-		while dayCursor < bounds.end && guardCount < 400 {
+		while dayCursor < bounds.end && guardCount < dayLimit {
 			buckets[dayCursor] = (0, false, [:])
 			guard let next = calendar.date(byAdding: .day, value: 1, to: dayCursor) else { break }
 			dayCursor = next

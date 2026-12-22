@@ -90,10 +90,10 @@ struct ContentView: View {
 		} else if let error = model.errorMessage {
 			errorCard(error)
 		}
+		if let timeline = model.calendarTimeline {
+			calendarCard(timeline)
+		}
 		if let report = model.report {
-			if let month = model.monthReport {
-				calendarCard(month)
-			}
 			summary(report)
 			if case .week = model.selection, let week = model.weekReport {
 				weeklyChartCard(week, report: report)
@@ -170,19 +170,16 @@ struct ContentView: View {
 		}
 	}
 
-	private func calendarCard(_ month: UsageMonthReport) -> some View {
+	private func calendarCard(_ timeline: UsageCalendarTimeline) -> some View {
 		MacUsageCalendarView(
-			monthStart: month.monthStart,
-			weeks: month.weeks,
-			days: month.calendarDays,
+			timeline: timeline,
 			selection: model.selection,
+			monthStart: model.calendarMonthStart,
 			earliestDay: model.earliestDay,
-			earliestMonthStart: model.earliestMonthStart,
-			latestMonthStart: model.latestMonthStart,
 			now: Date(),
 			onSelectDay: { date in Task { await model.selectDay(date) } },
-			onSelectWeek: { weekStart in Task { await model.selectWeek(weekStart) } },
-			onMonthDelta: { delta in Task { await model.changeMonth(delta) } },
+			onSelectWeek: { weekStart, visibleMonth in Task { await model.selectWeek(weekStart, visibleMonth: visibleMonth) } },
+			onVisibleMonthChange: { month in Task { await model.selectVisibleMonth(month) } },
 			onToday: { Task { await model.goToToday() } }
 		)
 	}

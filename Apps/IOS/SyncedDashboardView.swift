@@ -107,29 +107,44 @@ struct SyncedDashboardView: View {
 
 	var body: some View {
 		Group {
-			if let month = model.monthReport, let report = model.selectedReport {
+			if let timeline = model.calendarTimeline {
 				VStack(alignment: .leading, spacing: IOSDesign.sectionSpacing) {
 					IOSUsageCalendarView(
-						monthStart: month.monthStart,
-						weeks: month.weeks,
-						days: month.calendarDays,
+						timeline: timeline,
 						selection: model.selection,
+						monthStart: model.monthStart,
 						earliestDay: model.earliestDay,
-						earliestMonthStart: model.earliestMonthStart,
-						latestMonthStart: model.latestMonthStart,
 						now: Date(),
 						onSelectDay: { model.selectDay($0) },
-						onSelectWeek: { model.selectWeek($0) },
-						onMonthDelta: { model.changeMonth($0) },
+						onSelectWeek: { weekStart, visibleMonth in model.selectWeek(weekStart, visibleMonth: visibleMonth) },
+						onVisibleMonthChange: { model.selectVisibleMonth($0) },
 						onToday: { model.goToToday() }
 					)
-					summaryCard(report: report)
-					if case .week = model.selection, let week = model.weekReport {
-						weeklyChartSection(week, report: report)
+					if let report = model.selectedReport {
+						summaryCard(report: report)
+						if case .week = model.selection, let week = model.weekReport {
+							weeklyChartSection(week, report: report)
+						}
+						if !report.devices.isEmpty { devicesSection(report: report) }
+						applicationsSection(report: report)
+						websitesSection(report: report)
+					} else if let error = model.errorMessage {
+						IOSCard {
+							Text(error)
+								.font(.caption)
+								.foregroundStyle(.secondary)
+								.fixedSize(horizontal: false, vertical: true)
+						}
+					} else {
+						IOSCard {
+							HStack(spacing: 10) {
+								ProgressView().controlSize(.small)
+								Text("Updating totals…")
+									.font(.subheadline)
+									.foregroundStyle(.secondary)
+							}
+						}
 					}
-					if !report.devices.isEmpty { devicesSection(report: report) }
-					applicationsSection(report: report)
-					websitesSection(report: report)
 				}
 			} else if let error = model.errorMessage {
 				IOSCard {
@@ -202,8 +217,8 @@ struct SyncedDashboardView: View {
 					.font(.footnote)
 					.foregroundStyle(.secondary)
 					.fixedSize(horizontal: false, vertical: true)
-				if let month = model.monthReport, month.monthStart != model.latestMonthStart || !(calendarIsTodaySelected()) {
-					Text(model.isLoading ? "Updating…" : "Select a day or week number in the calendar to filter. Select the highlighted day again for month totals.")
+				if model.monthStart != model.latestMonthStart || !(calendarIsTodaySelected()) {
+					Text(model.isLoading ? "Updating…" : "Scroll to browse months. Select a day or week number to filter; select the highlighted day or week again for month totals.")
 						.font(.caption2)
 						.foregroundStyle(.secondary)
 						.fixedSize(horizontal: false, vertical: true)

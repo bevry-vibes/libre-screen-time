@@ -389,6 +389,41 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 		return UsageAnalytics.monthReport(samples: collection.samples, devices: collection.devices, query: clamped.query, monthStart: monthStart, sources: collection.sources, notes: notes, generatedAt: current)
 	}
 
+	public func calendarTimeline(now current: Date? = nil) async throws -> UsageCalendarTimeline {
+		let currentTime = current ?? now()
+		let calendar = Calendar.current
+		let todayStart = calendar.startOfDay(for: currentTime)
+		let cutoff = retention.policy().cutoff(now: currentTime, calendar: calendar)
+		let oldest = oldestRetainedDay(now: currentTime)
+		let rawEarliest: Date
+		if let oldest {
+			rawEarliest = cutoff.map { max(oldest, $0) } ?? oldest
+		} else if let cutoff {
+			rawEarliest = cutoff
+		} else {
+			rawEarliest = todayStart
+		}
+		let earliestDay = min(calendar.startOfDay(for: rawEarliest), todayStart)
+		let earliestMonth = UsageCalendar.monthStart(for: earliestDay, calendar: calendar)
+		let latestMonth = UsageCalendar.monthStart(for: currentTime, calendar: calendar)
+		let weeks = UsageCalendar.timelineWeeks(from: earliestMonth, through: latestMonth, calendar: calendar)
+		let calendarStart = weeks.first?.weekStart ?? earliestMonth
+		let calendarEnd = weeks.last.map { UsageWeekCalendar.weekEnd(startingAt: $0.weekStart, calendar: calendar) } ?? UsageWeekCalendar.weekEnd(startingAt: latestMonth, calendar: calendar)
+		let collection = try collect(in: DateInterval(start: calendarStart, end: calendarEnd), readingRemoteDevices: true)
+		let query = UsageQuery(start: calendarStart, end: max(currentTime, calendarStart))
+		return UsageAnalytics.calendarTimeline(
+			samples: collection.samples,
+			devices: collection.devices,
+			query: query,
+			earliestMonthStart: earliestMonth,
+			latestMonthStart: latestMonth,
+			sources: collection.sources,
+			notes: collection.notes,
+			generatedAt: currentTime,
+			calendar: calendar
+		)
+	}
+
 	public func oldestRetainedDay(now current: Date? = nil) -> Date? {
 		let current = current ?? now()
 		let calendar = Calendar.current

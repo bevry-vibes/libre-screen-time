@@ -126,6 +126,15 @@ public enum UsageCalendar {
 		return formatter.string(from: monthStart)
 	}
 
+	public static func monthName(startingAt monthStart: Date, calendar: Calendar = .current) -> String {
+		let formatter = DateFormatter()
+		formatter.calendar = calendar
+		formatter.timeZone = calendar.timeZone
+		formatter.locale = calendar.locale ?? Locale.current
+		formatter.setLocalizedDateFormatFromTemplate("MMMM")
+		return formatter.string(from: monthStart)
+	}
+
 	public static func daysInMonth(startingAt monthStart: Date, calendar: Calendar = .current) -> [Date] {
 		let end = monthEnd(startingAt: monthStart, calendar: calendar)
 		var days: [Date] = []
@@ -161,6 +170,81 @@ public enum UsageCalendar {
 		return rows
 	}
 
+	public static func timelineMonths(from earliestMonthStart: Date, through latestMonthStart: Date, calendar: Calendar = .current) -> [UsageCalendarTimelineMonth] {
+		let first = monthStart(for: min(earliestMonthStart, latestMonthStart), calendar: calendar)
+		let last = monthStart(for: max(earliestMonthStart, latestMonthStart), calendar: calendar)
+		var months: [UsageCalendarTimelineMonth] = []
+		var cursor = first
+		var guardCount = 0
+		while cursor <= last && guardCount < 2400 {
+			let end = monthEnd(startingAt: cursor, calendar: calendar)
+			let weekStarts = weeks(forMonthStartingAt: cursor, calendar: calendar).map(\.weekStart)
+			months.append(UsageCalendarTimelineMonth(monthStart: cursor, monthEnd: end, weekStarts: weekStarts))
+			guard let next = calendar.date(byAdding: .month, value: 1, to: cursor) else { break }
+			cursor = monthStart(for: next, calendar: calendar)
+			guardCount += 1
+		}
+		return months
+	}
+
+	public static func timelineWeeks(from earliestMonthStart: Date, through latestMonthStart: Date, calendar: Calendar = .current) -> [UsageCalendarWeekRow] {
+		let months = timelineMonths(from: earliestMonthStart, through: latestMonthStart, calendar: calendar)
+		let firstMonthStart = months.first?.monthStart ?? monthStart(for: earliestMonthStart, calendar: calendar)
+		let lastMonthEnd = months.last?.monthEnd ?? monthEnd(startingAt: latestMonthStart, calendar: calendar)
+		var seen = Set<Date>()
+		var rows: [UsageCalendarWeekRow] = []
+		for month in months {
+			let monthWeeks = weeks(forMonthStartingAt: month.monthStart, calendar: calendar)
+			for week in monthWeeks where seen.insert(week.weekStart).inserted {
+				let days = week.days.map { cell -> UsageCalendarCell in
+					let day = calendar.startOfDay(for: cell.date)
+					return UsageCalendarCell(date: day, inMonth: day >= firstMonthStart && day < lastMonthEnd)
+				}
+				rows.append(UsageCalendarWeekRow(weekNumber: week.weekNumber, weekStart: week.weekStart, days: days))
+			}
+		}
+		return rows.sorted { $0.weekStart < $1.weekStart }
+	}
+
+	public static func ownerMonthStart(for week: UsageCalendarWeekRow, calendar: Calendar = .current) -> Date {
+		var counts: [Date: Int] = [:]
+		for cell in week.days {
+			let month = monthStart(for: cell.date, calendar: calendar)
+			counts[month, default: 0] += 1
+		}
+		let weekMonth = monthStart(for: week.weekStart, calendar: calendar)
+		guard let highest = counts.values.max() else { return weekMonth }
+		if counts[weekMonth] == highest { return weekMonth }
+		return counts.filter { $0.value == highest }.keys.sorted().first ?? weekMonth
+	}
+
+	public static func majorityVisibleMonth(
+		visibleWeekWeights: [Date: Double],
+		weeks: [UsageCalendarWeekRow],
+		current: Date? = nil,
+		calendar: Calendar = .current
+	) -> Date? {
+		var totals: [Date: Double] = [:]
+		for week in weeks {
+			guard let weight = visibleWeekWeights[week.weekStart], weight > 0 else { continue }
+			let owner = ownerMonthStart(for: week, calendar: calendar)
+			totals[owner, default: 0] += weight
+		}
+		let currentMonth = current.map { monthStart(for: $0, calendar: calendar) }
+		guard !totals.isEmpty else { return currentMonth }
+		func ranked(_ lhs: (key: Date, value: Double), _ rhs: (key: Date, value: Double)) -> Bool {
+			if lhs.value != rhs.value { return lhs.value > rhs.value }
+			return lhs.key < rhs.key
+		}
+		let currentWeight = currentMonth.flatMap { totals[$0] } ?? 0
+		let bestOther = totals.filter { $0.key != currentMonth }.max(by: ranked)
+		if let currentMonth, currentWeight > 0, currentWeight >= (bestOther?.value ?? 0) {
+			return currentMonth
+		}
+		if let bestOther { return bestOther.key }
+		return currentMonth ?? totals.max(by: ranked)?.key
+	}
+
 	public static func elapsedDayCount(monthStart: Date, now: Date = Date(), calendar: Calendar = .current) -> Int {
 		let days = daysInMonth(startingAt: monthStart, calendar: calendar).count
 		guard days > 0 else { return 1 }
@@ -170,6 +254,93 @@ public enum UsageCalendar {
 		let today = calendar.startOfDay(for: now)
 		let elapsed = calendar.dateComponents([.day], from: calendar.startOfDay(for: monthStart), to: today).day ?? 0
 		return min(days, max(1, elapsed + 1))
+	}
+}
+
+public struct UsageCalendarTimelineMonth: Codable, Sendable, Hashable, Identifiable {
+	public var monthStart: Date
+	public var monthEnd: Date
+	public var weekStarts: [Date]
+
+	public var id: Date { monthStart }
+
+	public init(monthStart: Date, monthEnd: Date, weekStarts: [Date]) {
+		self.monthStart = monthStart
+		self.monthEnd = monthEnd
+		self.weekStarts = weekStarts
+	}
+}
+
+public struct UsageCalendarMonthBlock: Codable, Sendable, Hashable, Identifiable {
+	public var monthStart: Date
+	public var weekStarts: [Date]
+
+	public var id: Date { monthStart }
+
+	public init(monthStart: Date, weekStarts: [Date]) {
+		self.monthStart = monthStart
+		self.weekStarts = weekStarts
+	}
+}
+
+public struct UsageCalendarTimeline: Codable, Sendable, Hashable {
+	public var months: [UsageCalendarTimelineMonth]
+	public var weeks: [UsageCalendarWeekRow]
+	public var days: [UsageDayBucket]
+
+	public var earliestMonthStart: Date? { months.first?.monthStart }
+	public var latestMonthStart: Date? { months.last?.monthStart }
+
+	public init(months: [UsageCalendarTimelineMonth], weeks: [UsageCalendarWeekRow], days: [UsageDayBucket]) {
+		self.months = months
+		self.weeks = weeks
+		self.days = days
+	}
+
+	public func month(containing date: Date, calendar: Calendar = .current) -> UsageCalendarTimelineMonth? {
+		let target = UsageCalendar.monthStart(for: date, calendar: calendar)
+		return months.first { calendar.isDate($0.monthStart, inSameDayAs: target) }
+	}
+
+	public func day(for date: Date, calendar: Calendar = .current) -> UsageDayBucket? {
+		let target = calendar.startOfDay(for: date)
+		return days.first { calendar.isDate($0.date, inSameDayAs: target) }
+	}
+
+	public func weeks(forMonthStartingAt monthStart: Date, calendar: Calendar = .current) -> [UsageCalendarWeekRow] {
+		guard let month = month(containing: monthStart, calendar: calendar) else { return [] }
+		let starts = Set(month.weekStarts)
+		return weeks.filter { starts.contains($0.weekStart) }
+	}
+
+	public func monthBlocks(calendar: Calendar = .current) -> [UsageCalendarMonthBlock] {
+		guard let firstMonth = months.first?.monthStart, let lastMonth = months.last?.monthStart else { return [] }
+		var blocks: [UsageCalendarMonthBlock] = []
+		var currentMonth: Date?
+		var currentWeeks: [Date] = []
+		for week in weeks {
+			var owner = UsageCalendar.ownerMonthStart(for: week, calendar: calendar)
+			if owner < firstMonth { owner = firstMonth }
+			if owner > lastMonth { owner = lastMonth }
+			if owner == currentMonth {
+				currentWeeks.append(week.weekStart)
+			} else {
+				if let currentMonth {
+					blocks.append(UsageCalendarMonthBlock(monthStart: currentMonth, weekStarts: currentWeeks))
+				}
+				currentMonth = owner
+				currentWeeks = [week.weekStart]
+			}
+		}
+		if let currentMonth {
+			blocks.append(UsageCalendarMonthBlock(monthStart: currentMonth, weekStarts: currentWeeks))
+		}
+		return blocks
+	}
+
+	public func monthBlock(forMonthStartingAt monthStart: Date, calendar: Calendar = .current) -> UsageCalendarMonthBlock? {
+		let target = UsageCalendar.monthStart(for: monthStart, calendar: calendar)
+		return monthBlocks(calendar: calendar).first { calendar.isDate($0.monthStart, inSameDayAs: target) }
 	}
 }
 
@@ -269,6 +440,37 @@ extension UsageAnalytics {
 			return bucketMap[dayStart] ?? UsageDayBucket(date: dayStart, seconds: 0)
 		}
 		return UsageWeekReport(weekStart: weekStart, weekEnd: weekEnd, days: days, report: report)
+	}
+
+	public static func calendarTimeline(
+		samples: [UsageSample],
+		devices: [DeviceInfo],
+		query: UsageQuery,
+		earliestMonthStart: Date,
+		latestMonthStart: Date,
+		sources: [SourceStatus] = [],
+		notes: [String] = [],
+		generatedAt: Date = Date(),
+		calendar: Calendar = .current
+	) -> UsageCalendarTimeline {
+		let months = UsageCalendar.timelineMonths(from: earliestMonthStart, through: latestMonthStart, calendar: calendar)
+		let weeks = UsageCalendar.timelineWeeks(from: earliestMonthStart, through: latestMonthStart, calendar: calendar)
+		guard let firstWeek = weeks.first?.weekStart, let lastWeek = weeks.last?.weekStart else {
+			return UsageCalendarTimeline(months: months, weeks: [], days: [])
+		}
+		let calendarStart = firstWeek
+		let calendarEnd = UsageWeekCalendar.weekEnd(startingAt: lastWeek, calendar: calendar)
+		var bucketQuery = query
+		bucketQuery.start = min(calendarStart, query.start)
+		bucketQuery.end = max(calendarStart, min(calendarEnd, max(query.end, calendarStart)))
+		let days = UsageAnalytics.dayBuckets(
+			samples: samples,
+			devices: devices,
+			query: bucketQuery,
+			in: DateInterval(start: calendarStart, end: calendarEnd),
+			calendar: calendar
+		)
+		return UsageCalendarTimeline(months: months, weeks: weeks, days: days)
 	}
 
 	public static func monthReport(

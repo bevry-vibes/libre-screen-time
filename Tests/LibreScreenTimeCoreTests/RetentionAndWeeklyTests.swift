@@ -135,6 +135,103 @@ import Testing
 		#expect(abs((unlimited.applications.first { $0.identifier == "com.example.old" }?.seconds ?? 0) - 3600) < 0.001)
 		#expect(service.oldestRetainedDay(now: now) == TestSupport.date("2026-12-10T09:00:00Z"))
 	}
+	@Test func calendarTimelineSharesBoundaryWeeksAndPicksMajorityVisibleMonth() throws {
+		var calendar = Calendar(identifier: .gregorian)
+		calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+		calendar.locale = Locale(identifier: "en_US_POSIX")
+		calendar.firstWeekday = 1
+		let nov = TestSupport.date("2026-11-01T00:00:00Z")
+		let dec = TestSupport.date("2026-12-01T00:00:00Z")
+		let months = UsageCalendar.timelineMonths(from: nov, through: dec, calendar: calendar)
+		#expect(months.count == 2)
+		#expect(months[0].weekStarts.count == 5)
+		#expect(months[1].weekStarts.count == 5)
+		let weeks = UsageCalendar.timelineWeeks(from: nov, through: dec, calendar: calendar)
+		#expect(weeks.count == 9)
+		#expect(weeks.first?.weekStart == nov)
+		#expect(weeks.last?.weekStart == TestSupport.date("2026-12-27T00:00:00Z"))
+		#expect(weeks.map(\.weekStart) == weeks.map(\.weekStart).sorted())
+		#expect(Set(weeks.map(\.weekStart)).count == weeks.count)
+		let boundaryWeek = weeks.first { $0.weekStart == TestSupport.date("2026-11-29T00:00:00Z") }!
+		#expect(UsageCalendar.ownerMonthStart(for: boundaryWeek, calendar: calendar) == dec)
+		#expect(UsageCalendar.ownerMonthStart(for: weeks[0], calendar: calendar) == nov)
+		#expect(UsageCalendar.monthName(startingAt: dec, calendar: calendar) == "December")
+		var mondayCalendar = calendar
+		mondayCalendar.firstWeekday = 2
+		let mondayBlocks = UsageCalendarTimeline(
+			months: UsageCalendar.timelineMonths(from: nov, through: dec, calendar: mondayCalendar),
+			weeks: UsageCalendar.timelineWeeks(from: nov, through: dec, calendar: mondayCalendar),
+			days: []
+		).monthBlocks(calendar: mondayCalendar)
+		#expect(mondayBlocks.count == 2)
+		#expect(mondayBlocks[0].monthStart == nov)
+		#expect(mondayBlocks[0].weekStarts == [
+			TestSupport.date("2026-10-26T00:00:00Z"),
+			TestSupport.date("2026-11-02T00:00:00Z"),
+			TestSupport.date("2026-11-09T00:00:00Z"),
+			TestSupport.date("2026-11-16T00:00:00Z"),
+			TestSupport.date("2026-11-23T00:00:00Z"),
+		])
+		#expect(mondayBlocks[1].monthStart == dec)
+		#expect(mondayBlocks[1].weekStarts == [
+			TestSupport.date("2026-11-30T00:00:00Z"),
+			TestSupport.date("2026-12-07T00:00:00Z"),
+			TestSupport.date("2026-12-14T00:00:00Z"),
+			TestSupport.date("2026-12-21T00:00:00Z"),
+			TestSupport.date("2026-12-28T00:00:00Z"),
+		])
+
+		let samples = [
+			TestSupport.sample(id: "com.example.a", start: "2026-11-30T10:00:00Z", end: "2026-11-30T11:00:00Z"),
+			TestSupport.sample(id: "com.example.a", start: "2026-12-15T10:00:00Z", end: "2026-12-15T11:30:00Z"),
+			TestSupport.sample(.website, id: "github.com", start: "2026-12-15T10:00:00Z", end: "2026-12-15T10:30:00Z", browserID: "com.apple.Safari"),
+		]
+		let query = UsageQuery(start: nov, end: TestSupport.date("2026-12-22T10:00:00Z"))
+		let timeline = UsageAnalytics.calendarTimeline(samples: samples, devices: [], query: query, earliestMonthStart: nov, latestMonthStart: dec, generatedAt: TestSupport.date("2026-12-22T10:00:00Z"), calendar: calendar)
+		#expect(timeline.earliestMonthStart == nov)
+		#expect(timeline.latestMonthStart == dec)
+		#expect(timeline.weeks.count == 9)
+		#expect(timeline.days.count == 63)
+		#expect(timeline.days.first?.date == nov)
+		#expect(timeline.days.last?.date == TestSupport.date("2027-01-02T00:00:00Z"))
+		#expect(abs((timeline.day(for: TestSupport.date("2026-11-30T12:00:00Z"), calendar: calendar)?.seconds ?? 0) - 3600) < 0.001)
+		#expect(abs((timeline.day(for: TestSupport.date("2026-12-15T12:00:00Z"), calendar: calendar)?.seconds ?? 0) - 5400) < 0.001)
+		#expect(timeline.weeks(forMonthStartingAt: nov, calendar: calendar).count == 5)
+		#expect(timeline.weeks(forMonthStartingAt: dec, calendar: calendar).count == 5)
+		let timelineBlocks = timeline.monthBlocks(calendar: calendar)
+		#expect(timelineBlocks.count == 2)
+		#expect(timelineBlocks[0].monthStart == nov)
+		#expect(timelineBlocks[0].weekStarts.count == 4)
+		#expect(timelineBlocks[1].monthStart == dec)
+		#expect(timelineBlocks[1].weekStarts.count == 5)
+		#expect(timeline.monthBlock(forMonthStartingAt: dec, calendar: calendar)?.weekStarts == timelineBlocks[1].weekStarts)
+
+		let weights: [Date: Double] = [
+			weeks[4].weekStart: 1,
+			weeks[5].weekStart: 1,
+			weeks[6].weekStart: 1,
+			weeks[7].weekStart: 1,
+			weeks[8].weekStart: 1,
+		]
+		#expect(UsageCalendar.majorityVisibleMonth(visibleWeekWeights: weights, weeks: weeks, current: nov, calendar: calendar) == dec)
+		#expect(UsageCalendar.majorityVisibleMonth(visibleWeekWeights: weights, weeks: weeks, current: dec, calendar: calendar) == dec)
+		// A tie keeps the current month until another month has strictly more visible weeks.
+		let tie: [Date: Double] = [
+			weeks[1].weekStart: 1,
+			weeks[2].weekStart: 1,
+			weeks[4].weekStart: 1,
+			weeks[5].weekStart: 1,
+		]
+		#expect(UsageCalendar.majorityVisibleMonth(visibleWeekWeights: tie, weeks: weeks, current: dec, calendar: calendar) == dec)
+		var novMajority = tie
+		novMajority[weeks[5].weekStart] = 0.9
+		#expect(UsageCalendar.majorityVisibleMonth(visibleWeekWeights: novMajority, weeks: weeks, current: dec, calendar: calendar) == nov)
+		var decMajority = tie
+		decMajority[weeks[1].weekStart] = 0.5
+		#expect(UsageCalendar.majorityVisibleMonth(visibleWeekWeights: decMajority, weeks: weeks, current: nov, calendar: calendar) == dec)
+		#expect(UsageCalendar.majorityVisibleMonth(visibleWeekWeights: [:], weeks: weeks, current: nov, calendar: calendar) == nov)
+	}
+
 	@Test func monthCalendarAndMonthReportBucketAllDays() throws {
 		var calendar = Calendar(identifier: .gregorian)
 		calendar.timeZone = TimeZone(secondsFromGMT: 0)!

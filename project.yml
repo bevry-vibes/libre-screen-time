@@ -33,6 +33,7 @@ targets:
           - Info.plist
       - path: Apps/Shared/DeviceVisualStyle.swift
       - path: Apps/Shared/WeeklyUsageChart.swift
+      - path: Apps/Shared/UsageCalendarMonthLabel.swift
     dependencies:
       - package: LibreScreenTime
         product: LibreScreenTimeCore
@@ -77,6 +78,7 @@ targets:
         buildPhase: resources
       - path: Apps/Shared/DeviceVisualStyle.swift
       - path: Apps/Shared/WeeklyUsageChart.swift
+      - path: Apps/Shared/UsageCalendarMonthLabel.swift
       - path: Apps/Shared/ThresholdLadder.swift
     dependencies:
       - package: LibreScreenTime
