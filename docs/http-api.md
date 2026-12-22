@@ -5,7 +5,7 @@ The HTTP API exposes Screen Time over HTTP on the local machine.
 - Default binding: `127.0.0.1:47129`.
 - Runs in the macOS app process. The app holds the folder grants for Screen Time data. The login agent opens the app with `open -g`.
 - Default auth: none on loopback.
-- Optional auth: set a token in the app's Automation section, or use `--token` / `LIBRE_SCREEN_TIME_TOKEN` with `libre-screen-time serve`. Every route except `GET /health` then requires `Authorization: Bearer <token>`.
+- Optional auth: set a token in the app's Automation section, or use `--token` / `LIBRE_SCREEN_TIME_TOKEN` with `libre-screen-time serve`. Every route except `GET /health` and CORS `OPTIONS` preflight then requires `Authorization: Bearer <token>`.
 - Response encoding: JSON unless `format=text`.
 
 Change the port or token in the app's Automation section. `libre-screen-time serve` runs a standalone server from a terminal process; that process uses the file access of its parent. The iOS app can run the same server while the app is open. The iOS server binds all local interfaces and shows a local network permission prompt.
@@ -44,7 +44,7 @@ All Screen Time content is end-to-end encrypted. The sync listener rejects other
 | --- | --- |
 | `date` | `today`, `yesterday`, or `YYYY-MM-DD`. Defaults to `today`. |
 | `start`, `end` | ISO 8601 range bounds. Both are required when either is used. |
-| `device` | Device id or name. Separate values with commas or repeat the parameter. |
+| `device` | Device id or name. Separate values with commas. |
 | `app`, `application`, `applications` | Bundle identifiers or application names. Separate with commas. |
 | `website`, `websites` | Domains, subdomains, or URLs. Separate with commas. |
 | `include_synced`, `synced` | Set to `false` to exclude synced devices. Defaults to `true`. |
@@ -104,6 +104,7 @@ A usage report contains:
 | code | meaning |
 | --- | --- |
 | 200 | Success. |
+| 202 | MCP notification accepted with no JSON-RPC response body. |
 | 204 | CORS preflight response. |
 | 400 | Invalid query or JSON body. |
 | 401 | Missing or invalid bearer token. |

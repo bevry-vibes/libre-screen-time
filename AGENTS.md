@@ -35,6 +35,8 @@ this process is documented in the upstream repo's [local tweaks pattern](https:/
   - App Group: `group.com.bevry.libre-screen-time`
   - login LaunchAgent: `com.bevry.libre-screen-time.login`
   - default HTTP port: 47129
+  - macOS device colours: `~/Library/Application Support/LibreScreenTime/device-colors.json`
+  - iOS local overrides: `local-device-colors.json` and `local-device-aliases.json`
 - Keep all usage data on the device. Do not add upload, telemetry, analytics, or accounts. The macOS HTTP server binds loopback by default.
 - Request only the exact permissions. On macOS 27.3, guide users to Files & Folders (not the retired Full Disk Access deep link) with only `~/Library/Biome` and `~/Library/Application Support/Knowledge`. Probe the folders before opening `x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_FilesAndFolders` and poll for the grant so the report refreshes without a relaunch. Do not claim the app appears under + > Recently Requested: denied private-folder probes store no TCC record, so the card must give the + > Choose App fallback (Copy App Path and Command-Shift-G) and the folder picker Command-Shift-G flow with per-folder click-to-copy. Never ask for all-files access, another app's data container, or access to a terminal, Ghostty, or an agent host. Clear stale other-app data entries with `tccutil reset SystemPolicyAppDataDetailed com.bevry.libre-screen-time` and `SystemPolicyAppData` when the Files & Folders info sheet shows them.
 - Keep the HTTP API and MCP server inside the app process. The login agent opens the app with `open -g`, so the app bundle holds the TCC identity. Do not launch the bare helper binary from a LaunchAgent.
