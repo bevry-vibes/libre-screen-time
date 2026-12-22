@@ -26,54 +26,6 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 		public var notes: [String]
 	}
 
-	public static let knownAppNames: [String: String] = [
-		"com.apple.mobilesafari": "Safari",
-		"com.apple.mobilemail": "Mail",
-		"com.apple.mobilesms": "Messages",
-		"com.apple.mobileslideshow": "Photos",
-		"com.apple.mobiletimer": "Clock",
-		"com.apple.Maps": "Maps",
-		"com.apple.MobileAddressBook": "Contacts",
-		"com.apple.mobilecal": "Calendar",
-		"com.apple.mobilenotes": "Notes",
-		"com.apple.AppStore": "App Store",
-		"com.apple.Music": "Music",
-		"com.apple.Podcasts": "Podcasts",
-		"com.apple.tv": "TV",
-		"com.apple.Health": "Health",
-		"com.apple.Fitness": "Fitness",
-		"com.apple.Preferences": "Settings",
-		"com.apple.camera": "Camera",
-		"com.apple.weather": "Weather",
-		"com.apple.mobilephone": "Phone",
-		"com.apple.facetime": "FaceTime",
-		"com.apple.shortcuts": "Shortcuts",
-		"com.apple.Translate": "Translate",
-		"com.apple.news": "News",
-		"com.apple.iBooks": "Books",
-		"com.apple.DocumentsApp": "Files",
-		"com.apple.Safari": "Safari",
-		"com.apple.finder": "Finder",
-		"com.apple.Terminal": "Terminal",
-		"com.apple.iCal": "Calendar",
-		"com.apple.mail": "Mail",
-		"com.apple.MobileSMS": "Messages",
-		"com.apple.Photos": "Photos",
-		"com.apple.Notes": "Notes",
-		"com.apple.reminders": "Reminders",
-		"com.apple.systempreferences": "System Settings",
-		"com.mitchellh.ghostty": "Ghostty",
-		"com.microsoft.VSCode": "Visual Studio Code",
-		"com.google.Chrome": "Google Chrome",
-		"org.mozilla.firefox": "Firefox",
-		"com.tinyspeck.slackmacgap": "Slack",
-		"com.hnc.Discord": "Discord",
-		"com.hammerandchisel.discord": "Discord",
-		"net.whatsapp.WhatsApp": "WhatsApp",
-		"com.spotify.client": "Spotify",
-		"com.apple.dt.Xcode": "Xcode",
-		"com.apple.mobileipod": "Videos",
-	]
 
 	public func collect(in interval: DateInterval, readingRemoteDevices: Bool = true) throws -> Collection {
 		let current = now()
@@ -231,9 +183,10 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 				sources.append(SourceStatus(id: "biome.web", path: biome.webUsageLocalDirectory().path, available: true, readable: true, recordCount: result.records, note: "Fallback website usage."))
 			}
 		}
+		var webSamples: [UsageSample] = []
 		if !knowledgeWebSamples.isEmpty || !biomeWebSamples.isEmpty {
 			let selection = selectPerDay(primary: knowledgeWebSamples, fallback: biomeWebSamples, interval: fetchInterval, calendar: calendar)
-			samples.append(contentsOf: selection.samples)
+			webSamples = selection.samples
 			if selection.usedFallback {
 				notes.append("Website usage came from Biome App.WebUsage because knowledgeC.db had no records in this range.")
 			}
@@ -245,6 +198,13 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 			copy.end = min(sample.end, fetchInterval.end)
 			guard copy.end > copy.start else { return nil }
 			return copy
+		}
+		if !webSamples.isEmpty {
+			let clipped = clipWebsiteSamples(webSamples, toAppSamples: samples, interval: fetchInterval)
+			samples.append(contentsOf: clipped.samples)
+			if clipped.clipped {
+				notes.append("Website usage was clipped to browser foreground time.")
+			}
 		}
 
 		if !anyReadable {
@@ -265,11 +225,9 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 			throw LibreScreenTimeError.noDataSources
 		}
 		var names = AppNameCatalog.australianTopApps
+		names.merge(AppNameCatalog.commonAppNames) { _, new in new }
 		for suggestion in installedApplications() {
 			names[suggestion.id] = suggestion.name
-		}
-		for (id, name) in Self.knownAppNames {
-			names[id] = name
 		}
 		for index in samples.indices {
 			if samples[index].deviceName == nil, let device = deviceNames[samples[index].deviceID] {
@@ -281,6 +239,64 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 			}
 		}
 		return Collection(samples: samples, devices: devices, sources: sources, notes: notes)
+	}
+
+	private func clipWebsiteSamples(_ webSamples: [UsageSample], toAppSamples appSamples: [UsageSample], interval: DateInterval) -> (samples: [UsageSample], clipped: Bool) {
+		var rawWindows: [String: [(start: Date, end: Date)]] = [:]
+		for sample in appSamples where sample.kind == .application {
+			let start = max(sample.start, interval.start)
+			let end = min(sample.end, interval.end)
+			guard end > start else { continue }
+			let key = "\(sample.deviceID)|\(UsageAnalytics.canonicalApplicationIdentifier(sample.identifier))"
+			rawWindows[key, default: []].append((start, end))
+		}
+		var mergedWindows: [String: [(start: Date, end: Date)]] = [:]
+		for (key, windows) in rawWindows {
+			let sorted = windows.sorted { $0.start < $1.start }
+			var merged: [(start: Date, end: Date)] = []
+			for window in sorted {
+				if let last = merged.last, window.start <= last.end {
+					if window.end > last.end {
+						merged[merged.count - 1].end = window.end
+					}
+				} else {
+					merged.append(window)
+				}
+			}
+			mergedWindows[key] = merged
+		}
+		var output: [UsageSample] = []
+		var clipped = false
+		for web in webSamples {
+			let webStart = max(web.start, interval.start)
+			let webEnd = min(web.end, interval.end)
+			guard webEnd > webStart else { continue }
+			let browser = web.browserID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+			if browser.isEmpty {
+				var copy = web
+				copy.start = webStart
+				copy.end = webEnd
+				output.append(copy)
+				continue
+			}
+			let key = "\(web.deviceID)|\(UsageAnalytics.canonicalApplicationIdentifier(browser))"
+			let windows = mergedWindows[key] ?? []
+			var covered: TimeInterval = 0
+			for window in windows {
+				let start = max(webStart, window.start)
+				let end = min(webEnd, window.end)
+				guard end > start else { continue }
+				covered += end.timeIntervalSince(start)
+				var copy = web
+				copy.start = start
+				copy.end = end
+				output.append(copy)
+			}
+			if covered + 0.001 < webEnd.timeIntervalSince(webStart) {
+				clipped = true
+			}
+		}
+		return (output, clipped)
 	}
 
 	private func selectPerDay(primary: [UsageSample], fallback: [UsageSample], interval: DateInterval, calendar: Calendar) -> (samples: [UsageSample], usedFallback: Bool) {
@@ -352,6 +368,16 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 		var notes = collection.notes
 		if let note = clamped.note, !notes.contains(note) { notes.append(note) }
 		return UsageAnalytics.weekReport(samples: collection.samples, devices: collection.devices, query: clamped.query, weekStart: weekStart, sources: collection.sources, notes: notes, generatedAt: current)
+	}
+
+	public func monthReport(for query: UsageQuery, monthStart: Date) async throws -> UsageMonthReport {
+		let current = now()
+		let clamped = clampedQuery(query, now: current)
+		let readRemote = clamped.query.includeSyncedDevices || !clamped.query.deviceIDs.isEmpty
+		let collection = try collect(in: DateInterval(start: clamped.query.start, end: clamped.query.end), readingRemoteDevices: readRemote)
+		var notes = collection.notes
+		if let note = clamped.note, !notes.contains(note) { notes.append(note) }
+		return UsageAnalytics.monthReport(samples: collection.samples, devices: collection.devices, query: clamped.query, monthStart: monthStart, sources: collection.sources, notes: notes, generatedAt: current)
 	}
 
 	public func oldestRetainedDay(now current: Date? = nil) -> Date? {
@@ -440,9 +466,12 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 			for name in names where name.hasSuffix(".app") {
 				let path = (directory as NSString).appendingPathComponent(name)
 				guard let bundle = Bundle(path: path), let identifier = bundle.bundleIdentifier, seen.insert(identifier).inserted else { continue }
-				let displayName = (bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
-					?? (bundle.object(forInfoDictionaryKey: "CFBundleName") as? String)
-					?? String(name.dropLast(4))
+				let candidates = [
+					bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String,
+					bundle.object(forInfoDictionaryKey: "CFBundleName") as? String,
+					String(name.dropLast(4))
+				].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+				let displayName = AppNameCatalog.builtInName(for: identifier) ?? candidates.first ?? String(name.dropLast(4))
 				suggestions.append(UsageSuggestion(id: identifier, name: displayName, detail: bundle.bundleURL.path))
 			}
 		}

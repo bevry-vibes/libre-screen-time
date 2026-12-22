@@ -2,13 +2,12 @@ import SwiftUI
 import LibreScreenTimeCore
 
 struct SyncedDashboardView: View {
-	let combined: SyncedMacStore.Combined
 	@ObservedObject var sync: MacSyncController
-	let period: UsagePeriod
-	let weekStart: Date
+	@StateObject private var model = SyncedUsageModel()
 	@State private var selectedDeviceIDs: Set<String> = []
 
 	private func activeDeviceIDs(in report: UsageReport) -> Set<String>? {
+		guard !selectedDeviceIDs.isEmpty else { return nil }
 		let valid = selectedDeviceIDs.intersection(Set(report.devices.map(\.deviceID)))
 		return valid.isEmpty ? nil : valid
 	}
@@ -59,63 +58,108 @@ struct SyncedDashboardView: View {
 		}
 	}
 
-	private func makeDayReport(now: Date) -> UsageReport {
-		var start = Calendar.current.startOfDay(for: now)
-		if let cutoff = sync.retentionSetting.policy.cutoff(now: now), start < cutoff { start = cutoff }
-		return UsageAnalytics.report(
-			samples: combined.samples,
-			devices: combined.devices,
-			query: UsageQuery(start: start, end: max(now, start)),
-			notes: combined.notes,
-			generatedAt: combined.generatedAt
-		)
+	private func summaryTitle() -> String {
+		let now = Date()
+		let calendar = Calendar.current
+		switch model.selection {
+		case .day(let date):
+			if calendar.isDate(date, inSameDayAs: now) { return "Today" }
+			return date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+		case .week(let weekStart):
+			return "Week \(UsageCalendar.weekNumber(for: weekStart, calendar: calendar))"
+		case .month:
+			return UsageCalendar.monthLabel(startingAt: model.monthStart, calendar: calendar)
+		}
 	}
 
-	private func makeWeekReport(now: Date) -> UsageWeekReport {
-		let weekEnd = UsageWeekCalendar.weekEnd(startingAt: weekStart)
-		let end = min(weekEnd, max(now, weekStart))
-		var start = weekStart
-		if let cutoff = sync.retentionSetting.policy.cutoff(now: now), start < cutoff { start = cutoff }
-		let query = UsageQuery(start: start, end: max(end, weekStart))
-		return UsageAnalytics.weekReport(
-			samples: combined.samples,
-			devices: combined.devices,
-			query: query,
-			weekStart: weekStart,
-			notes: combined.notes,
-			generatedAt: combined.generatedAt
-		)
+	private func summaryRangeText(_ report: UsageReport) -> String {
+		let calendar = Calendar.current
+		let now = Date()
+		switch model.selection {
+		case .day(let date):
+			if calendar.isDate(date, inSameDayAs: now) {
+				return "since \(report.rangeStart.formatted(date: .omitted, time: .shortened))"
+			}
+			return "full day"
+		case .week(let weekStart):
+			return UsageWeekCalendar.rangeLabel(startingAt: weekStart, calendar: calendar)
+		case .month:
+			return "month totals"
+		}
+	}
+
+	private func averageInfo(_ report: UsageReport, active: Set<String>?) -> (seconds: Double, divisor: Int)? {
+		let now = Date()
+		switch model.selection {
+		case .week(let weekStart):
+			guard let week = model.weekReport else { return nil }
+			let divisor = max(1, UsageWeekCalendar.averageDivisor(weekStart: weekStart, now: now))
+			return (week.averageSeconds(selectedDeviceIDs: active, now: now), divisor)
+		case .month:
+			guard let month = model.monthReport else { return nil }
+			let divisor = max(1, UsageCalendar.elapsedDayCount(monthStart: month.monthStart, now: now))
+			return (month.averageSeconds(selectedDeviceIDs: active, now: now), divisor)
+		case .day:
+			return nil
+		}
 	}
 
 	var body: some View {
-		let now = Date()
-		let week: UsageWeekReport? = period == .week ? makeWeekReport(now: now) : nil
-		let report = week?.report ?? makeDayReport(now: now)
-		let active = activeDeviceIDs(in: report)
-		VStack(alignment: .leading, spacing: IOSDesign.sectionSpacing) {
-			summaryCard(report: report, week: week, active: active, now: now)
-			if let week {
-				weeklyChartSection(week, report: report, active: active, now: now)
+		Group {
+			if let month = model.monthReport, let report = model.selectedReport {
+				VStack(alignment: .leading, spacing: IOSDesign.sectionSpacing) {
+					IOSUsageCalendarView(
+						monthStart: month.monthStart,
+						weeks: month.weeks,
+						days: month.days,
+						selection: model.selection,
+						earliestDay: model.earliestDay,
+						earliestMonthStart: model.earliestMonthStart,
+						latestMonthStart: model.latestMonthStart,
+						now: Date(),
+						onSelectDay: { model.selectDay($0) },
+						onSelectWeek: { model.selectWeek($0) },
+						onMonthDelta: { model.changeMonth($0) },
+						onToday: { model.goToToday() }
+					)
+					summaryCard(report: report)
+					if case .week = model.selection, let week = model.weekReport {
+						weeklyChartSection(week, report: report)
+					}
+					if !report.devices.isEmpty { devicesSection(report: report) }
+					applicationsSection(report: report)
+					websitesSection(report: report)
+				}
+			} else if let error = model.errorMessage {
+				IOSCard {
+					Text(error)
+						.font(.caption)
+						.foregroundStyle(.secondary)
+						.fixedSize(horizontal: false, vertical: true)
+				}
+			} else {
+				IOSCard {
+					HStack(spacing: 10) {
+						ProgressView().controlSize(.small)
+						Text("Loading synced Screen Time…")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
+					}
+				}
 			}
-			if !report.devices.isEmpty { devicesSection(report: report, active: active) }
-			applicationsSection(report: report, active: active)
-			websitesSection(report: report, active: active)
 		}
+		.task { model.reload(policy: sync.retentionSetting.policy) }
+		.onChange(of: sync.dataVersion) { _, _ in model.reload(policy: sync.retentionSetting.policy) }
+		.onChange(of: sync.retentionSetting) { _, _ in model.reload(policy: sync.retentionSetting.policy) }
 	}
 
-	private func summaryCard(report: UsageReport, week: UsageWeekReport?, active: Set<String>?, now: Date) -> some View {
+	private func summaryCard(report: UsageReport) -> some View {
+		let active = activeDeviceIDs(in: report)
 		let seconds = filteredTotalSeconds(report, active: active)
 		let isEstimate = filteredTotalIsEstimate(report, active: active)
 		let filterLabel = filterDescription(report, active: active)
-		let caption: String
-		if let week {
-			let range = UsageWeekCalendar.rangeLabel(startingAt: week.weekStart)
-			caption = (filterLabel.map { "Showing \($0) — \(range)" } ?? "All applications — \(range)")
-		} else if let filterLabel {
-			caption = "Showing \(filterLabel) — all applications"
-		} else {
-			caption = "All applications — since \(report.rangeStart.formatted(date: .omitted, time: .shortened))"
-		}
+		let filterText = filterLabel.map { "Showing \($0) — all applications" } ?? "All applications"
+		let average = averageInfo(report, active: active)
 		return IOSCard {
 			VStack(alignment: .leading, spacing: 12) {
 				HStack(alignment: .center, spacing: 10) {
@@ -125,6 +169,9 @@ struct SyncedDashboardView: View {
 					Spacer(minLength: 8)
 					refreshButton
 				}
+				Text(summaryTitle())
+					.font(.headline)
+					.foregroundStyle(.secondary)
 				HStack(alignment: .firstTextBaseline, spacing: 8) {
 					Text(IOSFormat.duration(seconds))
 						.font(.system(size: 44, weight: .bold, design: .rounded))
@@ -135,25 +182,30 @@ struct SyncedDashboardView: View {
 						IOSBadge(text: "estimate", color: .orange)
 					}
 				}
-				if let week {
-					let divisor = max(1, UsageWeekCalendar.averageDivisor(weekStart: week.weekStart, now: now))
+				if let average {
 					HStack(alignment: .firstTextBaseline, spacing: 6) {
 						Text("Daily average")
 							.font(.footnote)
 							.foregroundStyle(.secondary)
-						Text(IOSFormat.duration(week.averageSeconds(selectedDeviceIDs: active, now: now)))
+						Text(IOSFormat.duration(average.seconds))
 							.font(.footnote.weight(.semibold))
 							.monospacedDigit()
-						Text("across \(divisor) day\(divisor == 1 ? "" : "s")")
+						Text("across \(average.divisor) day\(average.divisor == 1 ? "" : "s")")
 							.font(.footnote)
 							.foregroundStyle(.secondary)
 						Spacer(minLength: 0)
 					}
 				}
-				Text(caption)
+				Text("\(filterText) — \(summaryRangeText(report))")
 					.font(.footnote)
 					.foregroundStyle(.secondary)
 					.fixedSize(horizontal: false, vertical: true)
+				if let month = model.monthReport, month.monthStart != model.latestMonthStart || !(calendarIsTodaySelected()) {
+					Text(model.isLoading ? "Updating…" : "Select a day or week number in the calendar to filter. Select the highlighted day again for month totals.")
+						.font(.caption2)
+						.foregroundStyle(.secondary)
+						.fixedSize(horizontal: false, vertical: true)
+				}
 				Divider()
 				VStack(alignment: .leading, spacing: 6) {
 					HStack(alignment: .top, spacing: 8) {
@@ -161,7 +213,7 @@ struct SyncedDashboardView: View {
 							.font(.caption)
 							.foregroundStyle(.secondary)
 							.frame(width: 16)
-						Text("Last synced \(combined.generatedAt.formatted(date: .abbreviated, time: .shortened)). Data stays encrypted in transit.")
+						Text("Last synced \(report.generatedAt.formatted(date: .abbreviated, time: .shortened)). Data stays encrypted in transit.")
 							.font(.caption2)
 							.foregroundStyle(.secondary)
 							.fixedSize(horizontal: false, vertical: true)
@@ -183,24 +235,9 @@ struct SyncedDashboardView: View {
 		}
 	}
 
-	private func weeklyChartSection(_ week: UsageWeekReport, report: UsageReport, active: Set<String>?, now: Date) -> some View {
-		let selected = selectedDeviceIDs.isEmpty ? nil : selectedDeviceIDs
-		let average = week.averageSeconds(selectedDeviceIDs: active, now: now)
-		return VStack(alignment: .leading, spacing: 10) {
-			IOSSectionTitle(title: "Daily Usage", detail: "Average \(IOSFormat.duration(average))")
-			IOSCard {
-				WeeklyUsageChart(
-					weekStart: week.weekStart,
-					days: week.days,
-					devices: report.devices,
-					selectedDeviceIDs: selected,
-					previewDeviceID: nil,
-					averageSeconds: average,
-					now: now,
-					height: 190
-				)
-			}
-		}
+	private func calendarIsTodaySelected() -> Bool {
+		guard case .day(let date) = model.selection else { return false }
+		return Calendar.current.isDateInToday(date)
 	}
 
 	private var refreshButton: some View {
@@ -222,7 +259,29 @@ struct SyncedDashboardView: View {
 		.disabled(sync.isSyncing)
 	}
 
-	private func devicesSection(report: UsageReport, active: Set<String>?) -> some View {
+	private func weeklyChartSection(_ week: UsageWeekReport, report: UsageReport) -> some View {
+		let active = activeDeviceIDs(in: report)
+		let selected = selectedDeviceIDs.isEmpty ? nil : selectedDeviceIDs
+		let average = week.averageSeconds(selectedDeviceIDs: active, now: Date())
+		return VStack(alignment: .leading, spacing: 10) {
+			IOSSectionTitle(title: "Daily Usage", detail: "Average \(IOSFormat.duration(average))")
+			IOSCard {
+				WeeklyUsageChart(
+					weekStart: week.weekStart,
+					days: week.days,
+					devices: report.devices,
+					selectedDeviceIDs: selected,
+					previewDeviceID: nil,
+					averageSeconds: average,
+					now: Date(),
+					height: 190
+				)
+			}
+		}
+	}
+
+	private func devicesSection(report: UsageReport) -> some View {
+		let active = activeDeviceIDs(in: report)
 		let detail = active == nil ? "Tap to filter" : "Filter active"
 		return VStack(alignment: .leading, spacing: 10) {
 			IOSSectionTitle(title: "Devices", detail: detail)
@@ -300,7 +359,8 @@ struct SyncedDashboardView: View {
 	}
 
 	@ViewBuilder
-	private func applicationsSection(report: UsageReport, active: Set<String>?) -> some View {
+	private func applicationsSection(report: UsageReport) -> some View {
+		let active = activeDeviceIDs(in: report)
 		let displayed = displayedItems(report.applications, selectedDeviceIDs: active)
 		if !displayed.items.isEmpty {
 			VStack(alignment: .leading, spacing: 10) {
@@ -317,7 +377,8 @@ struct SyncedDashboardView: View {
 	}
 
 	@ViewBuilder
-	private func websitesSection(report: UsageReport, active: Set<String>?) -> some View {
+	private func websitesSection(report: UsageReport) -> some View {
+		let active = activeDeviceIDs(in: report)
 		let displayed = displayedItems(report.websites, selectedDeviceIDs: active)
 		if !displayed.items.isEmpty {
 			VStack(alignment: .leading, spacing: 10) {
@@ -395,7 +456,7 @@ private struct IOSUsageBarRow: View {
 					RoundedRectangle(cornerRadius: 4).fill(Color(.tertiarySystemFill))
 					if segments.isEmpty {
 						RoundedRectangle(cornerRadius: 4)
-							.fill(Color.accentColor)
+							.fill(ScreenTimePalette.danger)
 							.frame(width: barWidth)
 					} else {
 						HStack(spacing: 0) {

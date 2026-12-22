@@ -22,7 +22,7 @@ struct ReportRowView: View {
 				ZStack(alignment: .leading) {
 					RoundedRectangle(cornerRadius: 4).fill(Color(.tertiarySystemFill))
 					RoundedRectangle(cornerRadius: 4)
-						.fill(Color.accentColor)
+						.fill(ReportPalette.usage)
 						.frame(width: max(4, geometry.size.width * CGFloat(maximum > 0 ? row.seconds / maximum : 0)))
 				}
 			}
@@ -55,4 +55,8 @@ func formatDuration(_ seconds: Double) -> String {
 	if hours > 0 { return "\(hours)h \(String(format: "%02d", minutes))m" }
 	if minutes > 0 { return "\(minutes)m" }
 	return "\(total)s"
+}
+
+enum ReportPalette {
+	static let usage = Color(hue: 0.0, saturation: 0.82, brightness: 0.96)
 }

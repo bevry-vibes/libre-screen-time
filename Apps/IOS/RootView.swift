@@ -21,9 +21,8 @@ struct TodayTab: View {
 	@ObservedObject private var center = AuthorizationCenter.shared
 	@State private var authError: String?
 	@State private var statusMessage: String?
+	@Environment(\.scenePhase) private var scenePhase
 	@State private var refreshToken = 0
-	@State private var period: UsagePeriod = .day
-	@State private var weekStart: Date = UsageWeekCalendar.weekStart(for: Date())
 	@State private var didAutoRefresh = false
 	@State private var ladderReached = ThresholdLadder.reachedMinutes()
 	@State private var ladderRegistered = ThresholdLadder.isRegistered()
@@ -45,10 +44,9 @@ struct TodayTab: View {
 			IOSPage {
 				VStack(alignment: .leading, spacing: IOSDesign.sectionSpacing) {
 					IOSPageHeader(title: "Libre Screen Time", subtitle: "Screen Time observations from your synced Mac and this iPhone.")
-					periodControls
 					if isLocalAuthorized {
 						reportCard
-						if period == .day { thresholdCard }
+						thresholdCard
 						authorizationCard
 					} else {
 						syncedSection
@@ -61,8 +59,10 @@ struct TodayTab: View {
 			}
 			.toolbar(.hidden, for: .navigationBar)
 			.onAppear { refreshLocalState() }
-			.onChange(of: sync.retentionSetting) { _, _ in
-				clampWeekStart()
+			.onChange(of: scenePhase) { _, phase in
+				if phase == .active, !sync.pairedMacs.isEmpty {
+					Task { _ = await sync.refreshAll(notifyStatus: false) }
+				}
 			}
 			.task {
 				guard !didAutoRefresh else { return }
@@ -74,135 +74,13 @@ struct TodayTab: View {
 		}
 	}
 
-	private var currentWeekStart: Date {
-		UsageWeekCalendar.weekStart(for: Date())
-	}
-
-	private var periodControls: some View {
-		VStack(spacing: 12) {
-			Picker("Period", selection: $period) {
-				ForEach(UsagePeriod.allCases) { option in
-					Text(option.title).tag(option)
-				}
-			}
-			.pickerStyle(.segmented)
-			if period == .week {
-				weekNavigator
-			}
-		}
-	}
-
-	private var weekNavigator: some View {
-		let combined = isLocalAuthorized ? nil : SyncedMacStore.shared.combinedSnapshot(policy: sync.retentionSetting.policy)
-		let earliest = earliestWeekStart(for: combined)
-		let current = currentWeekStart
-		let effectiveStart = min(max(weekStart, earliest), current)
-		return HStack(spacing: 12) {
-			Button {
-				stepWeek(-1, earliest: earliest)
-			} label: {
-				Image(systemName: "chevron.left")
-					.font(.footnote.weight(.semibold))
-					.frame(width: 34, height: 34)
-			}
-			.buttonStyle(.bordered)
-			.disabled(effectiveStart <= earliest)
-			.accessibilityLabel("Previous week")
-
-			Spacer(minLength: 8)
-			VStack(spacing: 2) {
-				Text(UsageWeekCalendar.rangeLabel(startingAt: effectiveStart))
-					.font(.subheadline.weight(.semibold))
-					.monospacedDigit()
-				if effectiveStart == current {
-					Text("This week").font(.caption2).foregroundStyle(.secondary)
-				} else {
-					Text("Retention: \(sync.retentionSetting.policy.title)").font(.caption2).foregroundStyle(.secondary)
-				}
-			}
-			Spacer(minLength: 8)
-
-			Button {
-				stepWeek(1, earliest: earliest)
-			} label: {
-				Image(systemName: "chevron.right")
-					.font(.footnote.weight(.semibold))
-					.frame(width: 34, height: 34)
-			}
-			.buttonStyle(.bordered)
-			.disabled(effectiveStart >= current)
-			.accessibilityLabel("Next week")
-		}
-	}
-
-	private func earliestWeekStart(for combined: SyncedMacStore.Combined?) -> Date {
-		let now = Date()
-		let calendar = Calendar.current
-		let policy = sync.retentionSetting.policy
-		if isLocalAuthorized {
-			if let cutoff = policy.cutoff(now: now, calendar: calendar) {
-				return UsageWeekCalendar.weekStart(for: cutoff)
-			}
-			let fallback = calendar.date(byAdding: .day, value: -26 * 7, to: now) ?? now
-			return UsageWeekCalendar.weekStart(for: fallback)
-		}
-		var earliestDate: Date?
-		if let cutoff = policy.cutoff(now: now, calendar: calendar) {
-			earliestDate = cutoff
-		}
-		if let sampleStart = combined?.samples.map(\.start).min() {
-			if let current = earliestDate {
-				earliestDate = max(current, sampleStart)
-			} else {
-				earliestDate = sampleStart
-			}
-		}
-		return UsageWeekCalendar.weekStart(for: earliestDate ?? now)
-	}
-
-	private func stepWeek(_ delta: Int, earliest: Date) {
-		let calendar = Calendar.current
-		let current = currentWeekStart
-		let candidate = calendar.date(byAdding: .day, value: delta * 7, to: weekStart) ?? weekStart
-		guard candidate <= current, candidate >= earliest else { return }
-		weekStart = candidate
-	}
-
-	private func clampWeekStart() {
-		let combined = isLocalAuthorized ? nil : SyncedMacStore.shared.combinedSnapshot(policy: sync.retentionSetting.policy)
-		let earliest = earliestWeekStart(for: combined)
-		let current = currentWeekStart
-		let clamped = min(max(weekStart, earliest), current)
-		if clamped != weekStart {
-			weekStart = clamped
-		}
-	}
-
-	private var localWeekInterval: DateInterval? {
-		let now = Date()
-		let weekEnd = UsageWeekCalendar.weekEnd(startingAt: weekStart)
-		let end = min(weekEnd, max(now, weekStart))
-		var start = weekStart
-		if let cutoff = sync.retentionSetting.policy.cutoff(now: now), start < cutoff {
-			start = cutoff
-		}
-		guard start < end else { return nil }
-		return DateInterval(start: start, end: end)
-	}
-
 	@ViewBuilder
 	private var syncedSection: some View {
-		let combined = SyncedMacStore.shared.combinedSnapshot(policy: sync.retentionSetting.policy)
-		if let combined {
-			SyncedDashboardView(combined: combined, sync: sync, period: period, weekStart: effectiveWeekStart(for: combined))
-		} else {
+		if sync.snapshots.isEmpty {
 			syncedEmptyCard
+		} else {
+			SyncedDashboardView(sync: sync)
 		}
-	}
-
-	private func effectiveWeekStart(for combined: SyncedMacStore.Combined) -> Date {
-		let earliest = earliestWeekStart(for: combined)
-		return min(max(weekStart, earliest), currentWeekStart)
 	}
 
 	private var syncedEmptyCard: some View {
@@ -259,7 +137,7 @@ struct TodayTab: View {
 				HStack(alignment: .top, spacing: 12) {
 					VStack(alignment: .leading, spacing: 4) {
 						Text("Screen Time Report").font(.headline)
-						Text(period == .week ? "Calculated inside the Screen Time report extension for \(UsageWeekCalendar.rangeLabel(startingAt: weekStart))." : "Calculated inside the Screen Time report extension and stays on this iPhone.")
+						Text("Calculated inside the Screen Time report extension and stays on this iPhone.")
 							.font(.caption)
 							.foregroundStyle(.secondary)
 							.fixedSize(horizontal: false, vertical: true)
@@ -277,23 +155,9 @@ struct TodayTab: View {
 				}
 				.padding(16)
 				Divider()
-				if period == .week {
-					if let interval = localWeekInterval {
-						DeviceActivityReport(.week, filter: DeviceActivityFilter(segment: .daily(during: interval)))
-							.frame(height: 680)
-							.id("week-\(interval.start.timeIntervalSince1970)-\(interval.end.timeIntervalSince1970)-\(refreshToken)")
-					} else {
-						Text("No Screen Time data within the retention window for this week.")
-							.font(.subheadline)
-							.foregroundStyle(.secondary)
-							.frame(maxWidth: .infinity, alignment: .leading)
-							.padding(16)
-					}
-				} else {
-					DeviceActivityReport(.today, filter: DeviceActivityFilter(segment: .hourly(during: todayInterval)))
-						.frame(height: 560)
-						.id("day-\(refreshToken)")
-				}
+				DeviceActivityReport(.today, filter: DeviceActivityFilter(segment: .hourly(during: todayInterval)))
+					.frame(height: 560)
+					.id("day-\(refreshToken)")
 			}
 		}
 	}

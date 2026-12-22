@@ -11,9 +11,10 @@ Libre Screen Time is a pure Swift app and library. All data stays on your device
 - Reads Screen Time on this Mac from the local Biome streams and the `knowledgeC.db` database.
 - Reads application usage synced from other devices on the same Apple Account, such as your iPhone.
 - Provides a macOS menu-bar app and dashboard that holds the folder grants and serves the HTTP API and MCP endpoint in the app process. The dashboard colours each device, stacks application and website bars by device, filters bars and totals by clicking devices (multiple selectable), previews a device after hovering its row for 2 seconds, and renames devices inline.
-- Shows Day and Week views on macOS and iOS. Week view includes a seven-day chart with a dashed daily average line, weekly totals, daily average, and previous/next week navigation back through available history.
+- Shows a month red heatmap calendar on macOS and iOS, with daily cells and week-number cells both heatmapped; week cells include weekly totals. The current day is selected by default; clicking a day shows day totals, clicking a week number shows week totals with a seven-day chart and daily average, and clicking the selected day again shows month totals. Selection rings and month navigation stay blue. Previous/next month arrows navigate through retained history.
 - Lets you choose history retention: Unlimited, 3 months, 1 month, 3 weeks, 2 weeks, 1 week, 3 days, or Today. Reads never fetch usage older than the retention cutoff, and the retention setting syncs between the Mac and iPhone over the encrypted Mac Sync connection.
-- Syncs encrypted macOS Screen Time snapshots to a paired iPhone over Bonjour on the local network. The sync uses X25519 key agreement and AES-GCM, so it is safe on public Wi-Fi.
+- Device names sync from the Mac to the iPhone inside encrypted snapshots. Friendly names cover common macOS, iOS, tvOS, and Australian App Store identifiers, and stale website visits are clipped to browser foreground time.
+- Syncs encrypted macOS Screen Time snapshots, retention, and device aliases to a paired iPhone over Bonjour on the local network. The sync uses X25519 key agreement and AES-GCM, so it is safe on public Wi-Fi.
 - Provides an iOS app with Mac Sync, a Screen Time report extension, a threshold monitor extension, and App Intents.
 - Exposes usage through:
   - a CLI: `libre-screen-time`

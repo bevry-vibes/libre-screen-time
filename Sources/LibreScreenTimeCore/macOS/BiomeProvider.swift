@@ -80,7 +80,7 @@ public enum BiomeDecoder {
 			let startEvent = sorted.first(where: { $0.type == 3 }) ?? first
 			let endEvent = sorted.last(where: { $0.type == 1 }) ?? last
 			let start = startEvent.time
-			let end = min(endEvent.time, start.addingTimeInterval(6 * 3600))
+			let end = min(endEvent.time, start.addingTimeInterval(UsageAnalytics.maxWebsiteVisitDuration))
 			guard end > start else { continue }
 			let domain = UsageAnalytics.normalizeDomainFilter(first.domain)
 			guard !domain.isEmpty else { continue }

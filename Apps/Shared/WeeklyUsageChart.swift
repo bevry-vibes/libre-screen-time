@@ -117,7 +117,7 @@ struct WeeklyUsageChart: View {
 			.clipShape(UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 5))
 		} else if value > 0 {
 			RoundedRectangle(cornerRadius: 5)
-				.fill(Color.accentColor)
+				.fill(ScreenTimePalette.danger)
 				.frame(width: barWidth, height: barHeight)
 		}
 	}

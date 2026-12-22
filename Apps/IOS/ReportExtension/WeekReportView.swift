@@ -115,7 +115,7 @@ struct WeekReportView: View {
 	private func barColumn(_ day: WeekReportDay, maximum: Double) -> some View {
 		let height = barHeight(for: day.seconds, maximum: maximum)
 		return RoundedRectangle(cornerRadius: 4, style: .continuous)
-			.fill(day.seconds > 0 ? Color.accentColor : Color(.tertiarySystemFill))
+			.fill(day.seconds > 0 ? ReportPalette.usage : Color(.tertiarySystemFill))
 			.frame(maxWidth: .infinity)
 			.frame(height: day.seconds > 0 ? height : 3)
 			.accessibilityElement(children: .ignore)

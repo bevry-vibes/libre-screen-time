@@ -28,10 +28,15 @@ public enum UsageWeekCalendar {
 	}
 
 	public static func rangeLabel(startingAt weekStart: Date, calendar: Calendar = .current) -> String {
-		let end = calendar.date(byAdding: .day, value: 6, to: weekStart) ?? weekStart
-		let startYear = calendar.component(.year, from: weekStart)
+		rangeLabel(startingAt: weekStart, dayCount: 7, calendar: calendar)
+	}
+
+	public static func rangeLabel(startingAt start: Date, dayCount: Int, calendar: Calendar = .current) -> String {
+		let count = max(1, dayCount)
+		let end = calendar.date(byAdding: .day, value: count - 1, to: start) ?? start
+		let startYear = calendar.component(.year, from: start)
 		let endYear = calendar.component(.year, from: end)
-		let startMonth = calendar.component(.month, from: weekStart)
+		let startMonth = calendar.component(.month, from: start)
 		let endMonth = calendar.component(.month, from: end)
 		let formatter = DateFormatter()
 		formatter.locale = calendar.locale ?? Locale.current
@@ -40,7 +45,7 @@ public enum UsageWeekCalendar {
 			guard month >= 1 && month <= months.count else { return "" }
 			return months[month - 1]
 		}
-		let startDay = calendar.component(.day, from: weekStart)
+		let startDay = calendar.component(.day, from: start)
 		let endDay = calendar.component(.day, from: end)
 		if startYear == endYear && startMonth == endMonth {
 			return "\(startDay) – \(endDay) \(monthName(startMonth)) \(startYear)"
@@ -58,6 +63,113 @@ public enum UsageWeekCalendar {
 		let today = calendar.startOfDay(for: now)
 		let elapsed = calendar.dateComponents([.day], from: weekStart, to: today).day ?? 0
 		return min(7, max(1, elapsed + 1))
+	}
+}
+
+public enum UsageCalendarSelection: Sendable, Equatable, Hashable {
+	case day(Date)
+	case week(Date)
+	case month
+
+	public var selectedDay: Date? {
+		if case .day(let date) = self { return date }
+		return nil
+	}
+
+	public var selectedWeekStart: Date? {
+		if case .week(let date) = self { return date }
+		return nil
+	}
+}
+
+public struct UsageCalendarCell: Codable, Sendable, Hashable, Identifiable {
+	public var date: Date
+	public var inMonth: Bool
+
+	public var id: Date { date }
+
+	public init(date: Date, inMonth: Bool) {
+		self.date = date
+		self.inMonth = inMonth
+	}
+}
+
+public struct UsageCalendarWeekRow: Codable, Sendable, Hashable, Identifiable {
+	public var weekNumber: Int
+	public var weekStart: Date
+	public var days: [UsageCalendarCell]
+
+	public var id: Date { weekStart }
+
+	public init(weekNumber: Int, weekStart: Date, days: [UsageCalendarCell]) {
+		self.weekNumber = weekNumber
+		self.weekStart = weekStart
+		self.days = days
+	}
+}
+
+public enum UsageCalendar {
+	public static func monthStart(for date: Date, calendar: Calendar = .current) -> Date {
+		calendar.dateInterval(of: .month, for: date)?.start ?? calendar.startOfDay(for: date)
+	}
+
+	public static func monthEnd(startingAt monthStart: Date, calendar: Calendar = .current) -> Date {
+		calendar.date(byAdding: .month, value: 1, to: monthStart) ?? monthStart.addingTimeInterval(30 * 86_400)
+	}
+
+	public static func monthLabel(startingAt monthStart: Date, calendar: Calendar = .current) -> String {
+		let formatter = DateFormatter()
+		formatter.calendar = calendar
+		formatter.timeZone = calendar.timeZone
+		formatter.locale = calendar.locale ?? Locale.current
+		formatter.setLocalizedDateFormatFromTemplate("MMMM y")
+		return formatter.string(from: monthStart)
+	}
+
+	public static func daysInMonth(startingAt monthStart: Date, calendar: Calendar = .current) -> [Date] {
+		let end = monthEnd(startingAt: monthStart, calendar: calendar)
+		var days: [Date] = []
+		var cursor = calendar.startOfDay(for: monthStart)
+		var guardCount = 0
+		while cursor < end && guardCount < 32 {
+			days.append(cursor)
+			guard let next = calendar.date(byAdding: .day, value: 1, to: cursor) else { break }
+			cursor = next
+			guardCount += 1
+		}
+		return days
+	}
+
+	public static func weekNumber(for weekStart: Date, calendar: Calendar = .current) -> Int {
+		calendar.component(.weekOfYear, from: weekStart)
+	}
+
+	public static func weeks(forMonthStartingAt monthStart: Date, calendar: Calendar = .current) -> [UsageCalendarWeekRow] {
+		let end = monthEnd(startingAt: monthStart, calendar: calendar)
+		var weekStart = UsageWeekCalendar.weekStart(for: monthStart, calendar: calendar)
+		var rows: [UsageCalendarWeekRow] = []
+		while weekStart < end && rows.count < 6 {
+			let days = (0..<7).compactMap { offset -> UsageCalendarCell? in
+				guard let rawDate = calendar.date(byAdding: .day, value: offset, to: weekStart) else { return nil }
+				let date = calendar.startOfDay(for: rawDate)
+				return UsageCalendarCell(date: date, inMonth: date >= monthStart && date < end)
+			}
+			rows.append(UsageCalendarWeekRow(weekNumber: weekNumber(for: weekStart, calendar: calendar), weekStart: weekStart, days: days))
+			guard let next = calendar.date(byAdding: .day, value: 7, to: weekStart) else { break }
+			weekStart = next
+		}
+		return rows
+	}
+
+	public static func elapsedDayCount(monthStart: Date, now: Date = Date(), calendar: Calendar = .current) -> Int {
+		let days = daysInMonth(startingAt: monthStart, calendar: calendar).count
+		guard days > 0 else { return 1 }
+		let end = monthEnd(startingAt: monthStart, calendar: calendar)
+		if now >= end { return days }
+		if now <= monthStart { return 1 }
+		let today = calendar.startOfDay(for: now)
+		let elapsed = calendar.dateComponents([.day], from: calendar.startOfDay(for: monthStart), to: today).day ?? 0
+		return min(days, max(1, elapsed + 1))
 	}
 }
 
@@ -105,6 +217,36 @@ public struct UsageWeekReport: Codable, Sendable, Hashable {
 	}
 }
 
+public struct UsageMonthReport: Codable, Sendable, Hashable {
+	public var monthStart: Date
+	public var monthEnd: Date
+	public var weeks: [UsageCalendarWeekRow]
+	public var days: [UsageDayBucket]
+	public var report: UsageReport
+
+	public init(monthStart: Date, monthEnd: Date, weeks: [UsageCalendarWeekRow], days: [UsageDayBucket], report: UsageReport) {
+		self.monthStart = monthStart
+		self.monthEnd = monthEnd
+		self.weeks = weeks
+		self.days = days
+		self.report = report
+	}
+
+	public func bucket(for date: Date, calendar: Calendar = .current) -> UsageDayBucket? {
+		let day = calendar.startOfDay(for: date)
+		return days.first { calendar.isDate($0.date, inSameDayAs: day) }
+	}
+
+	public func totalSeconds(selectedDeviceIDs: Set<String>? = nil) -> Double {
+		days.reduce(0) { $0 + $1.seconds(for: selectedDeviceIDs) }
+	}
+
+	public func averageSeconds(selectedDeviceIDs: Set<String>? = nil, now: Date = Date(), calendar: Calendar = .current) -> Double {
+		let divisor = UsageCalendar.elapsedDayCount(monthStart: monthStart, now: now, calendar: calendar)
+		return totalSeconds(selectedDeviceIDs: selectedDeviceIDs) / Double(max(1, divisor))
+	}
+}
+
 extension UsageAnalytics {
 	public static func weekReport(
 		samples: [UsageSample],
@@ -118,28 +260,33 @@ extension UsageAnalytics {
 	) -> UsageWeekReport {
 		let weekEnd = UsageWeekCalendar.weekEnd(startingAt: weekStart, calendar: calendar)
 		let report = UsageAnalytics.report(samples: samples, devices: devices, query: query, sources: sources, notes: notes, generatedAt: generatedAt)
-		var days: [UsageDayBucket] = []
-		for offset in 0..<7 {
-			guard let dayStart = calendar.date(byAdding: .day, value: offset, to: weekStart),
-				let nextDay = calendar.date(byAdding: .day, value: 1, to: dayStart) else { continue }
-			let clipStart = max(dayStart, query.start)
-			let clipEnd = min(nextDay, query.end)
-			guard clipStart < clipEnd else {
-				days.append(UsageDayBucket(date: dayStart, seconds: 0))
-				continue
-			}
-			let dayQuery = UsageQuery(
-				start: clipStart,
-				end: clipEnd,
-				deviceIDs: query.deviceIDs,
-				applications: query.applications,
-				websites: query.websites,
-				includeSyncedDevices: query.includeSyncedDevices
-			)
-			let dayReport = UsageAnalytics.report(samples: samples, devices: devices, query: dayQuery, generatedAt: generatedAt)
-			let deviceSeconds = Dictionary(uniqueKeysWithValues: dayReport.devices.map { ($0.deviceID, $0.seconds) })
-			days.append(UsageDayBucket(date: dayStart, seconds: dayReport.totalSeconds, isEstimate: dayReport.totalIsEstimate, deviceSeconds: deviceSeconds))
+		let buckets = UsageAnalytics.dayBuckets(samples: samples, devices: devices, query: query, in: DateInterval(start: weekStart, end: weekEnd), calendar: calendar)
+		let bucketMap = Dictionary(uniqueKeysWithValues: buckets.map { ($0.date, $0) })
+		let days: [UsageDayBucket] = (0..<7).map { offset in
+			let dayStart = calendar.date(byAdding: .day, value: offset, to: weekStart).map { calendar.startOfDay(for: $0) } ?? weekStart
+			return bucketMap[dayStart] ?? UsageDayBucket(date: dayStart, seconds: 0)
 		}
 		return UsageWeekReport(weekStart: weekStart, weekEnd: weekEnd, days: days, report: report)
+	}
+
+	public static func monthReport(
+		samples: [UsageSample],
+		devices: [DeviceInfo],
+		query: UsageQuery,
+		monthStart: Date,
+		sources: [SourceStatus] = [],
+		notes: [String] = [],
+		generatedAt: Date = Date(),
+		calendar: Calendar = .current
+	) -> UsageMonthReport {
+		let monthEnd = UsageCalendar.monthEnd(startingAt: monthStart, calendar: calendar)
+		let report = UsageAnalytics.report(samples: samples, devices: devices, query: query, sources: sources, notes: notes, generatedAt: generatedAt)
+		let buckets = UsageAnalytics.dayBuckets(samples: samples, devices: devices, query: query, in: DateInterval(start: monthStart, end: monthEnd), calendar: calendar)
+		let bucketMap = Dictionary(uniqueKeysWithValues: buckets.map { ($0.date, $0) })
+		let days = UsageCalendar.daysInMonth(startingAt: monthStart, calendar: calendar).map { day in
+			bucketMap[day] ?? UsageDayBucket(date: day, seconds: 0)
+		}
+		let weeks = UsageCalendar.weeks(forMonthStartingAt: monthStart, calendar: calendar)
+		return UsageMonthReport(monthStart: monthStart, monthEnd: monthEnd, weeks: weeks, days: days, report: report)
 	}
 }

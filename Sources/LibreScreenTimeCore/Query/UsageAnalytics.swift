@@ -2,6 +2,7 @@ import Foundation
 
 public enum UsageAnalytics {
 	public static let websiteFilterNote = "Total screen time counts applications only. Website filters count website usage only. With both filters, website usage inside a selected application is not counted twice."
+	public static let maxWebsiteVisitDuration: TimeInterval = 6 * 3600
 
 	public static func normalizeDomainFilter(_ raw: String) -> String {
 		var text = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -40,6 +41,14 @@ public enum UsageAnalytics {
 		case "com.apple.mobiletimer": return "com.apple.clock"
 		default: return identifier
 		}
+	}
+
+	public static func applicationDisplayName(identifier: String, canonical: String, provided: String?) -> String {
+		let trimmed = provided?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+		if !trimmed.isEmpty, trimmed != identifier, trimmed != canonical { return trimmed }
+		if let name = AppNameCatalog.builtInName(for: identifier) { return name }
+		if let name = AppNameCatalog.builtInName(for: canonical) { return name }
+		return trimmed.isEmpty ? canonical : trimmed
 	}
 
 	public static func application(identifier: String, name: String?, matchesFilter filter: String) -> Bool {
@@ -135,9 +144,9 @@ public enum UsageAnalytics {
 				let includeApp = (appFilters.isEmpty && webFilters.isEmpty) || (!appFilters.isEmpty && appMatches(sample))
 				if includeApp {
 					let canonical = Self.canonicalApplicationIdentifier(sample.identifier)
-					let displayName = sample.name ?? canonical
+					let displayName = Self.applicationDisplayName(identifier: sample.identifier, canonical: canonical, provided: sample.name)
 					var entry = appTotals[canonical] ?? (name: displayName, category: sample.category, seconds: 0, estimate: false, deviceSeconds: [:])
-					if entry.name == canonical, let name = sample.name, !name.isEmpty { entry.name = name }
+					if entry.name == canonical, displayName != canonical { entry.name = displayName }
 					if entry.category == nil, let category = sample.category { entry.category = category }
 					entry.seconds += seconds
 					entry.estimate = entry.estimate || sample.isEstimate
@@ -242,6 +251,110 @@ public enum UsageAnalytics {
 			sources: sources,
 			notes: dedupe(allNotes)
 		)
+	}
+
+	public static func dayBuckets(
+		samples: [UsageSample],
+		devices: [DeviceInfo],
+		query: UsageQuery,
+		in interval: DateInterval? = nil,
+		calendar: Calendar = .current
+	) -> [UsageDayBucket] {
+		let bounds = interval ?? DateInterval(start: query.start, end: query.end)
+		guard bounds.end > bounds.start else { return [] }
+		let appFilters = query.applications.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+		let webFilters = query.websites.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+		let lowerAppFilters = Set(appFilters.map { $0.lowercased() })
+		let deviceMap = Dictionary(uniqueKeysWithValues: devices.map { ($0.id, $0) })
+		var buckets: [Date: (seconds: Double, estimate: Bool, deviceSeconds: [String: Double])] = [:]
+		var dayCursor = calendar.startOfDay(for: bounds.start)
+		var guardCount = 0
+		while dayCursor < bounds.end && guardCount < 400 {
+			buckets[dayCursor] = (0, false, [:])
+			guard let next = calendar.date(byAdding: .day, value: 1, to: dayCursor) else { break }
+			dayCursor = next
+			guardCount += 1
+		}
+
+		func deviceMatches(_ sample: UsageSample) -> Bool {
+			if query.deviceIDs.isEmpty {
+				if !query.includeSyncedDevices && sample.deviceID != DeviceInfo.localID { return false }
+				return true
+			}
+			for raw in query.deviceIDs {
+				let target = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+				if target.isEmpty { continue }
+				if target == "local" || target == "this mac" || target == "mac" {
+					if sample.deviceID == DeviceInfo.localID { return true }
+				}
+				if sample.deviceID.lowercased() == target { return true }
+				if let name = sample.deviceName?.lowercased(), name == target { return true }
+				if let device = deviceMap[sample.deviceID], device.name.lowercased() == target { return true }
+			}
+			return false
+		}
+
+		func appMatches(_ sample: UsageSample) -> Bool {
+			let canonical = canonicalApplicationIdentifier(sample.identifier)
+			return appFilters.contains {
+				application(identifier: canonical, name: sample.name, matchesFilter: $0) || application(identifier: sample.identifier, name: sample.name, matchesFilter: $0)
+			}
+		}
+
+		func webMatches(_ sample: UsageSample) -> Bool {
+			webFilters.contains { domain(sample.identifier, matchesFilter: $0) }
+		}
+
+		func browserIsSelectedApp(_ sample: UsageSample) -> Bool {
+			guard let browser = sample.browserID?.lowercased() else { return false }
+			let canonical = canonicalApplicationIdentifier(browser).lowercased()
+			return lowerAppFilters.contains(browser) || lowerAppFilters.contains(canonical)
+		}
+
+		func totalSelects(_ sample: UsageSample) -> Bool {
+			if appFilters.isEmpty && webFilters.isEmpty {
+				return sample.kind == .application
+			}
+			if webFilters.isEmpty {
+				return sample.kind == .application && appMatches(sample)
+			}
+			if appFilters.isEmpty {
+				return sample.kind == .website && webMatches(sample)
+			}
+			if sample.kind == .application {
+				return appMatches(sample)
+			}
+			return webMatches(sample) && !browserIsSelectedApp(sample)
+		}
+
+		for sample in samples {
+			let overlapStart = max(sample.start, query.start, bounds.start)
+			let overlapEnd = min(sample.end, query.end, bounds.end)
+			guard overlapEnd > overlapStart else { continue }
+			guard deviceMatches(sample) else { continue }
+			guard totalSelects(sample) else { continue }
+			var cursor = overlapStart
+			while cursor < overlapEnd {
+				let dayStart = calendar.startOfDay(for: cursor)
+				guard let nextDay = calendar.date(byAdding: .day, value: 1, to: dayStart) else { break }
+				let sliceEnd = min(overlapEnd, nextDay)
+				let slice = sliceEnd.timeIntervalSince(cursor)
+				if slice > 0 {
+					var entry = buckets[dayStart] ?? (0, false, [:])
+					entry.seconds += slice
+					entry.estimate = entry.estimate || sample.isEstimate
+					entry.deviceSeconds[sample.deviceID, default: 0] += slice
+					buckets[dayStart] = entry
+				}
+				if sliceEnd <= cursor { break }
+				cursor = sliceEnd
+			}
+		}
+
+		return buckets.keys.sorted().map { date in
+			let entry = buckets[date]!
+			return UsageDayBucket(date: date, seconds: entry.seconds, isEstimate: entry.estimate, deviceSeconds: entry.deviceSeconds)
+		}
 	}
 
 	private static func dedupe(_ values: [String]) -> [String] {

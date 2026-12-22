@@ -4,6 +4,105 @@ import Network
 import SwiftUI
 import LibreScreenTimeCore
 
+private enum MacSyncWorker {
+	struct RefreshOutcome: Sendable {
+		var result: SyncRefreshResult
+		var setting: RetentionSetting
+	}
+
+	static func discover() async -> [DiscoveredMac] {
+		await BonjourSyncBrowser().discover(timeout: 3)
+	}
+
+	static func refreshAll(store: SyncedMacStore, retentionStore: RetentionStore, setting: RetentionSetting) async -> RefreshOutcome {
+		let macs = store.pairedMacs()
+		guard !macs.isEmpty else {
+			let message = "No Macs are paired. Open the Mac Sync tab and pair with your Mac."
+			return RefreshOutcome(result: SyncRefreshResult(syncedMacs: 0, message: message, syncedAt: nil), setting: setting)
+		}
+		let found = await BonjourSyncBrowser().discover(timeout: 3)
+		var currentSetting = setting
+		var synced = 0
+		var names: [String] = []
+		var errors: [String] = []
+		for mac in macs {
+			do {
+				let transport: any SyncTransport
+				if let match = found.first(where: { $0.info.publicKey == mac.macPublicKey }) {
+					transport = NWConnectionSyncTransport(endpoint: match.endpoint, timeout: 8)
+				} else if let address = mac.manualAddress, let url = URL(string: "http://" + address) {
+					transport = URLSessionSyncTransport(baseURL: url, timeout: 8)
+				} else {
+					errors.append("\(mac.name): not found on this network.")
+					continue
+				}
+				let client = SyncHTTPClient(transport: transport)
+				let payload = try await client.pull(macPublicKey: mac.macPublicKey, iphoneIdentity: store.identity(), days: 7, retention: currentSetting, now: Date())
+				if let remote = payload.retention {
+					let applied = retentionStore.applySynced(remote)
+					if applied.setting != currentSetting {
+						currentSetting = applied.setting
+					}
+				}
+				let syncedAt = Date()
+				let snapshot = SyncedMacSnapshot(macPublicKey: mac.macPublicKey, macName: payload.macName, syncedAt: syncedAt, payload: payload)
+				store.upsertSnapshot(snapshot)
+				store.pruneSnapshots(policy: currentSetting.policy)
+				synced += 1
+				names.append(mac.name)
+			} catch {
+				errors.append("\(mac.name): \(error.localizedDescription)")
+			}
+		}
+		let message: String
+		if synced > 0 && errors.isEmpty {
+			message = "Synced \(synced) Mac\(synced == 1 ? "" : "s"): \(names.joined(separator: ", "))."
+		} else if synced > 0 {
+			message = "Synced \(synced) Mac\(synced == 1 ? "" : "s"). " + errors.joined(separator: " ")
+		} else {
+			message = errors.isEmpty ? "No Macs were synced." : errors.joined(separator: " ")
+		}
+		return RefreshOutcome(
+			result: SyncRefreshResult(syncedMacs: synced, message: message, syncedAt: synced > 0 ? Date() : nil, errors: errors.isEmpty ? nil : errors),
+			setting: currentSetting
+		)
+	}
+
+	struct PairOutcome: Sendable {
+		var paired: PairedMac?
+		var firstSyncError: String?
+		var pairError: String?
+		var setting: RetentionSetting
+	}
+
+	static func pairAndPull(store: SyncedMacStore, retentionStore: RetentionStore, setting: RetentionSetting, transport: any SyncTransport, code: String, iphoneName: String, macName: String, manualAddress: String?) async -> PairOutcome {
+		do {
+			let client = SyncHTTPClient(transport: transport)
+			let paired = try await client.pair(code: code, iphoneIdentity: store.identity(), iphoneName: iphoneName, macName: macName, manualAddress: manualAddress)
+			store.upsertPaired(paired)
+			var currentSetting = setting
+			do {
+				let payload = try await client.pull(macPublicKey: paired.macPublicKey, iphoneIdentity: store.identity(), days: 7, retention: currentSetting, now: Date())
+				if let remote = payload.retention {
+					let applied = retentionStore.applySynced(remote)
+					if applied.setting != currentSetting {
+						currentSetting = applied.setting
+					}
+				}
+				let syncedAt = Date()
+				let snapshot = SyncedMacSnapshot(macPublicKey: paired.macPublicKey, macName: payload.macName, syncedAt: syncedAt, payload: payload)
+				store.upsertSnapshot(snapshot)
+				store.pruneSnapshots(policy: currentSetting.policy)
+				return PairOutcome(paired: paired, firstSyncError: nil, pairError: nil, setting: currentSetting)
+			} catch {
+				return PairOutcome(paired: paired, firstSyncError: error.localizedDescription, pairError: nil, setting: currentSetting)
+			}
+		} catch {
+			return PairOutcome(paired: nil, firstSyncError: nil, pairError: error.localizedDescription, setting: setting)
+		}
+	}
+}
+
 @MainActor
 final class MacSyncController: ObservableObject {
 	static let shared = MacSyncController()
@@ -11,6 +110,7 @@ final class MacSyncController: ObservableObject {
 	@Published var pairedMacs: [PairedMac] = []
 	@Published var snapshots: [SyncedMacSnapshot] = []
 	@Published var discovered: [DiscoveredMac] = []
+	@Published var dataVersion = 0
 	@Published var isDiscovering = false
 	@Published var isSyncing = false
 	@Published var statusMessage: String?
@@ -30,12 +130,13 @@ final class MacSyncController: ObservableObject {
 		pairedMacs = store.pairedMacs()
 		snapshots = store.snapshots()
 		discovered = SyncPairingFilter.unpaired(discovered: discovered, paired: pairedMacs)
+		dataVersion &+= 1
 	}
 
 	func discover() async {
 		isDiscovering = true
 		statusMessage = nil
-		let found = await BonjourSyncBrowser().discover(timeout: 3)
+		let found = await MacSyncWorker.discover()
 		let unpaired = SyncPairingFilter.unpaired(discovered: found, paired: pairedMacs)
 		discovered = unpaired
 		isDiscovering = false
@@ -74,84 +175,46 @@ final class MacSyncController: ObservableObject {
 	private func pair(transport: any SyncTransport, code: String, macName: String, manualAddress: String?) async {
 		isSyncing = true
 		defer { isSyncing = false }
-		do {
-			let client = SyncHTTPClient(transport: transport)
-			let paired = try await client.pair(code: code, iphoneIdentity: store.identity(), iphoneName: UIDevice.current.name, macName: macName, manualAddress: manualAddress)
-			store.upsertPaired(paired)
-			reload()
-			do {
-				_ = try await pull(mac: paired, transport: transport)
-				statusMessage = "Paired with \(macName) and synced today's Screen Time data."
-			} catch {
-				statusMessage = "Paired with \(macName), but the first sync failed: \(error.localizedDescription)"
-			}
-		} catch {
-			statusMessage = "Pairing failed: \(error.localizedDescription)"
+		let store = self.store
+		let retentionStore = self.retentionStore
+		let setting = self.retentionSetting
+		let iphoneName = UIDevice.current.name
+		let outcome = await MacSyncWorker.pairAndPull(store: store, retentionStore: retentionStore, setting: setting, transport: transport, code: code, iphoneName: iphoneName, macName: macName, manualAddress: manualAddress)
+		if outcome.setting != retentionSetting {
+			retentionSetting = outcome.setting
 		}
-	}
-
-	private func pull(mac: PairedMac, transport: any SyncTransport) async throws -> SyncRefreshResult {
-		let client = SyncHTTPClient(transport: transport)
-		let payload = try await client.pull(macPublicKey: mac.macPublicKey, iphoneIdentity: store.identity(), days: 7, retention: retentionSetting, now: Date())
-		if let remote = payload.retention {
-			let applied = retentionStore.applySynced(remote)
-			if applied.setting != retentionSetting {
-				retentionSetting = applied.setting
-			}
-		}
-		let syncedAt = Date()
-		let snapshot = SyncedMacSnapshot(macPublicKey: mac.macPublicKey, macName: payload.macName, syncedAt: syncedAt, payload: payload)
-		store.upsertSnapshot(snapshot)
-		store.pruneSnapshots(policy: retentionSetting.policy)
 		reload()
-		return SyncRefreshResult(syncedMacs: 1, message: "Synced from \(payload.macName).", syncedAt: syncedAt)
+		if let error = outcome.pairError {
+			statusMessage = "Pairing failed: \(error)"
+		} else if outcome.paired != nil {
+			if let firstError = outcome.firstSyncError {
+				statusMessage = "Paired with \(macName), but the first sync failed: \(firstError)"
+			} else {
+				statusMessage = "Paired with \(macName) and synced Screen Time data."
+			}
+		}
 	}
 
 	func refreshAll(notifyStatus: Bool = true) async -> SyncRefreshResult {
+		if isSyncing {
+			return SyncRefreshResult(syncedMacs: 0, message: "A sync is already in progress.", syncedAt: nil)
+		}
 		isSyncing = true
 		defer { isSyncing = false }
-		let macs = store.pairedMacs()
-		guard !macs.isEmpty else {
-			let message = "No Macs are paired. Open the Mac Sync tab and pair with your Mac."
-			statusMessage = message
-			return SyncRefreshResult(syncedMacs: 0, message: message, syncedAt: nil)
+		let store = self.store
+		let retentionStore = self.retentionStore
+		let setting = self.retentionSetting
+		let outcome = await MacSyncWorker.refreshAll(store: store, retentionStore: retentionStore, setting: setting)
+		if outcome.setting != retentionSetting {
+			retentionSetting = outcome.setting
 		}
-		let found = await BonjourSyncBrowser().discover(timeout: 3)
-		var synced = 0
-		var names: [String] = []
-		var errors: [String] = []
-		for mac in macs {
-			do {
-				let transport: any SyncTransport
-				if let match = found.first(where: { $0.info.publicKey == mac.macPublicKey }) {
-					transport = NWConnectionSyncTransport(endpoint: match.endpoint, timeout: 8)
-				} else if let address = mac.manualAddress, let url = URL(string: "http://" + address) {
-					transport = URLSessionSyncTransport(baseURL: url, timeout: 8)
-				} else {
-					errors.append("\(mac.name): not found on this network.")
-					continue
-				}
-				_ = try await pull(mac: mac, transport: transport)
-				synced += 1
-				names.append(mac.name)
-			} catch {
-				errors.append("\(mac.name): \(error.localizedDescription)")
-			}
-		}
-		let message: String
-		if synced > 0 && errors.isEmpty {
-			message = "Synced \(synced) Mac\(synced == 1 ? "" : "s"): \(names.joined(separator: ", "))."
-		} else if synced > 0 {
-			message = "Synced \(synced) Mac\(synced == 1 ? "" : "s"). " + errors.joined(separator: " ")
-		} else {
-			message = errors.isEmpty ? "No Macs were synced." : errors.joined(separator: " ")
-		}
+		reload()
 		if notifyStatus {
-			statusMessage = message
-		} else if synced > 0 {
+			statusMessage = outcome.result.message
+		} else if outcome.result.syncedMacs > 0 {
 			statusMessage = nil
 		}
-		return SyncRefreshResult(syncedMacs: synced, message: message, syncedAt: synced > 0 ? Date() : nil, errors: errors.isEmpty ? nil : errors)
+		return outcome.result
 	}
 
 	func setRetention(_ policy: RetentionPolicy) {

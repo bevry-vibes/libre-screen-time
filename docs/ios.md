@@ -58,7 +58,7 @@ Pairing steps:
 1. On the Mac, open Libre Screen Time and find the **iPhone Sync** section. Keep the sync toggle on. You can also click **Show Pairing Code** there.
 2. On the iPhone, open **Mac Sync** and tap **Find Macs**. Grant Local Network permission when iOS asks.
 3. Tap **Pair** beside the Mac. The Mac opens a **Pair with iPhone** window with a 6-digit code valid for 10 minutes, and the iPhone asks for the code. Enter the code on the iPhone. The code works once.
-4. After pairing, the Mac leaves the discovered list and appears under **Paired Macs** on the iPhone. The iPhone pulls the retained history (Unlimited by default) and shows the Day and Week views in the Today tab.
+4. After pairing, the Mac leaves the discovered list and appears under **Paired Macs** on the iPhone. The iPhone pulls the retained history (Unlimited by default) and shows a month red heatmap calendar in the Today tab, with heatmapped week-number cells that include weekly totals. Click a day for day totals, a week number for week totals and the daily chart, or the selected day again for month totals. Selection rings stay blue. Device names renamed on the Mac sync with the snapshot.
 5. If Bonjour is blocked on the network, use **Pair Manually** with the Mac IP address and port 47130 plus a code from **Show Pairing Code**.
 
 Refresh:
@@ -84,6 +84,7 @@ Limits:
 - The Mac app must run and both devices must be on the same local network, or use the manual address.
 - The iPhone refreshes only when the app or the refresh intent runs. iOS background limits apply.
 - The snapshot covers the Mac's retention setting (Unlimited, 3 months, 1 month, 3 weeks, 2 weeks, 1 week, 3 days, or Today). Change it in Settings > History Retention on iPhone or History Retention on macOS; the newest setting wins and syncs on the next pull. The iPhone prunes stored snapshots to match.
+- Device aliases set on the Mac travel inside the encrypted snapshot payload and are applied to device rows and reports on the iPhone.
 - The iPhone stores paired Mac keys and snapshots in its app container with file protection enabled.
 
 ## first run on iPhone with a Family Controls build

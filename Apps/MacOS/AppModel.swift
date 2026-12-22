@@ -8,9 +8,12 @@ final class AppModel: ObservableObject {
 	@Published var report: UsageReport?
 	@Published var todayReport: UsageReport?
 	@Published var weekReport: UsageWeekReport?
-	@Published var viewMode: UsagePeriod = .day
-	@Published var weekStart: Date = UsageWeekCalendar.weekStart(for: Date())
-	@Published var earliestWeekStart: Date?
+	@Published var monthReport: UsageMonthReport?
+	@Published var calendarMonthStart: Date = UsageCalendar.monthStart(for: Date())
+	@Published var selection: UsageCalendarSelection = .day(Calendar.current.startOfDay(for: Date()))
+	@Published var earliestDay: Date = Calendar.current.startOfDay(for: Date())
+	@Published var earliestMonthStart: Date = UsageCalendar.monthStart(for: Date())
+	@Published var latestMonthStart: Date = UsageCalendar.monthStart(for: Date())
 	@Published var retentionPolicy: RetentionPolicy = .unlimited
 	@Published var devices: [DeviceInfo] = []
 	@Published var sources: [SourceStatus] = []
@@ -75,7 +78,7 @@ final class AppModel: ObservableObject {
 				let start = retention.cutoff(now: current, calendar: calendar) ?? Date(timeIntervalSince1970: 0)
 				let collection = try usageService.collect(in: DateInterval(start: start, end: current))
 				let macDeviceID = "mac-" + String(macPublicKey.filter { $0.isLetter || $0.isNumber }.prefix(8))
-				let localName = Host.current().localizedName ?? "Mac"
+				let localName = collection.devices.first(where: { $0.id == DeviceInfo.localID })?.name ?? Host.current().localizedName ?? "Mac"
 				var samples = collection.samples
 				for index in samples.indices where samples[index].deviceID == DeviceInfo.localID {
 					samples[index].deviceID = macDeviceID
@@ -91,8 +94,12 @@ final class AppModel: ObservableObject {
 				if !devices.contains(where: { $0.id == macDeviceID }) {
 					devices.insert(DeviceInfo(id: macDeviceID, name: localName, model: "Mac", platform: "macOS", isLocal: false), at: 0)
 				}
+				var aliases = usageService.deviceAliases.aliases()
+				if let localAlias = aliases.removeValue(forKey: DeviceInfo.localID) {
+					aliases[macDeviceID] = localAlias
+				}
 				let snapshot = UsageSnapshotFile(generatedAt: current, samples: samples, devices: devices, sources: collection.sources, notes: collection.notes)
-				return SyncSnapshotPayload(generatedAt: current, macDeviceID: macDeviceID, macName: localName, snapshot: snapshot, retention: retentionStore.setting())
+				return SyncSnapshotPayload(generatedAt: current, macDeviceID: macDeviceID, macName: localName, snapshot: snapshot, retention: retentionStore.setting(), deviceAliases: aliases.isEmpty ? nil : aliases)
 			}
 		)
 		self.pairedPhones = syncService.phones()
@@ -118,8 +125,8 @@ final class AppModel: ObservableObject {
 		return TimeSupport.formatDuration(todayReport.totalSeconds) + (todayReport.totalIsEstimate ? "~" : "")
 	}
 
-	var currentWeekStart: Date {
-		UsageWeekCalendar.weekStart(for: Date())
+	var currentMonthStart: Date {
+		UsageCalendar.monthStart(for: Date())
 	}
 
 	var missingRequiredFolders: [PermissionFolder] {
@@ -166,51 +173,122 @@ final class AppModel: ObservableObject {
 		startPermissionPolling()
 	}
 
+	private func validatedSelection(_ candidate: UsageCalendarSelection, monthStart: Date, earliestDay: Date, now: Date, calendar: Calendar) -> UsageCalendarSelection {
+		let todayStart = calendar.startOfDay(for: now)
+		let monthEnd = UsageCalendar.monthEnd(startingAt: monthStart, calendar: calendar)
+		let fallback: UsageCalendarSelection = monthStart == UsageCalendar.monthStart(for: now, calendar: calendar) ? .day(todayStart) : .month
+		switch candidate {
+		case .month:
+			return .month
+		case .day(let date):
+			let day = calendar.startOfDay(for: date)
+			guard UsageCalendar.monthStart(for: day, calendar: calendar) == monthStart, day >= earliestDay, day <= todayStart else { return fallback }
+			return .day(day)
+		case .week(let ws):
+			let weekStart = UsageWeekCalendar.weekStart(for: ws, calendar: calendar)
+			let weekEnd = UsageWeekCalendar.weekEnd(startingAt: weekStart, calendar: calendar)
+			guard weekStart < monthEnd, weekEnd > monthStart, weekStart <= UsageWeekCalendar.weekStart(for: now, calendar: calendar), weekEnd > earliestDay else { return fallback }
+			return .week(weekStart)
+		}
+	}
+
+	private func loadReport(for selection: UsageCalendarSelection, month: UsageMonthReport, now: Date, calendar: Calendar) async throws -> (report: UsageReport, week: UsageWeekReport?) {
+		switch selection {
+		case .month:
+			return (month.report, nil)
+		case .day(let date):
+			let dayStart = calendar.startOfDay(for: date)
+			let nextDay = calendar.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart.addingTimeInterval(86_400)
+			let end = min(nextDay, now)
+			if end > dayStart {
+				return (try await service.report(for: UsageQuery(start: dayStart, end: end)), nil)
+			}
+			let emptyQuery = UsageQuery(start: dayStart, end: dayStart)
+			return (UsageAnalytics.report(samples: [], devices: [], query: emptyQuery, generatedAt: now), nil)
+		case .week(let weekStart):
+			let weekEnd = UsageWeekCalendar.weekEnd(startingAt: weekStart, calendar: calendar)
+			let end = min(weekEnd, now)
+			if end > weekStart {
+				let week = try await service.weekReport(for: UsageQuery(start: weekStart, end: end), weekStart: weekStart)
+				return (week.report, week)
+			}
+			let emptyQuery = UsageQuery(start: weekStart, end: weekStart)
+			let emptyWeek = UsageAnalytics.weekReport(samples: [], devices: [], query: emptyQuery, weekStart: weekStart, generatedAt: now)
+			return (emptyWeek.report, emptyWeek)
+		}
+	}
+
 	func refresh() async {
 		isLoading = true
 		defer { isLoading = false }
 		folders = MacPermissions.folders()
 		do {
 			let now = Date()
-			let latestPolicy = retentionStore.policy()
-			if latestPolicy != retentionPolicy {
-				retentionPolicy = latestPolicy
-				earliestWeekStart = nil
-			}
+			let calendar = Calendar.current
+			let todayStart = calendar.startOfDay(for: now)
+			let policy = retentionStore.policy()
+			retentionPolicy = policy
 			let todayQuery = UsageQuery.today(now: now)
 			let today = try await service.report(for: todayQuery)
-			self.todayReport = today
-			if viewMode == .week {
-				let currentWeek = UsageWeekCalendar.weekStart(for: now)
-				if earliestWeekStart == nil {
-					earliestWeekStart = UsageWeekCalendar.weekStart(for: service.oldestRetainedDay(now: now) ?? now)
-				}
-				let earliest = earliestWeekStart ?? currentWeek
-				var start = min(weekStart, currentWeek)
-				if start < earliest { start = earliest }
-				weekStart = start
-				let weekEnd = UsageWeekCalendar.weekEnd(startingAt: start)
-				let queryEnd = min(weekEnd, now)
-				let weekQuery = queryEnd > start ? UsageQuery(start: start, end: queryEnd) : UsageQuery(start: start, end: start)
-				let week = try await service.weekReport(for: weekQuery, weekStart: start)
-				self.weekReport = week
-				self.report = week.report
+			todayReport = today
+
+			let latestMonth = UsageCalendar.monthStart(for: now, calendar: calendar)
+			latestMonthStart = latestMonth
+			let cutoff = policy.cutoff(now: now, calendar: calendar)
+			let oldest = service.oldestRetainedDay(now: now)
+			let rawEarliest: Date
+			if let oldest {
+				rawEarliest = cutoff.map { max(oldest, $0) } ?? oldest
+			} else if let cutoff {
+				rawEarliest = cutoff
 			} else {
-				self.weekReport = nil
-				self.report = today
+				rawEarliest = todayStart
 			}
-			self.devices = try await service.devices()
-			self.sources = await service.status()
-			self.errorMessage = nil
-			self.lastUpdated = now
+			let earliest = min(calendar.startOfDay(for: rawEarliest), todayStart)
+			earliestDay = earliest
+			let earliestMonth = UsageCalendar.monthStart(for: earliest, calendar: calendar)
+			earliestMonthStart = earliestMonth
+			let month = min(max(calendarMonthStart, earliestMonth), latestMonth)
+			calendarMonthStart = month
+			selection = validatedSelection(selection, monthStart: month, earliestDay: earliest, now: now, calendar: calendar)
+
+			let monthEnd = UsageCalendar.monthEnd(startingAt: month, calendar: calendar)
+			let monthQueryEnd = min(monthEnd, now)
+			let monthQuery = UsageQuery(start: month, end: max(month, monthQueryEnd))
+			let loadedMonth = try await service.monthReport(for: monthQuery, monthStart: month)
+			monthReport = loadedMonth
+
+			switch selection {
+			case .month:
+				report = loadedMonth.report
+				weekReport = nil
+			case .day(let date):
+				if calendar.isDate(date, inSameDayAs: now) {
+					report = today
+					weekReport = nil
+				} else {
+					let loaded = try await loadReport(for: selection, month: loadedMonth, now: now, calendar: calendar)
+					report = loaded.report
+					weekReport = loaded.week
+				}
+			case .week:
+				let loaded = try await loadReport(for: selection, month: loadedMonth, now: now, calendar: calendar)
+				report = loaded.report
+				weekReport = loaded.week
+			}
+			devices = try await service.devices()
+			sources = await service.status()
+			errorMessage = nil
+			lastUpdated = now
 			if let snapshot = try? service.makeSnapshot(in: DateInterval(start: todayQuery.start, end: todayQuery.end)) {
 				try? SnapshotStore.write(snapshot, to: LibreScreenTimePaths.defaultSnapshotURL())
 			}
 		} catch {
-			self.report = nil
-			self.weekReport = nil
-			self.errorMessage = error.localizedDescription
-			self.sources = await service.status()
+			report = nil
+			weekReport = nil
+			monthReport = nil
+			errorMessage = error.localizedDescription
+			sources = await service.status()
 		}
 		folders = MacPermissions.folders()
 		pairedPhones = syncService.phones()
@@ -220,26 +298,86 @@ final class AppModel: ObservableObject {
 		}
 	}
 
-	func setViewMode(_ mode: UsagePeriod) async {
-		guard viewMode != mode else { return }
-		viewMode = mode
-		if mode == .week {
-			earliestWeekStart = nil
-			weekStart = min(weekStart, currentWeekStart)
-		} else {
-			weekReport = nil
+	private func updateSelectedReport() async {
+		guard let month = monthReport else {
+			await refresh()
+			return
 		}
+		let now = Date()
+		let calendar = Calendar.current
+		if case .day(let date) = selection, calendar.isDate(date, inSameDayAs: now), let todayReport {
+			report = todayReport
+			weekReport = nil
+			return
+		}
+		do {
+			let loaded = try await loadReport(for: selection, month: month, now: now, calendar: calendar)
+			report = loaded.report
+			weekReport = loaded.week
+			errorMessage = nil
+		} catch {
+			errorMessage = error.localizedDescription
+		}
+	}
+
+	func selectDay(_ date: Date) async {
+		let calendar = Calendar.current
+		let now = Date()
+		let day = calendar.startOfDay(for: date)
+		let todayStart = calendar.startOfDay(for: now)
+		guard day <= todayStart, day >= earliestDay else { return }
+		let targetMonth = UsageCalendar.monthStart(for: day, calendar: calendar)
+		if targetMonth != calendarMonthStart {
+			calendarMonthStart = min(max(targetMonth, earliestMonthStart), latestMonthStart)
+			selection = .day(day)
+			await refresh()
+			return
+		}
+		if case .day(let selected) = selection, calendar.isDate(selected, inSameDayAs: day) {
+			selection = .month
+			report = monthReport?.report
+			weekReport = nil
+			return
+		}
+		selection = .day(day)
+		await updateSelectedReport()
+	}
+
+	func selectWeek(_ weekStart: Date) async {
+		let calendar = Calendar.current
+		let now = Date()
+		let ws = UsageWeekCalendar.weekStart(for: weekStart, calendar: calendar)
+		let weekEnd = UsageWeekCalendar.weekEnd(startingAt: ws, calendar: calendar)
+		let monthEnd = UsageCalendar.monthEnd(startingAt: calendarMonthStart, calendar: calendar)
+		guard ws < monthEnd, weekEnd > calendarMonthStart, ws <= UsageWeekCalendar.weekStart(for: now, calendar: calendar), weekEnd > earliestDay else { return }
+		if case .week(let selected) = selection, calendar.isDate(selected, inSameDayAs: ws) {
+			selection = .month
+			report = monthReport?.report
+			weekReport = nil
+			return
+		}
+		selection = .week(ws)
+		await updateSelectedReport()
+	}
+
+	func changeMonth(_ delta: Int) async {
+		let calendar = Calendar.current
+		guard let raw = calendar.date(byAdding: .month, value: delta, to: calendarMonthStart) else { return }
+		let target = min(max(UsageCalendar.monthStart(for: raw, calendar: calendar), earliestMonthStart), latestMonthStart)
+		guard target != calendarMonthStart else { return }
+		calendarMonthStart = target
+		selection = .month
+		monthReport = nil
+		report = nil
+		weekReport = nil
 		await refresh()
 	}
 
-	func stepWeek(_ delta: Int) async {
-		guard viewMode == .week else { return }
+	func goToToday() async {
 		let calendar = Calendar.current
-		let candidate = calendar.date(byAdding: .day, value: delta * 7, to: weekStart) ?? weekStart
-		let currentWeek = currentWeekStart
-		let earliest = earliestWeekStart ?? currentWeek
-		guard candidate <= currentWeek, candidate >= earliest else { return }
-		weekStart = candidate
+		let now = Date()
+		calendarMonthStart = UsageCalendar.monthStart(for: now, calendar: calendar)
+		selection = .day(calendar.startOfDay(for: now))
 		await refresh()
 	}
 
@@ -251,10 +389,6 @@ final class AppModel: ObservableObject {
 			self.errorMessage = "Could not save retention: \(error.localizedDescription)"
 			return
 		}
-		earliestWeekStart = nil
-		if viewMode == .week {
-			weekStart = min(weekStart, currentWeekStart)
-		}
 		await refresh()
 	}
 
@@ -262,10 +396,6 @@ final class AppModel: ObservableObject {
 		let latest = retentionStore.policy()
 		if latest != retentionPolicy {
 			retentionPolicy = latest
-			earliestWeekStart = nil
-		}
-		if viewMode == .week {
-			weekStart = min(weekStart, currentWeekStart)
 		}
 		await refresh()
 	}

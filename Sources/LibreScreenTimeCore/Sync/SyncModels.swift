@@ -74,14 +74,16 @@ public struct SyncSnapshotPayload: Codable, Sendable {
 	public var macName: String
 	public var snapshot: UsageSnapshotFile
 	public var retention: RetentionSetting?
+	public var deviceAliases: [String: String]?
 
-	public init(protocolVersion: Int = SyncCrypto.protocolVersion, generatedAt: Date, macDeviceID: String, macName: String, snapshot: UsageSnapshotFile, retention: RetentionSetting? = nil) {
+	public init(protocolVersion: Int = SyncCrypto.protocolVersion, generatedAt: Date, macDeviceID: String, macName: String, snapshot: UsageSnapshotFile, retention: RetentionSetting? = nil, deviceAliases: [String: String]? = nil) {
 		self.protocolVersion = protocolVersion
 		self.generatedAt = generatedAt
 		self.macDeviceID = macDeviceID
 		self.macName = macName
 		self.snapshot = snapshot
 		self.retention = retention
+		self.deviceAliases = deviceAliases
 	}
 }
 

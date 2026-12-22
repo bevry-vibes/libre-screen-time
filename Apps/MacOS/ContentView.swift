@@ -20,8 +20,11 @@ struct ContentView: View {
 					errorCard(error)
 				}
 				if let report = model.report {
+					if let month = model.monthReport {
+						calendarCard(month)
+					}
 					summary(report)
-					if model.viewMode == .week, let week = model.weekReport {
+					if case .week = model.selection, let week = model.weekReport {
 						weeklyChartCard(week, report: report)
 					}
 					if !report.devices.isEmpty { devicesSection(report) }
@@ -62,6 +65,23 @@ struct ContentView: View {
 					.foregroundStyle(.secondary)
 			}
 		}
+	}
+
+	private func calendarCard(_ month: UsageMonthReport) -> some View {
+		MacUsageCalendarView(
+			monthStart: month.monthStart,
+			weeks: month.weeks,
+			days: month.days,
+			selection: model.selection,
+			earliestDay: model.earliestDay,
+			earliestMonthStart: model.earliestMonthStart,
+			latestMonthStart: model.latestMonthStart,
+			now: Date(),
+			onSelectDay: { date in Task { await model.selectDay(date) } },
+			onSelectWeek: { weekStart in Task { await model.selectWeek(weekStart) } },
+			onMonthDelta: { delta in Task { await model.changeMonth(delta) } },
+			onToday: { Task { await model.goToToday() } }
+		)
 	}
 
 	private var permissionsCard: some View {
@@ -219,15 +239,50 @@ struct ContentView: View {
 		}
 	}
 
-	private var viewModeBinding: Binding<UsagePeriod> {
-		Binding(get: { model.viewMode }, set: { mode in
-			Task { await model.setViewMode(mode) }
-		})
+	private func averageInfo(_ report: UsageReport, active: Set<String>?) -> (seconds: Double, divisor: Int)? {
+		let now = model.lastUpdated ?? Date()
+		switch model.selection {
+		case .week(let weekStart):
+			guard let week = model.weekReport else { return nil }
+			let divisor = max(1, UsageWeekCalendar.averageDivisor(weekStart: weekStart, now: now))
+			return (week.averageSeconds(selectedDeviceIDs: active, now: now), divisor)
+		case .month:
+			guard let month = model.monthReport else { return nil }
+			let divisor = max(1, UsageCalendar.elapsedDayCount(monthStart: month.monthStart, now: now))
+			return (month.averageSeconds(selectedDeviceIDs: active, now: now), divisor)
+		case .day:
+			return nil
+		}
 	}
 
-	private func filteredAverageSeconds(active: Set<String>?) -> Double {
-		guard let week = model.weekReport else { return 0 }
-		return week.averageSeconds(selectedDeviceIDs: active, now: model.lastUpdated ?? Date())
+	private func summaryTitle(_ selection: UsageCalendarSelection) -> String {
+		let now = Date()
+		let calendar = Calendar.current
+		switch selection {
+		case .day(let date):
+			if calendar.isDate(date, inSameDayAs: now) { return "Today" }
+			return date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+		case .week(let weekStart):
+			return "Week \(UsageCalendar.weekNumber(for: weekStart, calendar: calendar))"
+		case .month:
+			return UsageCalendar.monthLabel(startingAt: model.calendarMonthStart, calendar: calendar)
+		}
+	}
+
+	private func summaryRangeText(_ selection: UsageCalendarSelection, report: UsageReport) -> String {
+		let calendar = Calendar.current
+		let now = Date()
+		switch selection {
+		case .day(let date):
+			if calendar.isDate(date, inSameDayAs: now) {
+				return "since \(report.rangeStart.formatted(date: .omitted, time: .shortened))"
+			}
+			return "full day"
+		case .week(let weekStart):
+			return UsageWeekCalendar.rangeLabel(startingAt: weekStart, calendar: calendar)
+		case .month:
+			return "month totals"
+		}
 	}
 
 	private func summary(_ report: UsageReport) -> some View {
@@ -235,51 +290,16 @@ struct ContentView: View {
 		let seconds = filteredTotalSeconds(report, active: active)
 		let isEstimate = filteredTotalIsEstimate(report, active: active)
 		let filterLabel = filterDescription(report, active: active)
-		let isWeek = model.viewMode == .week && model.weekReport != nil
-		let earliest = model.earliestWeekStart ?? model.currentWeekStart
-		let divisor = UsageWeekCalendar.averageDivisor(weekStart: model.weekStart, now: model.lastUpdated ?? Date())
 		let filterText = filterLabel.map { "Showing \($0) — all applications" } ?? "All applications"
+		let title = summaryTitle(model.selection)
+		let rangeText = summaryRangeText(model.selection, report: report)
+		let average = averageInfo(report, active: active)
+		let hint = clickedDeviceIDs.isEmpty ? "Click a device to filter bars and totals. Hover a device for 2 seconds to preview it." : "Device filter active. Click selected devices to clear it."
 		return HStack(alignment: .center, spacing: 24) {
 			VStack(alignment: .leading, spacing: 8) {
-				HStack(spacing: 12) {
-					Text(isWeek ? "Week" : "Today")
-						.font(.headline)
-						.foregroundStyle(.secondary)
-					Picker("View", selection: viewModeBinding) {
-						Text("Day").tag(UsagePeriod.day)
-						Text("Week").tag(UsagePeriod.week)
-					}
-					.pickerStyle(.segmented)
-					.labelsHidden()
-					.frame(width: 132)
-				}
-				if isWeek {
-					HStack(spacing: 8) {
-						Button {
-							Task { await model.stepWeek(-1) }
-						} label: {
-							Image(systemName: "chevron.left")
-						}
-						.buttonStyle(.bordered)
-						.controlSize(.small)
-						.disabled(model.weekStart <= earliest)
-						.help("Previous week")
-						Text(UsageWeekCalendar.rangeLabel(startingAt: model.weekStart))
-							.font(.callout.weight(.semibold))
-							.monospacedDigit()
-							.frame(minWidth: 150)
-							.multilineTextAlignment(.center)
-						Button {
-							Task { await model.stepWeek(1) }
-						} label: {
-							Image(systemName: "chevron.right")
-						}
-						.buttonStyle(.bordered)
-						.controlSize(.small)
-						.disabled(model.weekStart >= model.currentWeekStart)
-						.help("Next week")
-					}
-				}
+				Text(title)
+					.font(.headline)
+					.foregroundStyle(.secondary)
 				HStack(alignment: .firstTextBaseline, spacing: 8) {
 					Text(TimeSupport.formatDuration(seconds))
 						.font(.system(size: 44, weight: .bold, design: .rounded))
@@ -292,29 +312,23 @@ struct ContentView: View {
 							.background(.orange.opacity(0.2), in: Capsule())
 					}
 				}
-				if isWeek {
-					Text("\(filterText) — \(UsageWeekCalendar.rangeLabel(startingAt: model.weekStart))")
-						.font(.caption)
-						.foregroundStyle(.secondary)
-				} else {
-					Text("\(filterText) — since \(report.rangeStart.formatted(date: .omitted, time: .shortened))")
-						.font(.caption)
-						.foregroundStyle(.secondary)
-				}
+				Text("\(filterText) — \(rangeText)")
+					.font(.caption)
+					.foregroundStyle(.secondary)
 			}
 			Spacer()
-			if isWeek {
+			if let average {
 				VStack(alignment: .trailing, spacing: 4) {
 					Text("Daily average")
 						.font(.caption)
 						.foregroundStyle(.secondary)
-					Text(TimeSupport.formatDuration(filteredAverageSeconds(active: active)))
+					Text(TimeSupport.formatDuration(average.seconds))
 						.font(.title2.bold())
 						.monospacedDigit()
-					Text("Across \(divisor) day\(divisor == 1 ? "" : "s")")
+					Text("Across \(average.divisor) day\(average.divisor == 1 ? "" : "s")")
 						.font(.caption2)
 						.foregroundStyle(.secondary)
-					Text(clickedDeviceIDs.isEmpty ? "Click a device to filter bars and totals. Hover a device for 2 seconds to preview it." : "Device filter active. Click selected devices to clear it.")
+					Text(hint)
 						.font(.caption)
 						.foregroundStyle(.secondary)
 						.frame(maxWidth: 230, alignment: .trailing)
@@ -322,7 +336,7 @@ struct ContentView: View {
 				}
 			} else {
 				VStack(alignment: .trailing, spacing: 4) {
-					Text(clickedDeviceIDs.isEmpty ? "Click a device to filter bars and totals. Hover a device for 2 seconds to preview it." : "Device filter active. Click selected devices to clear it.")
+					Text(hint)
 						.font(.caption)
 						.foregroundStyle(.secondary)
 					Text("Share via Shortcuts, HTTP API, or MCP.")
@@ -340,7 +354,7 @@ struct ContentView: View {
 		let active = activeDeviceIDs(in: report)
 		let selected = clickedDeviceIDs.isEmpty ? nil : clickedDeviceIDs
 		let preview = selected == nil ? hoverPreviewDeviceID : nil
-		let average = filteredAverageSeconds(active: active)
+		let average = averageInfo(report, active: active)?.seconds ?? 0
 		return VStack(alignment: .leading, spacing: 10) {
 			HStack(alignment: .firstTextBaseline) {
 				Text("Daily Usage")
@@ -754,7 +768,7 @@ struct UsageBarRow: View {
 					RoundedRectangle(cornerRadius: 3).fill(.quaternary)
 					if segments.isEmpty {
 						RoundedRectangle(cornerRadius: 3)
-							.fill(Color.accentColor)
+							.fill(ScreenTimePalette.danger)
 							.frame(width: barWidth)
 							.opacity(selectedDeviceIDs == nil && previewDeviceID == nil ? 1 : 0.18)
 					} else {

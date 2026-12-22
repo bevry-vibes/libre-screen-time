@@ -135,4 +135,100 @@ import Testing
 		#expect(abs((unlimited.applications.first { $0.identifier == "com.example.old" }?.seconds ?? 0) - 3600) < 0.001)
 		#expect(service.oldestRetainedDay(now: now) == TestSupport.date("2026-12-10T09:00:00Z"))
 	}
+	@Test func monthCalendarAndMonthReportBucketAllDays() throws {
+		var calendar = Calendar(identifier: .gregorian)
+		calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+		calendar.locale = Locale(identifier: "en_US_POSIX")
+		calendar.firstWeekday = 2
+		let monthStart = TestSupport.date("2026-12-01T00:00:00Z")
+		let monthEnd = UsageCalendar.monthEnd(startingAt: monthStart, calendar: calendar)
+		#expect(monthEnd == TestSupport.date("2027-01-01T00:00:00Z"))
+		let weeks = UsageCalendar.weeks(forMonthStartingAt: monthStart, calendar: calendar)
+		#expect(weeks.count == 5)
+		#expect(weeks[0].weekStart == TestSupport.date("2026-11-30T00:00:00Z"))
+		#expect(weeks[0].weekNumber == 49)
+		#expect(weeks[0].days.first?.inMonth == false)
+		#expect(weeks[0].days[1].date == monthStart)
+		#expect(weeks[1].weekNumber == 50)
+		#expect(weeks[2].weekStart == TestSupport.date("2026-12-14T00:00:00Z"))
+		#expect(weeks[2].weekNumber == 51)
+		#expect(weeks[4].days.last?.inMonth == false)
+		#expect(UsageCalendar.daysInMonth(startingAt: monthStart, calendar: calendar).count == 31)
+		#expect(UsageCalendar.elapsedDayCount(monthStart: monthStart, now: TestSupport.date("2026-12-22T10:00:00Z"), calendar: calendar) == 22)
+
+		let samples = [
+			TestSupport.sample(id: "com.example.a", start: "2026-12-01T10:00:00Z", end: "2026-12-01T11:00:00Z"),
+			TestSupport.sample(id: "com.example.a", start: "2026-12-15T09:00:00Z", end: "2026-12-15T10:30:00Z"),
+			TestSupport.sample(.website, id: "github.com", start: "2026-12-15T09:00:00Z", end: "2026-12-15T09:30:00Z", browserID: "com.apple.Safari"),
+		]
+		let query = UsageQuery(start: monthStart, end: TestSupport.date("2026-12-22T10:00:00Z"))
+		let month = UsageAnalytics.monthReport(samples: samples, devices: [], query: query, monthStart: monthStart, generatedAt: TestSupport.date("2026-12-22T10:00:00Z"), calendar: calendar)
+		#expect(month.days.count == 31)
+		#expect(month.weeks.count == 5)
+		#expect(abs((month.bucket(for: TestSupport.date("2026-12-01T12:00:00Z"), calendar: calendar)?.seconds ?? 0) - 3600) < 0.001)
+		#expect(abs((month.bucket(for: TestSupport.date("2026-12-15T12:00:00Z"), calendar: calendar)?.seconds ?? 0) - 5400) < 0.001)
+		#expect(abs(month.totalSeconds() - 9000) < 0.001)
+		#expect(abs(month.averageSeconds(now: TestSupport.date("2026-12-22T10:00:00Z"), calendar: calendar) - 9000.0 / 22.0) < 0.001)
+		#expect(month.report.applications.first?.seconds == 9000)
+	}
+
+	@Test func syncedSnapshotAppliesAliasesToDevicesAndSamples() throws {
+		let url = FileManager.default.temporaryDirectory.appendingPathComponent("lst-macsync-alias-\(UUID().uuidString).json")
+		defer { try? FileManager.default.removeItem(at: url) }
+		let store = SyncedMacStore(url: url)
+		let mac = PairedMac(macPublicKey: "macpub", name: "Test Mac")
+		let devices = [
+			DeviceInfo(id: "mac-abc12345", name: "Test Mac", model: "Mac", platform: "macOS", isLocal: false),
+			DeviceInfo(id: "phone-1", name: "Synced iPhone 96C9457C", model: "24C101", platform: "iOS", isLocal: false),
+		]
+		let sample = UsageSample(kind: .application, identifier: "com.example.app", name: "Example", deviceID: "phone-1", deviceName: "Synced iPhone 96C9457C", start: TestSupport.date("2026-12-22T09:00:00Z"), end: TestSupport.date("2026-12-22T10:00:00Z"), source: "test")
+		let payload = SyncSnapshotPayload(generatedAt: TestSupport.date("2026-12-22T10:00:00Z"), macDeviceID: "mac-abc12345", macName: "Test Mac", snapshot: UsageSnapshotFile(generatedAt: TestSupport.date("2026-12-22T10:00:00Z"), samples: [sample], devices: devices), retention: RetentionSetting(policy: .unlimited, updatedAt: TestSupport.date("2026-12-22T10:00:00Z")), deviceAliases: ["phone-1": "Ben's iPhone", "mac-abc12345": "Mac mini"])
+		store.upsertPaired(mac)
+		store.upsertSnapshot(SyncedMacSnapshot(macPublicKey: "macpub", macName: "Test Mac", syncedAt: TestSupport.date("2026-12-22T10:05:00Z"), payload: payload))
+		let combined = store.combinedSnapshot(policy: .unlimited, now: TestSupport.date("2026-12-22T11:00:00Z"))
+		#expect(combined?.devices.first { $0.id == "phone-1" }?.name == "Ben's iPhone")
+		#expect(combined?.devices.first { $0.id == "mac-abc12345" }?.name == "Mac mini")
+		#expect(combined?.samples.first?.deviceName == "Ben's iPhone")
+	}
+
+	@Test func knowledgeCWebVisitIsCappedAndClippedToBrowserForeground() async throws {
+		let home = FileManager.default.temporaryDirectory.appendingPathComponent("ost-webclip-\(UUID().uuidString)", isDirectory: true)
+		defer { try? FileManager.default.removeItem(at: home) }
+		let dbURL = home.appendingPathComponent("Library/Application Support/Knowledge/knowledgeC.db")
+		let startCD = TimeSupport.coreData(TestSupport.date("2026-12-15T10:00:00Z"))
+		let statements = [
+			"CREATE TABLE ZOBJECT (Z_PK INTEGER PRIMARY KEY, ZSTREAMNAME TEXT, ZVALUESTRING TEXT, ZSTARTDATE REAL, ZENDDATE REAL, ZSTRUCTUREDMETADATA INTEGER, ZSOURCE INTEGER)",
+			"CREATE TABLE ZSOURCE (Z_PK INTEGER PRIMARY KEY, ZBUNDLEID TEXT, ZDEVICEID TEXT)",
+			"CREATE TABLE ZSTRUCTUREDMETADATA (Z_PK INTEGER PRIMARY KEY, Z_DKDIGITALHEALTHMETADATAKEY__WEBDOMAIN TEXT)",
+			"INSERT INTO ZSOURCE (Z_PK, ZBUNDLEID, ZDEVICEID) VALUES (1, 'com.apple.Safari', NULL)",
+			"INSERT INTO ZSTRUCTUREDMETADATA (Z_PK, Z_DKDIGITALHEALTHMETADATAKEY__WEBDOMAIN) VALUES (1, 'productionresultssa12.blob.core.windows.net')",
+			"INSERT INTO ZOBJECT (Z_PK, ZSTREAMNAME, ZVALUESTRING, ZSTARTDATE, ZENDDATE, ZSTRUCTUREDMETADATA, ZSOURCE) VALUES (1, '/app/usage', 'com.apple.Safari', \(startCD), \(startCD + 1800), NULL, 1)",
+			"INSERT INTO ZOBJECT (Z_PK, ZSTREAMNAME, ZVALUESTRING, ZSTARTDATE, ZENDDATE, ZSTRUCTUREDMETADATA, ZSOURCE) VALUES (2, '/app/webUsage', 'com.apple.Safari', \(startCD), \(startCD + 10 * 3600), 1, 1)",
+		]
+		try SQLiteFixture.createKnowledgeDatabase(at: dbURL, statements: statements)
+		let day = DateInterval(start: TestSupport.date("2026-12-15T00:00:00Z"), end: TestSupport.date("2026-12-16T00:00:00Z"))
+		let provider = KnowledgeCProvider(home: home)
+		let raw = try provider.webSamples(in: day)
+		#expect(raw.count == 1)
+		#expect(abs((raw.first?.end.timeIntervalSince(raw.first?.start ?? Date()) ?? 0) - UsageAnalytics.maxWebsiteVisitDuration) < 0.001)
+		let service = MacUsageService(home: home, now: { TestSupport.date("2026-12-15T23:00:00Z") })
+		let report = try await service.report(for: UsageQuery(start: day.start, end: day.end))
+		#expect(abs(report.totalSeconds - 1800) < 0.001)
+		#expect(report.websites.first?.identifier == "productionresultssa12.blob.core.windows.net")
+		#expect(abs((report.websites.first?.seconds ?? 0) - 1800) < 0.001)
+	}
+
+	@Test func builtInNamesResolveFriendlyIdentifiers() {
+		#expect(AppNameCatalog.builtInName(for: "com.kagi.assistant") == "Kagi Assistant")
+		#expect(AppNameCatalog.builtInName(for: "com.devhd.feedly") == "Feedly")
+		#expect(AppNameCatalog.builtInName(for: "com.apple.springboard.home-screen-open-folder") == "Home Screen")
+		#expect(AppNameCatalog.builtInName(for: "com.apple.TVSettings") == "Settings")
+		#expect(AppNameCatalog.builtInName(for: "com.apple.appleseed.FeedbackAssistant") == "Feedback Assistant")
+		#expect(AppNameCatalog.builtInName(for: "com.kagimacOS.Kagi-Search") == "Kagi for Safari")
+		#expect(AppNameCatalog.builtInName(for: "com.plex.PlexUpdater") == "Plex Media Server Updater")
+		let sample = TestSupport.sample(id: "com.kagi.assistant", name: nil, start: "2026-12-22T09:00:00Z", end: "2026-12-22T09:30:00Z")
+		let report = UsageAnalytics.report(samples: [sample], devices: [], query: UsageQuery(start: TestSupport.date("2026-12-22T00:00:00Z"), end: TestSupport.date("2026-12-23T00:00:00Z")))
+		#expect(report.applications.first?.name == "Kagi Assistant")
+	}
+
 }

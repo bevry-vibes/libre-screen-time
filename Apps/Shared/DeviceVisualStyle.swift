@@ -28,3 +28,19 @@ func platformSymbol(for platform: String) -> String {
 	default: return "questionmark.circle"
 	}
 }
+
+enum ScreenTimePalette {
+	static let danger = Color(hue: 0.0, saturation: 0.82, brightness: 0.96)
+
+	static func heat(ratio: Double, selected: Bool) -> Color {
+		let opacity: Double
+		switch max(0, min(1, ratio)) {
+		case ..<0.2: opacity = 0.24
+		case ..<0.4: opacity = 0.38
+		case ..<0.6: opacity = 0.52
+		case ..<0.8: opacity = 0.66
+		default: opacity = 0.82
+		}
+		return danger.opacity(selected ? min(0.94, opacity + 0.10) : opacity)
+	}
+}

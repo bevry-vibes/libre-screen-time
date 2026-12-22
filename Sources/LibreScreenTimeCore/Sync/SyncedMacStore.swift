@@ -100,7 +100,7 @@ public final class SyncedMacStore: @unchecked Sendable {
 		lock.unlock()
 	}
 
-	public struct Combined {
+	public struct Combined: Sendable {
 		public var samples: [UsageSample]
 		public var devices: [DeviceInfo]
 		public var sources: [SourceStatus]
@@ -114,22 +114,35 @@ public final class SyncedMacStore: @unchecked Sendable {
 		lock.unlock()
 		guard !snapshots.isEmpty else { return nil }
 		let cutoff = policy.cutoff(now: now, calendar: calendar)
+		let ordered = snapshots.sorted { $0.syncedAt < $1.syncedAt }
+		var aliases: [String: String] = [:]
+		for snapshot in ordered {
+			if let map = snapshot.payload.deviceAliases {
+				for (id, name) in map where !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+					aliases[id] = name
+				}
+			}
+		}
 		var samples: [UsageSample] = []
 		var devices: [DeviceInfo] = []
 		var sources: [SourceStatus] = []
 		var notes: [String] = []
 		var generatedAt = Date.distantPast
-		for snapshot in snapshots {
+		for snapshot in ordered {
 			let retained = snapshot.payload.snapshot.samples.compactMap { sample -> UsageSample? in
-				guard let cutoff else { return sample }
 				var copy = sample
-				copy.start = max(sample.start, cutoff)
-				guard copy.end > copy.start else { return nil }
+				if let cutoff {
+					copy.start = max(sample.start, cutoff)
+					guard copy.end > copy.start else { return nil }
+				}
+				if let alias = aliases[copy.deviceID], !alias.isEmpty { copy.deviceName = alias }
 				return copy
 			}
 			samples.append(contentsOf: retained)
 			for device in snapshot.payload.snapshot.devices where !devices.contains(where: { $0.id == device.id }) {
-				devices.append(device)
+				var copy = device
+				if let alias = aliases[copy.id], !alias.isEmpty { copy.name = alias }
+				devices.append(copy)
 			}
 			for source in snapshot.payload.snapshot.sources {
 				sources.append(SourceStatus(id: "\(snapshot.macName):\(source.id)", path: source.path, available: source.available, readable: source.readable, recordCount: source.recordCount, note: source.note))

@@ -65,7 +65,8 @@ public struct KnowledgeCProvider: Sendable {
 			"""
 		var samples: [UsageSample] = []
 		try snapshot.query(sql, [.real(TimeSupport.coreData(interval.start)), .real(TimeSupport.coreData(interval.end))]) { row in
-			guard let rawDomain = row.column(0).string, let start = row.column(1).double, let end = row.column(2).double, end > start else { return }
+			guard let rawDomain = row.column(0).string, let start = row.column(1).double, let rawEnd = row.column(2).double, rawEnd > start else { return }
+			let end = min(rawEnd, start + UsageAnalytics.maxWebsiteVisitDuration)
 			let domain = UsageAnalytics.normalizeDomainFilter(rawDomain)
 			guard !domain.isEmpty else { return }
 			let browser = row.column(3).string
