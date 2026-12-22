@@ -6,7 +6,7 @@ Libre Screen Time is a pure Swift app that shows how you spend your time across 
 
 **Status:** early release 0.4.0. macOS 27.3 and iOS 27 are supported. The iPhone app sideloads with a free Personal Team for app shell, Mac Sync, settings, automation, and synced Mac data; reading iPhone-local Screen Time requires the Family Controls entitlement.
 
-## features
+## Features
 
 - **Usage dashboard** — red heatmap month calendar with daily and weekly totals, selectable days, weeks, months, weekdays, and all visible weeks or months, plus a date-range pill and selected total in the calendar header. Previous/next arrows step by day, week, or month; Today returns to the current day.
 - **Averages card** — monthly, weekly, and daily averages across your available history, centered in three equal columns.
@@ -18,7 +18,15 @@ Libre Screen Time is a pure Swift app that shows how you spend your time across 
 - **Automation** — Apple Shortcuts and Siri intents, a command-line tool, a local HTTP API, and an MCP server for checking totals, thresholds, devices, apps, and websites.
 - **Private by design** — reads only the two macOS Screen Time folders you grant, serves its HTTP API on loopback, and never uploads usage.
 
-## screenshots
+## Screenshots
+
+### macOS
+
+| Today | Week (W51) | Month (December) | Mac Sync | Settings |
+| --- | --- | --- | --- | --- |
+| <img src="docs/screenshots/macos-light-today.png" width="170" alt="macOS Today view"> | <img src="docs/screenshots/macos-light-week-w51.png" width="170" alt="macOS Week 51 view"> | <img src="docs/screenshots/macos-light-month-december.png" width="170" alt="macOS December month view"> | <img src="docs/screenshots/macos-light-mac-sync.png" width="170" alt="macOS Mac Sync tab"> | <img src="docs/screenshots/macos-light-settings.png" width="170" alt="macOS Settings tab"> |
+
+### iPhone
 
 | | Light | Dark |
 | --- | --- | --- |
@@ -28,9 +36,9 @@ Libre Screen Time is a pure Swift app that shows how you spend your time across 
 | Mac Sync tab | <img src="docs/screenshots/ios-light-mac-sync.png" width="240" alt="Mac Sync tab in light mode"> | <img src="docs/screenshots/ios-dark-mac-sync.png" width="240" alt="Mac Sync tab in dark mode"> |
 | Settings tab | <img src="docs/screenshots/ios-light-settings.png" width="240" alt="Settings tab in light mode"> | <img src="docs/screenshots/ios-dark-settings.png" width="240" alt="Settings tab in dark mode"> |
 
-Screenshots use synthetic demo data (`Work Mac` and `Home iPhone`) captured on iPhone.
+Screenshots use synthetic demo data (`Work Mac` and `Home iPhone`) captured on macOS and iPhone.
 
-## installation
+## Installation
 
 ### macOS
 
@@ -51,11 +59,11 @@ The iPhone app is installed by sideloading with Xcode (a free Apple ID works for
 
 The installed Mac app includes the `libre-screen-time` command-line tool, a local HTTP API, an MCP server, and Shortcuts/Siri intents. See **Implementation** for references.
 
-## implementation
+## Implementation
 
 Libre Screen Time is a native Swift app and library. The implementation, data sources, sync protocol, permission details, CLI/HTTP/MCP/Shortcuts reference, build modes, scripts, tests, and maintenance decisions live in [DESIGN.md](DESIGN.md) and the guides in [docs/](docs/).
 
-## credits
+## Credits
 
 Libre Screen Time builds on local findings and open work from these projects:
 
