@@ -38,4 +38,8 @@ Give every device a persistent, visually distinct color with a right-click / hol
 - Bumped macOS, iOS, and CLI version to 0.5.0.
 - Added macOS dark mode screenshots alongside the light mode set, and refreshed the macOS Settings screenshot to use the installed app helper path.
 - README now shows macOS and iPhone screenshots in both light and dark modes using synthetic `Work Mac` / `Home iPhone` data.
-- Annotated signed tag `v0.5.0` includes release notes with a What heading and Full Changelog; publication verification pending.
+- Annotated signed tag `v0.5.0` includes release notes with a What heading and Full Changelog.
+- Published release v0.5.0: https://github.com/bevry-vibes/libre-screen-time/releases/tag/v0.5.0 with `libre-screen-time-macos-arm64.zip` (SHA-256 c5b080df180cf84c9b1a14528131112f9f7c5e8efe3ad7a0fedbbbed892fba3a) and its `.sha256` asset.
+- GitHub Actions release workflow was queued on `xcode-27` at publication time; release assets were built locally with the same Release/ad-hoc signing steps and uploaded. The workflow upload uses `--clobber` and overwrites the same asset names if it runs.
+- macOS 0.5.0 Release built, signed with the Bevry identity, installed, and relaunched; `/health` reports 0.5.0. iOS signed Debug device build rebuilt, installed, and launched on the connected iPhone.
+- `scripts/test.sh`: 56 tests in 8 suites pass; CLI, macOS, iOS simulator, and iOS device builds succeed.
