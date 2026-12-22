@@ -94,6 +94,14 @@ import Testing
 		#expect(AppNameCatalog.australianTopApps["com.amazon.aiv.AIVApp"] == "Amazon Prime Video")
 		#expect(AppNameCatalog.australianTopApps["au.net.abc.ABCiView"] == "ABC iview")
 		#expect(AppNameCatalog.australianTopApps["net.whatsapp.WhatsApp"] == "WhatsApp")
+		#expect(AppNameCatalog.builtInName(for: "com.kongweiguang.gmark") == "Gmark")
+		#expect(AppNameCatalog.builtInName(for: "app.moeka.moeka") == "Moeka")
+		#expect(AppNameCatalog.builtInName(for: "app.suzuri.Suzuri") == "Suzuri")
+		#expect(AppNameCatalog.builtInName(for: "dev.markion.app") == "Markion")
+		#expect(AppNameCatalog.builtInName(for: "com.1password.1password") == "1Password")
+		#expect(AppNameCatalog.builtInName(for: "com.apple.DeskCam") == "Desk View")
+		#expect(AppNameCatalog.builtInName(for: "me.charlick.prismbooks") == "Prologue")
+		#expect(AppNameCatalog.builtInName(for: "com.apple.shortcuts.droplet.3F4D66D2-62FF-4E72-B809-AA153A4A0B16") == "Shortcut Droplet")
 	}
 
 	@Test func biomeDevicePlatformsAndFallbackNames() async throws {
