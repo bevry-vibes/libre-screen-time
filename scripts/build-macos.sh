@@ -26,4 +26,9 @@ cp "$ROOT/build/libre-screen-time" "$APP_DEST/Contents/Helpers/libre-screen-time
 chmod +x "$APP_DEST/Contents/Helpers/libre-screen-time"
 
 "$ROOT/scripts/sign.sh" "$APP_DEST"
+
+# Keep one macOS app bundle on disk: remove the Xcode product after staging it.
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+"$LSREGISTER" -u "$APP_SOURCE" >/dev/null 2>&1 || true
+rm -rf "$APP_SOURCE"
 echo "built: $APP_DEST"

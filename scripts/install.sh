@@ -17,17 +17,22 @@ for arg in "$@"; do
 	esac
 done
 
-if [ "$BUILD" = yes ] || [ ! -d "$ROOT/build/Libre Screen Time.app" ]; then
+SOURCE_APP="$ROOT/build/Libre Screen Time.app"
+DEST_APP="$HOME/Applications/Libre Screen Time.app"
+
+if [ "$BUILD" = yes ] || { [ ! -d "$SOURCE_APP" ] && [ ! -d "$DEST_APP" ]; }; then
 	"$ROOT/scripts/build-macos.sh"
 fi
-
-SOURCE_APP="$ROOT/build/Libre Screen Time.app"
-[ -d "$SOURCE_APP" ] || { echo "missing app: $SOURCE_APP" >&2; exit 1; }
+if [ ! -d "$SOURCE_APP" ] && [ ! -d "$DEST_APP" ]; then
+	echo "missing app: $SOURCE_APP" >&2
+	exit 1
+fi
+HAVE_SOURCE=no
+if [ -d "$SOURCE_APP" ]; then HAVE_SOURCE=yes; fi
 
 BUNDLE_ID=com.bevry.libre-screen-time
 LABEL=com.bevry.libre-screen-time.login
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
-DEST_APP="$HOME/Applications/Libre Screen Time.app"
 DEST_BIN="$HOME/.local/bin/libre-screen-time"
 LOG_DIR="$HOME/Library/Logs/LibreScreenTime"
 
@@ -41,14 +46,23 @@ tccutil reset SystemPolicyAppDataDetailed "$BUNDLE_ID" >/dev/null 2>&1 || true
 tccutil reset SystemPolicyAppData "$BUNDLE_ID" >/dev/null 2>&1 || true
 
 mkdir -p "$HOME/Applications" "$HOME/.local/bin" "$LOG_DIR" "$HOME/Library/LaunchAgents"
-rm -rf "$DEST_APP"
-ditto "$SOURCE_APP" "$DEST_APP"
+if [ "$HAVE_SOURCE" = yes ]; then
+	rm -rf "$DEST_APP"
+	ditto "$SOURCE_APP" "$DEST_APP"
+fi
 rm -f "$DEST_BIN"
 cp "$DEST_APP/Contents/Helpers/libre-screen-time" "$DEST_BIN"
 chmod +x "$DEST_BIN"
 
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 "$LSREGISTER" -f "$DEST_APP" >/dev/null 2>&1 || true
+
+# Remove the staging bundle so launchers only see the installed app.
+if [ "$HAVE_SOURCE" = yes ]; then
+	"$LSREGISTER" -u "$SOURCE_APP" >/dev/null 2>&1 || true
+	rm -rf "$SOURCE_APP"
+fi
+rm -rf "$ROOT/build/DerivedData/Build/Products/Release/Libre Screen Time.app"
 
 if [ "$SERVER" = yes ]; then
 	# Launch the app bundle through LaunchServices so the TCC identity is the app.

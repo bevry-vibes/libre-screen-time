@@ -3,13 +3,13 @@
 | script | purpose |
 | --- | --- |
 | `build-cli.sh` | Build the `libre-screen-time` CLI into `build/`. |
-| `build-macos.sh` | Build the macOS app, bundle the CLI helper, and sign with the stable identity. |
+| `build-macos.sh` | Build the macOS app, bundle the CLI helper, sign with the stable identity, and remove the duplicate Xcode product bundle. |
 | `build-ios.sh` | Build the iOS app for the simulator, free-team sideload (Debug), or Family Controls (Release). Add `--install` to install on the connected iPhone. |
 | `sign.sh` | Sign an app bundle with `BEVRY_SIGN_IDENTITY`, then the shared Bevry identity, then ad-hoc. |
-| `install.sh` | Install the app, CLI, and login agent at `~/Applications`, `~/.local/bin`, and `~/Library/LaunchAgents`. |
+| `install.sh` | Install the app, CLI, and login agent at `~/Applications`, `~/.local/bin`, and `~/Library/LaunchAgents`, then remove the staging app bundle so launchers only see the installed app. |
 | `uninstall.sh` | Remove the app, CLI, and login agent. Add `--purge` to remove preferences, caches, and logs. |
 | `make-icon.swift` | Draw the 1024 pixel app icon. |
-| `test.sh` | Run tests and all builds. |
+| `test.sh` | Run tests and all builds, then remove the staging macOS app bundle. |
 
 ## iOS signing
 
