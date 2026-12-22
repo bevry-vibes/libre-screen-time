@@ -500,8 +500,7 @@ struct MacUsageCalendarView: View {
 		let isSelectedByDay = selection.selectedDay.map { calendar.isDate($0, inSameDayAs: day) } ?? false
 		let isSelectedByWeekday = selection.selectedWeekday.map { $0 == calendar.component(.weekday, from: day) } ?? false
 		let isSelectedByWeek = selection.selectedWeekStart.map { calendar.isDate(UsageWeekCalendar.weekStart(for: day, calendar: calendar), inSameDayAs: $0) } ?? false
-		let isSelectedByWeeks = selection == .weeks
-		let isSelected = isSelectedByDay || ((isSelectedByWeekday || isSelectedByWeek || isSelectedByWeeks) && !disabled)
+		let isSelected = isSelectedByDay || ((isSelectedByWeekday || isSelectedByWeek) && !disabled)
 		let isToday = calendar.isDate(day, inSameDayAs: now)
 		let seconds = dayMap[day]?.seconds(for: selectedDeviceIDs) ?? 0
 		let ratio = maxDay > 0 ? min(1, max(0, seconds / maxDay)) : 0
@@ -578,11 +577,17 @@ struct MacUsageCalendarView: View {
 		(0..<7).map(weekdayNumber(forColumn:)).filter(hasSelectableWeekday)
 	}
 
-	private var anchorWeekStart: Date? {
-		if let last = timeline.monthBlock(forMonthStartingAt: activeMonth, calendar: calendar)?.weekStarts.last {
-			return last
-		}
-		return timeline.weeks.last?.weekStart
+	private var columnOrder: [UsageCalendarColumn] {
+		UsageCalendar.columnOrder(selectableWeekdays: selectableWeekdays)
+	}
+
+	private func columnStepTarget(delta: Int) -> UsageCalendarColumn? {
+		guard let column = selection.column else { return nil }
+		let columns = columnOrder
+		guard let index = columns.firstIndex(of: column) else { return nil }
+		let target = index + delta
+		guard columns.indices.contains(target) else { return nil }
+		return columns[target]
 	}
 
 	private func weekStepTarget(delta: Int, from weekStart: Date) -> (row: UsageCalendarWeekRow, month: Date)? {
@@ -604,18 +609,18 @@ struct MacUsageCalendarView: View {
 	private var previousStepLabel: String {
 		switch selection {
 		case .day: return "Previous day"
-		case .week, .weeks: return "Previous week"
-		case .month, .months: return "Previous month"
-		case .weekday: return "Previous weekday"
+		case .week: return "Previous week"
+		case .month: return "Previous month"
+		case .weekday, .weeks, .months: return "Previous column"
 		}
 	}
 
 	private var nextStepLabel: String {
 		switch selection {
 		case .day: return "Next day"
-		case .week, .weeks: return "Next week"
-		case .month, .months: return "Next month"
-		case .weekday: return "Next weekday"
+		case .week: return "Next week"
+		case .month: return "Next month"
+		case .weekday, .weeks, .months: return "Next column"
 		}
 	}
 
@@ -630,14 +635,8 @@ struct MacUsageCalendarView: View {
 			return weekStepTarget(delta: delta, from: weekStart) != nil
 		case .month:
 			return monthStepTarget(delta: delta, from: activeMonth) != nil
-		case .weekday(let weekday):
-			guard let index = selectableWeekdays.firstIndex(of: weekday) else { return false }
-			return selectableWeekdays.indices.contains(index + delta)
-		case .weeks:
-			guard let anchor = anchorWeekStart else { return false }
-			return weekStepTarget(delta: delta, from: anchor) != nil
-		case .months:
-			return monthStepTarget(delta: delta, from: activeMonth) != nil
+		case .weekday, .weeks, .months:
+			return columnStepTarget(delta: delta) != nil
 		}
 	}
 
@@ -661,20 +660,16 @@ struct MacUsageCalendarView: View {
 			guard let target = monthStepTarget(delta: delta, from: activeMonth) else { return }
 			onSelectMonth(target)
 			scrollToMonth(target, proxy: proxy, animated: true)
-		case .weekday(let weekday):
-			guard let index = selectableWeekdays.firstIndex(of: weekday), selectableWeekdays.indices.contains(index + delta) else { return }
-			onSelectWeekday(selectableWeekdays[index + delta])
-		case .weeks:
-			guard let anchor = anchorWeekStart, let step = weekStepTarget(delta: delta, from: anchor) else { return }
-			visibleMonthStart = step.month
-			onSelectWeek(step.row.weekStart, step.month)
-			withAnimation(.snappy(duration: 0.28)) {
-				proxy.scrollTo(rowAnchorID(step.row.weekStart), anchor: .center)
+		case .weekday, .weeks, .months:
+			guard let target = columnStepTarget(delta: delta) else { return }
+			switch target {
+			case .months:
+				onSelectMonths()
+			case .weeks:
+				onSelectWeeks()
+			case .weekday(let weekday):
+				onSelectWeekday(weekday)
 			}
-		case .months:
-			guard let target = monthStepTarget(delta: delta, from: activeMonth) else { return }
-			onSelectMonth(target)
-			scrollToMonth(target, proxy: proxy, animated: true)
 		}
 	}
 

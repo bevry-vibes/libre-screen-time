@@ -31,4 +31,4 @@ Give every device a persistent, visually distinct color with a right-click / hol
 
 ## Column navigation
 
-- Calendar previous/next arrows now also work for column selections: weekday column selections move to the previous/next selectable weekday column, Weeks aggregate steps to the adjacent week selection (anchored on the last week of the active month), and Months aggregate steps to the adjacent month selection, all clamped at available data bounds and scrolling the target into view.
+- Calendar previous/next arrows also work for column selections: they move between adjacent columns in display order (Months → Weeks → each selectable weekday column), clamped at the first/last column; clicking the Week header highlights only week cells.

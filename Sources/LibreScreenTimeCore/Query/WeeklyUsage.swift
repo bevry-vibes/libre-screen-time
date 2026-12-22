@@ -77,6 +77,21 @@ public enum UsageCalendarSelection: Sendable, Equatable, Hashable {
 		if case .weekday(let weekday) = self { return weekday }
 		return nil
 	}
+
+	public var column: UsageCalendarColumn? {
+		switch self {
+		case .months: return .months
+		case .weeks: return .weeks
+		case .weekday(let weekday): return .weekday(weekday)
+		case .day, .week, .month: return nil
+		}
+	}
+}
+
+public enum UsageCalendarColumn: Sendable, Equatable, Hashable {
+	case months
+	case weeks
+	case weekday(Int)
 }
 
 public struct UsageCalendarCell: Codable, Sendable, Hashable, Identifiable {
@@ -106,6 +121,10 @@ public struct UsageCalendarWeekRow: Codable, Sendable, Hashable, Identifiable {
 }
 
 public enum UsageCalendar {
+	public static func columnOrder(selectableWeekdays: [Int]) -> [UsageCalendarColumn] {
+		[.months, .weeks] + selectableWeekdays.map(UsageCalendarColumn.weekday)
+	}
+
 	public static func monthStart(for date: Date, calendar: Calendar = .current) -> Date {
 		calendar.dateInterval(of: .month, for: date)?.start ?? calendar.startOfDay(for: date)
 	}

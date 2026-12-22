@@ -4117,3 +4117,31 @@ Rebuilt and deployed both apps:
 ```
 
 prev/next buttons seems to work for everything except for the column selections, make them work for the column selections too
+
+---
+
+# response
+
+``` json
+{ "agent": "opencode-opencodego-deepseekv41flash", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_29f517d93001eUTKSuSlaMTD4d", "time": "2026-12-22T19:54:07.647Z" }
+```
+
+Previous/next now work for column selections on both macOS and iOS:
+
+- **Weekday columns:** arrows move to the previous/next selectable weekday column in calendar order, with bounds disabled at the first/last available weekday.
+- **Weeks aggregate:** arrows step into the adjacent week selection from the last week of the active visible month and scroll that week into view.
+- **Months aggregate:** arrows step into the adjacent month selection from the active visible month and scroll it into view.
+
+Rebuilt, installed, and relaunched both apps. The Mac app reports `0.4.0` healthy, and the updated build is installed and running on the iPhone. Commit `591c655` is pushed to `origin/main`.
+
+---
+
+# prompt
+
+``` json
+{ "harness": "opencode", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_29f52d58a001QxryhB44C6EFyL", "time": "2026-12-22T19:55:35.788Z" }
+```
+
+clicking week column header should just highlight the week cells
+
+column prev/next should be between each column, so clicking the month column header then next should do the week column selection then next should do monday column selection
