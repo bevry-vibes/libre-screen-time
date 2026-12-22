@@ -965,7 +965,7 @@ private struct EditableDeviceName: NSViewRepresentable {
 		return CGSize(width: width, height: max(18, height))
 	}
 
-	final class Coordinator: NSObject, NSTextFieldDelegate {
+	@MainActor final class Coordinator: NSObject, NSTextFieldDelegate {
 		var parent: EditableDeviceName
 		private var isEditing = false
 		private var activeToken = 0
@@ -977,7 +977,7 @@ private struct EditableDeviceName: NSViewRepresentable {
 			self.parent = parent
 		}
 
-		deinit {
+		isolated deinit {
 			stopMonitoring()
 		}
 
