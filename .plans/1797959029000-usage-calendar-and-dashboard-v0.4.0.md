@@ -29,7 +29,7 @@ Deliver the month heatmap calendar, device card management, responsive usage das
 
 ### Platform, docs, and build tooling
 - Keep Mac Sync encrypted snapshots, retention sync, and local aliases working with updated UI.
-- Update README to consumer-focused documentation with iOS light/dark screenshots for Today, Week W51, Month December, Mac Sync, and Settings; move technical references into DESIGN.md.
+- Update README to consumer-focused documentation with capitalized headings and macOS screenshots plus iOS light/dark screenshots for Today, Week W51, Month December, Mac Sync, and Settings; move technical references into DESIGN.md.
 - Update DESIGN.md, docs/ios.md, project.yml, and generated Xcode project; remove obsolete WeeklyUsageChart.swift and add UsageCalendarMonthDivider.swift.
 - Add friendly display names for all encountered app bundle identifiers across local usage history, synced snapshots, knowledgeC, and installed app metadata (including Moeka, Suzuri, Gmark, Markion, Desk View, Prologue, eero, 1Password, Kindle, Shortcut Droplet, and system utilities).
 - Add follow-up task in project notes to make the calendar vertically resizable later.

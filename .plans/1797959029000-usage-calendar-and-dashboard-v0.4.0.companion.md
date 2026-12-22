@@ -3831,3 +3831,59 @@ and yeah, also include ios dark mode screenshots for each of those requested rea
 ```
 
 there's a bunch more app bundle ids without proper names - make sure all app bundle ids that we ever have encountered across all time have proper names
+
+---
+
+# response: Release of libre-screen-time v0.4.0
+
+``` json
+{ "agent": "opencode-opencodego-deepseekv41flash", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_29ed70c96001VZRr208lcOUBmg", "time": "2026-12-22T17:40:23.335Z" }
+```
+
+Completed the commits, pushes, plan/companion updates, and release.
+
+### Commits pushed to `origin/main`
+- `1f30dac` — `feat(core): add calendar selections, period averages, and weekday reports`
+- `22133bc` — `feat(ui): overhaul usage calendar, averages, and device cards`
+- `af43ef1` — `docs: rewrite README for consumers with screenshots and move reference to DESIGN`
+- `6113cb8` — `chore: release 0.4.0 — usage calendar, device cards, and dashboard refinements`
+- `bb2042d` — `fix(core): add friendly names for all encountered app bundle IDs` (168 added mappings; total catalog coverage tests pass)
+- `09ece9e` — `docs(plans): record usage calendar and dashboard v0.4.0 work` (new plan + companion)
+- `4436054` — `docs(plans): record v0.4.0 release publication and verification`
+
+### Screenshots and README
+- README rewritten as consumer-focused with features, screenshots, installation, implementation reference, credits, and license.
+- Technical reference moved into `DESIGN.md`.
+- Added 10 synthetic-data iOS screenshots in `docs/screenshots/`: Today, Week W51, Month December, Mac Sync, and Settings in both light and dark modes.
+- Fixed uniform day-cell totals: if any available day is hour-only/minute-only, all day cells use the single dominant unit.
+
+### Release
+- Signed tag `v0.4.0` pushed.
+- Release published: **https://github.com/bevry-vibes/libre-screen-time/releases/tag/v0.4.0**
+- Assets: `libre-screen-time-macos-arm64.zip` and `.sha256` (`ed5b79fe609557d7eeab5909ee1da73956d2dcfdaa47646e88be230f1c6e52ec`).
+- GitHub Actions CI and release workflows were triggered but remained queued on the `xcode-27` runner, so release assets were built locally with the same Release/ad-hoc signing steps and uploaded.
+
+### Local verification
+- **51 tests in 7 suites pass.**
+- macOS **0.4.0** rebuilt, installed, and relaunched; health endpoint reports `version: 0.4.0`.
+- iOS **0.4.0** signed device build rebuilt and installed; launch blocked while the phone is locked.
+
+---
+
+# prompt: Missing macos screenshots in readme
+
+``` json
+{ "harness": "opencode", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_29ed7ca00001WXOjqvrNKILQUm", "time": "2026-12-22T17:41:11.838Z" }
+```
+
+you forgot the macos screenshots in the readme
+
+---
+
+# prompt: Capitalising readme headings
+
+``` json
+{ "harness": "opencode", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_29edb552b001B0DIXj72y7FPer", "time": "2026-12-22T17:45:06.650Z" }
+```
+
+thea readme headings should be capitalised
