@@ -466,7 +466,7 @@ struct MacUsageCalendarView: View {
 					.font(.system(size: 12, weight: .bold))
 					.monospacedDigit()
 					.foregroundStyle(disabled ? Color.secondary.opacity(0.5) : Color.primary)
-				Text(total > 0 ? calendarCellDuration(total) : " ")
+				Text(total > 0 ? UsageCalendarFormatting.compactCellDuration(total) : " ")
 					.font(.system(size: 8.5, weight: .semibold))
 					.monospacedDigit()
 					.foregroundStyle(Color.primary.opacity(disabled ? 0.5 : 0.82))
@@ -507,7 +507,7 @@ struct MacUsageCalendarView: View {
 		let ratio = maxDay > 0 ? min(1, max(0, seconds / maxDay)) : 0
 		let fill = heatColor(ratio: ratio, seconds: seconds, selected: isSelected)
 		let dayNumber = calendar.component(.day, from: day)
-		let durationText = seconds > 0 ? (usesSingleUnitDayTotals ? calendarCellDuration(seconds) : dayCellDuration(seconds)) : " "
+		let durationText = seconds > 0 ? UsageCalendarFormatting.fullDayDuration(seconds) : " "
 		let tooltip = "\(day.formatted(.dateTime.weekday(.wide).day().month(.wide))): \(TimeSupport.formatDuration(seconds))"
 		return Button {
 			let dayMonth = UsageCalendar.monthStart(for: day, calendar: calendar)
@@ -545,41 +545,6 @@ struct MacUsageCalendarView: View {
 		.calendarHelp(disabled ? nil : tooltip)
 		.accessibilityLabel(tooltip)
 		.accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-	}
-
-
-	private func calendarCellDuration(_ seconds: Double) -> String {
-		let total = Int(max(0, seconds).rounded())
-		let hours = total / 3600
-		if hours > 0 { return "\(hours)h" }
-		let minutes = (total % 3600) / 60
-		if minutes > 0 { return "\(minutes)m" }
-		return "\(total)s"
-	}
-
-	private var usesSingleUnitDayTotals: Bool {
-		let earliest = calendar.startOfDay(for: earliestDay)
-		return timeline.days.contains { bucket in
-			let day = calendar.startOfDay(for: bucket.date)
-			guard day >= earliest, day <= todayStart else { return false }
-			let seconds = bucket.seconds(for: selectedDeviceIDs)
-			guard seconds > 0 else { return false }
-			let total = Int(seconds.rounded())
-			let hours = total / 3600
-			let minutes = (total % 3600) / 60
-			return hours == 0 || minutes == 0
-		}
-	}
-
-	private func dayCellDuration(_ seconds: Double) -> String {
-		let total = Int(max(0, seconds).rounded())
-		let hours = total / 3600
-		let minutes = (total % 3600) / 60
-		if hours > 0 {
-			return minutes > 0 ? "\(hours)h \(minutes)m" : "\(hours)h"
-		}
-		if minutes > 0 { return "\(minutes)m" }
-		return "\(total)s"
 	}
 
 	private func heatColor(ratio: Double, seconds: Double, selected: Bool) -> Color {

@@ -21,6 +21,8 @@ struct IOSUsageCalendarView: View {
 
 	@State private var visibleMonthStart: Date?
 	@State private var isPositioned = false
+	@State private var dayCellWidth: CGFloat = 0
+	@State private var fullDayTextWidth: CGFloat = 0
 
 	private let calendar = Calendar.current
 	private let cellHeight: CGFloat = 40
@@ -143,6 +145,19 @@ struct IOSUsageCalendarView: View {
 					grid(proxy: proxy)
 				}
 				.padding(.horizontal, 4)
+			}
+			.background(alignment: .topLeading) {
+				Text(longestFullDayText)
+					.font(.system(size: 7.5, weight: .medium))
+					.monospacedDigit()
+					.fixedSize()
+					.opacity(0)
+					.accessibilityHidden(true)
+					.onGeometryChange(for: CGFloat.self) { geometry in
+						geometry.size.width
+					} action: { width in
+						if abs(fullDayTextWidth - width) > 0.01 { fullDayTextWidth = width }
+					}
 			}
 			.onAppear {
 				positionInitially(proxy: proxy)
@@ -391,6 +406,7 @@ struct IOSUsageCalendarView: View {
 			return (week.weekStart, total)
 		})
 		let maxWeek = max(1, weekTotals.values.max() ?? 1)
+		let compactDayTotals = usesCompactDayTotals
 		return ScrollView(.vertical, showsIndicators: false) {
 			HStack(alignment: .top, spacing: cellSpacing) {
 				VStack(spacing: cellSpacing) {
@@ -423,6 +439,7 @@ struct IOSUsageCalendarView: View {
 							maxDay: maxDay,
 							maxWeek: maxWeek,
 							ownerMonth: clampedMonth(rowBlock),
+							compactDayTotals: compactDayTotals,
 							proxy: proxy
 						)
 						.frame(height: cellHeight)
@@ -478,12 +495,13 @@ struct IOSUsageCalendarView: View {
 		maxDay: Double,
 		maxWeek: Double,
 		ownerMonth: Date,
+		compactDayTotals: Bool,
 		proxy: ScrollViewProxy
 	) -> some View {
 		HStack(spacing: cellSpacing) {
 			weekButton(week, total: weekTotal, maxWeek: maxWeek, ownerMonth: ownerMonth, proxy: proxy)
 			ForEach(Array(week.days.enumerated()), id: \.element.date) { _, cell in
-				dayButton(cell, dayMap: dayMap, maxDay: maxDay, proxy: proxy)
+				dayButton(cell, dayMap: dayMap, maxDay: maxDay, compactDayTotals: compactDayTotals, proxy: proxy)
 			}
 		}
 	}
@@ -508,7 +526,7 @@ struct IOSUsageCalendarView: View {
 					.font(.system(size: 10, weight: .bold))
 					.monospacedDigit()
 					.foregroundStyle(disabled ? Color.secondary.opacity(0.5) : Color.primary)
-				Text(total > 0 ? calendarCellDuration(total) : " ")
+				Text(total > 0 ? UsageCalendarFormatting.compactCellDuration(total) : " ")
 					.font(.system(size: 7, weight: .semibold))
 					.monospacedDigit()
 					.foregroundStyle(Color.primary.opacity(disabled ? 0.5 : 0.82))
@@ -534,6 +552,7 @@ struct IOSUsageCalendarView: View {
 		_ cell: UsageCalendarCell,
 		dayMap: [Date: UsageDayBucket],
 		maxDay: Double,
+		compactDayTotals: Bool,
 		proxy: ScrollViewProxy
 	) -> some View {
 		let day = calendar.startOfDay(for: cell.date)
@@ -548,7 +567,7 @@ struct IOSUsageCalendarView: View {
 		let ratio = maxDay > 0 ? min(1, max(0, seconds / maxDay)) : 0
 		let fill = heatColor(ratio: ratio, seconds: seconds, selected: isSelected)
 		let dayNumber = calendar.component(.day, from: day)
-		let durationText = seconds > 0 ? (usesSingleUnitDayTotals ? calendarCellDuration(seconds) : dayCellDuration(seconds)) : " "
+		let durationText = seconds > 0 ? (compactDayTotals ? UsageCalendarFormatting.compactCellDuration(seconds) : UsageCalendarFormatting.fullDayDuration(seconds)) : " "
 		let label = "\(day.formatted(.dateTime.weekday(.wide).day().month(.wide))), \(TimeSupport.formatDuration(seconds))"
 		return Button {
 			let dayMonth = UsageCalendar.monthStart(for: day, calendar: calendar)
@@ -583,43 +602,35 @@ struct IOSUsageCalendarView: View {
 		}
 		.buttonStyle(.plain)
 		.disabled(disabled)
+		.onGeometryChange(for: CGFloat.self) { geometry in
+			geometry.size.width
+		} action: { width in
+			if abs(dayCellWidth - width) > 0.01 { dayCellWidth = width }
+		}
 		.accessibilityLabel(label)
 		.accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
 	}
 
-
-	private func calendarCellDuration(_ seconds: Double) -> String {
-		let total = Int(max(0, seconds).rounded())
-		let hours = total / 3600
-		if hours > 0 { return "\(hours)h" }
-		let minutes = (total % 3600) / 60
-		if minutes > 0 { return "\(minutes)m" }
-		return "\(total)s"
-	}
-
-	private var usesSingleUnitDayTotals: Bool {
+	private var availableDaySeconds: [Double] {
 		let earliest = calendar.startOfDay(for: earliestDay)
-		return timeline.days.contains { bucket in
+		return timeline.days.compactMap { bucket in
 			let day = calendar.startOfDay(for: bucket.date)
-			guard day >= earliest, day <= todayStart else { return false }
-			let seconds = bucket.seconds(for: selectedDeviceIDs)
-			guard seconds > 0 else { return false }
-			let total = Int(seconds.rounded())
-			let hours = total / 3600
-			let minutes = (total % 3600) / 60
-			return hours == 0 || minutes == 0
+			guard day >= earliest, day <= todayStart else { return nil }
+			return bucket.seconds(for: selectedDeviceIDs)
 		}
 	}
 
-	private func dayCellDuration(_ seconds: Double) -> String {
-		let total = Int(max(0, seconds).rounded())
-		let hours = total / 3600
-		let minutes = (total % 3600) / 60
-		if hours > 0 {
-			return minutes > 0 ? "\(hours)h \(minutes)m" : "\(hours)h"
-		}
-		if minutes > 0 { return "\(minutes)m" }
-		return "\(total)s"
+	private var longestFullDayText: String {
+		availableDaySeconds
+			.filter { $0 > 0 }
+			.map { UsageCalendarFormatting.fullDayDuration($0) }
+			.max { lhs, rhs in lhs.count < rhs.count } ?? "0s"
+	}
+
+	private var usesCompactDayTotals: Bool {
+		if UsageCalendarFormatting.hasNonDualUnitDay(availableDaySeconds) { return true }
+		guard dayCellWidth > 0, fullDayTextWidth > 0 else { return false }
+		return fullDayTextWidth > dayCellWidth - 2
 	}
 
 	private func heatColor(ratio: Double, seconds: Double, selected: Bool) -> Color {
