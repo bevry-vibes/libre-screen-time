@@ -1,7 +1,7 @@
 * Assisted-by: OpenCode · DeepSeek V4.1 Flash <opencode-opencodego-deepseekv41flash@local>
 * Companion: [1797964404000-device-colors-and-calendar-formatting.companion.md](1797964404000-device-colors-and-calendar-formatting.companion.md)
 
-# Device colors and calendar formatting
+# Device colours, calendar formatting, and column navigation (v0.5.0)
 
 ## Goal
 
@@ -19,7 +19,7 @@ Give every device a persistent, visually distinct color with a right-click / hol
 ## Verification
 
 - `swift test`: 56 tests in 8 suites pass, including device color persistence, palette separation, blue fallback, legacy seeding, manual selection, sync color merge, and calendar format edge cases.
-- macOS 0.4.0 rebuilt, signed, installed, relaunched; `/health` reports 0.4.0 and the live app shows full hours-and-minutes day totals with preserved device colors.
+- macOS 0.5.0 rebuilt, signed, installed, relaunched; `/health` reports 0.5.0 and the live app shows full hours-and-minutes day totals with preserved device colors.
 - iOS simulator and signed device builds succeed; screenshots captured from the simulator with synthetic data.
 - README and DESIGN updated; screenshots refreshed.
 ## Quality sweep
@@ -32,3 +32,10 @@ Give every device a persistent, visually distinct color with a right-click / hol
 ## Column navigation
 
 - Calendar previous/next arrows also work for column selections: they move between adjacent columns in display order (Months → Weeks → each selectable weekday column), clamped at the first/last column; clicking the Week header highlights only week cells.
+
+## Release
+
+- Bumped macOS, iOS, and CLI version to 0.5.0.
+- Added macOS dark mode screenshots alongside the light mode set, and refreshed the macOS Settings screenshot to use the installed app helper path.
+- README now shows macOS and iPhone screenshots in both light and dark modes using synthetic `Work Mac` / `Home iPhone` data.
+- Annotated signed tag `v0.5.0` includes release notes with a What heading and Full Changelog; publication verification pending.

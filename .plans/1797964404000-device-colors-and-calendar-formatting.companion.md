@@ -4145,3 +4145,38 @@ Rebuilt, installed, and relaunched both apps. The Mac app reports `0.4.0` health
 clicking week column header should just highlight the week cells
 
 column prev/next should be between each column, so clicking the month column header then next should do the week column selection then next should do monday column selection
+
+---
+
+# response
+
+``` json
+{ "agent": "opencode-opencodego-deepseekv41flash", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_29f55e801001V0HZ3S9gM0zcGg", "time": "2026-12-22T19:58:57.037Z" }
+```
+
+Updated both platforms:
+
+- **Week column header** now highlights only the week cells; day cells keep their normal heatmap styling.
+- **Column previous/next** now steps between adjacent columns in display order: **Months → Weeks → weekday columns** (Monday through Sunday in the calendar’s first-weekday order), and in reverse. Buttons disable at the first and last columns.
+
+`swift test` passes all 56 tests. Both apps were rebuilt, installed, and relaunched; the Mac app is healthy on `0.4.0` and the updated build is running on the iPhone. Commit `91e0d11` is pushed to `origin/main`.
+
+---
+
+# prompt
+
+``` json
+{ "harness": "opencode", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_29f565c48001JU7Bl922VIapWz", "time": "2026-12-22T19:59:26.821Z" }
+```
+
+release
+
+---
+
+# prompt
+
+``` json
+{ "harness": "opencode", "session": "ses_d733db67cffeEp5yIpk4dPB7rS", "message": "msg_29f57cd6d001FKWZtbWb5PUVJA", "time": "2026-12-22T20:01:17.859Z" }
+```
+
+oh, include macos dark screenshots in the readme too
