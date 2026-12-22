@@ -47,6 +47,9 @@ public enum UsageWeekCalendar {
 		}
 		let startDay = calendar.component(.day, from: start)
 		let endDay = calendar.component(.day, from: end)
+		if startYear == endYear && startMonth == endMonth && startDay == endDay {
+			return "\(startDay) \(monthName(startMonth)) \(startYear)"
+		}
 		if startYear == endYear && startMonth == endMonth {
 			return "\(startDay) – \(endDay) \(monthName(startMonth)) \(startYear)"
 		}
@@ -70,6 +73,9 @@ public enum UsageCalendarSelection: Sendable, Equatable, Hashable {
 	case day(Date)
 	case week(Date)
 	case month
+	case weekday(Int)
+	case weeks
+	case months
 
 	public var selectedDay: Date? {
 		if case .day(let date) = self { return date }
@@ -78,6 +84,11 @@ public enum UsageCalendarSelection: Sendable, Equatable, Hashable {
 
 	public var selectedWeekStart: Date? {
 		if case .week(let date) = self { return date }
+		return nil
+	}
+
+	public var selectedWeekday: Int? {
+		if case .weekday(let weekday) = self { return weekday }
 		return nil
 	}
 }
@@ -133,6 +144,132 @@ public enum UsageCalendar {
 		formatter.locale = calendar.locale ?? Locale.current
 		formatter.setLocalizedDateFormatFromTemplate("MMMM")
 		return formatter.string(from: monthStart)
+	}
+
+	public static func weekdayDates(forWeekday weekday: Int, from earliestDay: Date, through latestDay: Date, calendar: Calendar = .current) -> [Date] {
+		guard (1...7).contains(weekday) else { return [] }
+		let first = calendar.startOfDay(for: earliestDay)
+		let last = calendar.startOfDay(for: latestDay)
+		guard last >= first else { return [] }
+		var dates: [Date] = []
+		var cursor = first
+		var guardCount = 0
+		while cursor <= last && guardCount < 40_000 {
+			if calendar.component(.weekday, from: cursor) == weekday { dates.append(cursor) }
+			guard let next = calendar.date(byAdding: .day, value: 1, to: cursor) else { break }
+			cursor = calendar.startOfDay(for: next)
+			guardCount += 1
+		}
+		return dates
+	}
+
+	public static func weekdayPluralName(forWeekday weekday: Int, calendar: Calendar = .current) -> String {
+		let symbols = calendar.weekdaySymbols
+		guard weekday >= 1, weekday <= symbols.count else { return "" }
+		return symbols[weekday - 1] + "s"
+	}
+
+	public static func shortMonthName(startingAt date: Date, calendar: Calendar = .current) -> String {
+		let formatter = DateFormatter()
+		formatter.calendar = calendar
+		formatter.timeZone = calendar.timeZone
+		formatter.locale = calendar.locale ?? Locale.current
+		let months = formatter.shortMonthSymbols ?? []
+		let index = calendar.component(.month, from: date)
+		return index >= 1 && index <= months.count ? months[index - 1] : ""
+	}
+
+	public static func weekdayDatesLabel(forWeekday weekday: Int, from earliestDay: Date, through latestDay: Date, calendar: Calendar = .current) -> String {
+		let dates = weekdayDates(forWeekday: weekday, from: earliestDay, through: latestDay, calendar: calendar)
+		guard !dates.isEmpty else { return "" }
+		var groups: [(month: Date, days: [Int])] = []
+		for date in dates {
+			let month = monthStart(for: date, calendar: calendar)
+			if let last = groups.indices.last, groups[last].month == month {
+				groups[last].days.append(calendar.component(.day, from: date))
+			} else {
+				groups.append((month, [calendar.component(.day, from: date)]))
+			}
+		}
+		let monthTexts = groups.map { group in
+			"\(group.days.map(String.init).joined(separator: ", ")) \(shortMonthName(startingAt: group.month, calendar: calendar))"
+		}
+		let monthYears = groups.map { calendar.component(.year, from: $0.month) }
+		var parts: [String] = []
+		for index in monthTexts.indices {
+			let isLastInYear = index == monthTexts.count - 1 || monthYears[index + 1] != monthYears[index]
+			parts.append(isLastInYear ? "\(monthTexts[index]) \(monthYears[index])" : monthTexts[index])
+		}
+		return parts.joined(separator: "; ")
+	}
+
+	public static func majorityMonth(forWeekday weekday: Int, from earliestDay: Date, through latestDay: Date, calendar: Calendar = .current) -> Date? {
+		let dates = weekdayDates(forWeekday: weekday, from: earliestDay, through: latestDay, calendar: calendar)
+		guard !dates.isEmpty else { return nil }
+		var counts: [Date: Int] = [:]
+		for date in dates {
+			let month = monthStart(for: date, calendar: calendar)
+			counts[month, default: 0] += 1
+		}
+		return counts.max { lhs, rhs in
+			if lhs.value != rhs.value { return lhs.value < rhs.value }
+			return lhs.key < rhs.key
+		}?.key
+	}
+
+	public static func weeksLabel(forWeekStarts weekStarts: [Date], calendar: Calendar = .current) -> String {
+		let sorted = weekStarts.sorted()
+		guard !sorted.isEmpty else { return "" }
+		var groups: [(year: Int, weeks: [Int])] = []
+		for weekStart in sorted {
+			let year = calendar.component(.yearForWeekOfYear, from: weekStart)
+			let week = UsageCalendar.weekNumber(for: weekStart, calendar: calendar)
+			if let last = groups.indices.last, groups[last].year == year {
+				groups[last].weeks.append(week)
+			} else {
+				groups.append((year, [week]))
+			}
+		}
+		let parts: [String] = groups.map { group in
+			let weeks = group.weeks
+			if weeks.count == 1 { return "\(group.year) W\(weeks[0])" }
+			if let first = weeks.first, let last = weeks.last, weeks == Array(first...last) {
+				return "\(group.year) W\(first) – \(last)"
+			}
+			return "\(group.year) W\(weeks.map(String.init).joined(separator: ", "))"
+		}
+		return parts.joined(separator: "; ")
+	}
+
+	public static func monthsLabel(forMonthStarts monthStarts: [Date], calendar: Calendar = .current) -> String {
+		let sorted = monthStarts.sorted()
+		guard let first = sorted.first, let last = sorted.last else { return "" }
+		let firstYear = calendar.component(.year, from: first)
+		let lastYear = calendar.component(.year, from: last)
+		let firstName = shortMonthName(startingAt: first, calendar: calendar)
+		let lastName = shortMonthName(startingAt: last, calendar: calendar)
+		if sorted.count == 1 || calendar.isDate(first, inSameDayAs: last) { return "\(firstName) \(firstYear)" }
+		if firstYear == lastYear { return "\(firstName) – \(lastName) \(firstYear)" }
+		return "\(firstName) \(firstYear) – \(lastName) \(lastYear)"
+	}
+
+	public static func isAlternateMonth(_ date: Date, relativeTo earliestMonthStart: Date, calendar: Calendar = .current) -> Bool {
+		let first = monthStart(for: earliestMonthStart, calendar: calendar)
+		let month = monthStart(for: date, calendar: calendar)
+		let distance = calendar.dateComponents([.month], from: first, to: month).month ?? 0
+		return ((distance % 2) + 2) % 2 == 0
+	}
+
+	public static func monthRangeLabel(startingAt monthStart: Date, earliestDay: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+		let startOfMonth = UsageCalendar.monthStart(for: monthStart, calendar: calendar)
+		let endOfMonth = UsageCalendar.monthEnd(startingAt: startOfMonth, calendar: calendar)
+		let lastDayOfMonth = calendar.date(byAdding: .day, value: -1, to: endOfMonth) ?? endOfMonth
+		let today = calendar.startOfDay(for: now)
+		let firstAvailable = max(startOfMonth, calendar.startOfDay(for: earliestDay))
+		let lastAvailable = min(calendar.startOfDay(for: lastDayOfMonth), today)
+		let start = min(firstAvailable, lastAvailable)
+		let dayCount = max(1, (calendar.dateComponents([.day], from: start, to: lastAvailable).day ?? 0) + 1)
+		return UsageWeekCalendar.rangeLabel(startingAt: start, dayCount: dayCount, calendar: calendar)
 	}
 
 	public static func daysInMonth(startingAt monthStart: Date, calendar: Calendar = .current) -> [Date] {
@@ -303,6 +440,20 @@ public struct UsageCalendarMonthBlock: Codable, Sendable, Hashable, Identifiable
 	}
 }
 
+public struct UsagePeriodAverages: Codable, Sendable, Hashable {
+	public var monthlySeconds: Double
+	public var weeklySeconds: Double
+	public var dailySeconds: Double
+
+	public static let zero = UsagePeriodAverages(monthlySeconds: 0, weeklySeconds: 0, dailySeconds: 0)
+
+	public init(monthlySeconds: Double, weeklySeconds: Double, dailySeconds: Double) {
+		self.monthlySeconds = monthlySeconds
+		self.weeklySeconds = weeklySeconds
+		self.dailySeconds = dailySeconds
+	}
+}
+
 public struct UsageCalendarTimeline: Codable, Sendable, Hashable {
 	public var months: [UsageCalendarTimelineMonth]
 	public var weeks: [UsageCalendarWeekRow]
@@ -365,6 +516,42 @@ public struct UsageCalendarTimeline: Codable, Sendable, Hashable {
 	public func monthBlock(forMonthStartingAt monthStart: Date, calendar: Calendar = .current) -> UsageCalendarMonthBlock? {
 		let target = UsageCalendar.monthStart(for: monthStart, calendar: calendar)
 		return monthBlocks(calendar: calendar).first { calendar.isDate($0.monthStart, inSameDayAs: target) }
+	}
+
+	public func periodAverages(
+		from earliestDay: Date,
+		through latestDay: Date,
+		selectedDeviceIDs: Set<String>? = nil,
+		calendar: Calendar = .current
+	) -> UsagePeriodAverages {
+		let first = calendar.startOfDay(for: earliestDay)
+		let last = calendar.startOfDay(for: latestDay)
+		guard last >= first else { return .zero }
+		var secondsByDay: [Date: Double] = [:]
+		for bucket in days {
+			secondsByDay[calendar.startOfDay(for: bucket.date)] = bucket.seconds(for: selectedDeviceIDs)
+		}
+		var total = 0.0
+		var dayCount = 0
+		var coveredMonths = 0.0
+		var cursor = first
+		var guardCount = 0
+		while cursor <= last && guardCount < 40_000 {
+			total += secondsByDay[cursor] ?? 0
+			dayCount += 1
+			let monthStart = UsageCalendar.monthStart(for: cursor, calendar: calendar)
+			let monthEnd = UsageCalendar.monthEnd(startingAt: monthStart, calendar: calendar)
+			let monthDays = max(1, calendar.dateComponents([.day], from: monthStart, to: monthEnd).day ?? 30)
+			coveredMonths += 1.0 / Double(monthDays)
+			let next = calendar.date(byAdding: .day, value: 1, to: cursor) ?? cursor.addingTimeInterval(86_400)
+			cursor = calendar.startOfDay(for: next)
+			guardCount += 1
+		}
+		guard dayCount > 0 else { return .zero }
+		let daily = total / Double(dayCount)
+		let weekly = daily * 7
+		let monthly = coveredMonths > 0 ? total / coveredMonths : 0
+		return UsagePeriodAverages(monthlySeconds: monthly, weeklySeconds: weekly, dailySeconds: daily)
 	}
 }
 
@@ -535,5 +722,60 @@ extension UsageAnalytics {
 			bucketMap[day] ?? UsageDayBucket(date: day, seconds: 0)
 		}
 		return UsageMonthReport(monthStart: monthStart, monthEnd: monthEnd, weeks: weeks, days: days, calendarDays: calendarDays, report: report)
+	}
+	public static func weekdayReport(
+		samples: [UsageSample],
+		devices: [DeviceInfo],
+		query: UsageQuery,
+		weekday: Int,
+		earliestDay: Date,
+		latestDay: Date,
+		sources: [SourceStatus] = [],
+		notes: [String] = [],
+		generatedAt: Date = Date(),
+		calendar: Calendar = .current
+	) -> UsageReport {
+		let first = calendar.startOfDay(for: earliestDay)
+		let dates = UsageCalendar.weekdayDates(forWeekday: weekday, from: first, through: latestDay, calendar: calendar)
+		let dateSet = Set(dates)
+		var filtered: [UsageSample] = []
+		filtered.reserveCapacity(samples.count / 4)
+		for sample in samples {
+			let startDay = calendar.startOfDay(for: sample.start)
+			let endReference = max(sample.start, sample.end.addingTimeInterval(-0.001))
+			let endDay = calendar.startOfDay(for: endReference)
+			if startDay == endDay {
+				guard dateSet.contains(startDay) else { continue }
+				let nextDay = calendar.date(byAdding: .day, value: 1, to: startDay) ?? startDay.addingTimeInterval(86_400)
+				let dayEnd = min(nextDay, latestDay)
+				let overlapStart = max(sample.start, startDay)
+				let overlapEnd = min(sample.end, dayEnd)
+				guard overlapEnd > overlapStart else { continue }
+				if sample.start >= overlapStart && sample.end <= overlapEnd {
+					filtered.append(sample)
+				} else {
+					var piece = sample
+					piece.start = overlapStart
+					piece.end = overlapEnd
+					filtered.append(piece)
+				}
+			} else {
+				for day in dates where day <= sample.end && day.addingTimeInterval(86_400) > sample.start {
+					let nextDay = calendar.date(byAdding: .day, value: 1, to: day) ?? day.addingTimeInterval(86_400)
+					let dayEnd = min(nextDay, latestDay)
+					let overlapStart = max(sample.start, day)
+					let overlapEnd = min(sample.end, dayEnd)
+					guard overlapEnd > overlapStart else { continue }
+					var piece = sample
+					piece.start = overlapStart
+					piece.end = overlapEnd
+					filtered.append(piece)
+				}
+			}
+		}
+		var reportQuery = query
+		reportQuery.start = first
+		reportQuery.end = max(first, latestDay)
+		return UsageAnalytics.report(samples: filtered, devices: devices, query: reportQuery, sources: sources, notes: notes, generatedAt: generatedAt)
 	}
 }

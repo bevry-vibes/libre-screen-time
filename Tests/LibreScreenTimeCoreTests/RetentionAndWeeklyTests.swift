@@ -247,6 +247,89 @@ import Testing
 		#expect(UsageCalendar.majorityVisibleMonth(visibleWeekWeights: [:], weeks: weeks, current: nov, calendar: calendar) == nov)
 	}
 
+	@Test func monthRangeLabelUsesAvailableDataBounds() throws {
+		var calendar = Calendar(identifier: .gregorian)
+		calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+		calendar.locale = Locale(identifier: "en_US_POSIX")
+		let nov = TestSupport.date("2026-11-01T00:00:00Z")
+		let dec = TestSupport.date("2026-12-01T00:00:00Z")
+		let now = TestSupport.date("2026-12-22T10:00:00Z")
+		#expect(UsageCalendar.monthRangeLabel(startingAt: nov, earliestDay: TestSupport.date("2026-11-23T15:58:00Z"), now: now, calendar: calendar) == "23 – 30 Nov 2026")
+		#expect(UsageCalendar.monthRangeLabel(startingAt: dec, earliestDay: TestSupport.date("2026-11-23T15:58:00Z"), now: now, calendar: calendar) == "1 – 22 Dec 2026")
+		#expect(UsageCalendar.monthRangeLabel(startingAt: dec, earliestDay: TestSupport.date("2026-12-22T08:00:00Z"), now: now, calendar: calendar) == "22 Dec 2026")
+		#expect(UsageCalendar.isAlternateMonth(nov, relativeTo: nov, calendar: calendar))
+		#expect(!UsageCalendar.isAlternateMonth(dec, relativeTo: nov, calendar: calendar))
+		#expect(UsageCalendar.isAlternateMonth(TestSupport.date("2027-01-01T00:00:00Z"), relativeTo: nov, calendar: calendar))
+	}
+
+	@Test func timelinePeriodAveragesCoverMonthWeekAndDay() throws {
+		var calendar = Calendar(identifier: .gregorian)
+		calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+		let nov29 = TestSupport.date("2026-11-29T00:00:00Z")
+		let dec5 = TestSupport.date("2026-12-05T00:00:00Z")
+		var days: [UsageDayBucket] = []
+		for offset in 0..<7 {
+			let date = calendar.date(byAdding: .day, value: offset, to: nov29)!
+			days.append(UsageDayBucket(date: date, seconds: 3600, deviceSeconds: ["a": 3600]))
+		}
+		let timeline = UsageCalendarTimeline(months: [], weeks: [], days: days)
+		let averages = timeline.periodAverages(from: nov29, through: dec5, calendar: calendar)
+		#expect(abs(averages.dailySeconds - 3600) < 0.001)
+		#expect(abs(averages.weeklySeconds - 25200) < 0.001)
+		let expectedMonthly = 25200.0 / (2.0 / 30.0 + 5.0 / 31.0)
+		#expect(abs(averages.monthlySeconds - expectedMonthly) < 0.001, "actual \(averages.monthlySeconds) expected \(expectedMonthly)")
+		let filtered = timeline.periodAverages(from: nov29, through: dec5, selectedDeviceIDs: ["a"], calendar: calendar)
+		#expect(abs(filtered.dailySeconds - 3600) < 0.001)
+		let none = timeline.periodAverages(from: nov29, through: dec5, selectedDeviceIDs: ["missing"], calendar: calendar)
+		#expect(none == .zero)
+	}
+
+	@Test func weekdaySelectionAggregatesOnlyMatchingWeekdays() throws {
+		var calendar = Calendar(identifier: .gregorian)
+		calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+		calendar.locale = Locale(identifier: "en_US_POSIX")
+		let nov23 = TestSupport.date("2026-11-23T00:00:00Z")
+		let dec22 = TestSupport.date("2026-12-22T00:00:00Z")
+		let dates = UsageCalendar.weekdayDates(forWeekday: 4, from: nov23, through: dec22, calendar: calendar)
+		#expect(dates.count == 4)
+		#expect(UsageCalendar.weekdayPluralName(forWeekday: 4, calendar: calendar) == "Wednesdays")
+		#expect(UsageCalendar.weekdayDatesLabel(forWeekday: 4, from: nov23, through: dec22, calendar: calendar) == "25 Nov; 2, 9, 16 Dec 2026")
+		let weekStarts = (0..<5).compactMap { calendar.date(byAdding: .day, value: $0 * 7, to: nov23) }
+		#expect(UsageCalendar.weeksLabel(forWeekStarts: weekStarts, calendar: calendar) == "2026 W48 – 52")
+		#expect(UsageCalendar.weeksLabel(forWeekStarts: [nov23], calendar: calendar) == "2026 W48")
+		#expect(UsageCalendar.weeksLabel(forWeekStarts: [weekStarts[0], weekStarts[2]], calendar: calendar) == "2026 W48, 50")
+		let novMonth = TestSupport.date("2026-11-01T00:00:00Z")
+		let decMonth = TestSupport.date("2026-12-01T00:00:00Z")
+		#expect(UsageCalendar.monthsLabel(forMonthStarts: [novMonth, decMonth], calendar: calendar) == "Nov – Dec 2026")
+		#expect(UsageCalendar.weekdayDatesLabel(forWeekday: 4, from: TestSupport.date("2025-12-24T00:00:00Z"), through: TestSupport.date("2026-01-07T00:00:00Z"), calendar: calendar) == "24, 31 Dec 2025; 7 Jan 2026")
+		#expect(UsageCalendar.majorityMonth(forWeekday: 4, from: nov23, through: dec22, calendar: calendar) == decMonth)
+		func sample(identifier: String, start: String, end: String) -> UsageSample {
+			UsageSample(kind: .application, identifier: identifier, start: TestSupport.date(start), end: TestSupport.date(end), source: "test")
+		}
+		let samples = [
+			sample(identifier: "app.a", start: "2026-11-25T10:00:00Z", end: "2026-11-25T11:00:00Z"),
+			sample(identifier: "app.b", start: "2026-12-01T10:00:00Z", end: "2026-12-01T12:00:00Z"),
+			sample(identifier: "app.b", start: "2026-12-15T23:30:00Z", end: "2026-12-16T00:30:00Z"),
+			sample(identifier: "app.a", start: "2026-12-16T01:00:00Z", end: "2026-12-16T01:30:00Z")
+		]
+		let report = UsageAnalytics.weekdayReport(
+			samples: samples,
+			devices: [],
+			query: UsageQuery(start: nov23, end: dec22),
+			weekday: 4,
+			earliestDay: nov23,
+			latestDay: dec22,
+			generatedAt: dec22,
+			calendar: calendar
+		)
+		#expect(abs(report.totalSeconds - 7200) < 0.01)
+		let appA = report.applications.first { $0.identifier == "app.a" }
+		let appB = report.applications.first { $0.identifier == "app.b" }
+		#expect(abs((appA?.seconds ?? 0) - 5400) < 0.01)
+		#expect(abs((appB?.seconds ?? 0) - 1800) < 0.01)
+		#expect(UsageCalendarSelection.weekday(4).selectedWeekday == 4)
+	}
+
 	@Test func monthCalendarAndMonthReportBucketAllDays() throws {
 		var calendar = Calendar(identifier: .gregorian)
 		calendar.timeZone = TimeZone(secondsFromGMT: 0)!

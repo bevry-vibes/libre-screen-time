@@ -376,6 +376,16 @@ public final class MacUsageService: UsageReporting, @unchecked Sendable {
 		return UsageAnalytics.weekReport(samples: collection.samples, devices: collection.devices, query: clamped.query, weekStart: weekStart, sources: collection.sources, notes: notes, generatedAt: current)
 	}
 
+	public func weekdayReport(for query: UsageQuery, weekday: Int, earliestDay: Date, latestDay: Date) async throws -> UsageReport {
+		let current = now()
+		let clamped = clampedQuery(query, now: current)
+		let readRemote = clamped.query.includeSyncedDevices || !clamped.query.deviceIDs.isEmpty
+		let collection = try collect(in: DateInterval(start: clamped.query.start, end: clamped.query.end), readingRemoteDevices: readRemote)
+		var notes = collection.notes
+		if let note = clamped.note, !notes.contains(note) { notes.append(note) }
+		return UsageAnalytics.weekdayReport(samples: collection.samples, devices: collection.devices, query: clamped.query, weekday: weekday, earliestDay: earliestDay, latestDay: latestDay, sources: collection.sources, notes: notes, generatedAt: current)
+	}
+
 	public func monthReport(for query: UsageQuery, monthStart: Date) async throws -> UsageMonthReport {
 		let current = now()
 		let clamped = clampedQuery(query, now: current)
