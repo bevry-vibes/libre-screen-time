@@ -23,6 +23,8 @@ struct MacUsageCalendarView: View {
 	private let monthLetterSize: CGFloat = 10
 	private let weekColumnWidth: CGFloat = 48
 	private let visibleWeekCount: CGFloat = 5
+	private let gridPadding: CGFloat = 4
+	private let horizontalPadding: CGFloat = 3
 
 	private struct ScrollMetrics: Equatable {
 		var offset: CGFloat
@@ -30,7 +32,7 @@ struct MacUsageCalendarView: View {
 	}
 
 	private var viewportHeight: CGFloat {
-		visibleWeekCount * cellHeight + (visibleWeekCount - 1) * cellSpacing
+		visibleWeekCount * cellHeight + (visibleWeekCount - 1) * cellSpacing + 2 * gridPadding
 	}
 
 	private var earliestMonth: Date {
@@ -153,6 +155,7 @@ struct MacUsageCalendarView: View {
 				weekdayHeaderRow(veryShortWeekdaySymbols)
 			}
 		}
+		.padding(.horizontal, horizontalPadding)
 	}
 
 	private func header(proxy: ScrollViewProxy) -> some View {
@@ -196,12 +199,13 @@ struct MacUsageCalendarView: View {
 			.disabled(activeMonth == latestMonth && isTodaySelected)
 			.help("Show today")
 		}
+		.padding(.horizontal, horizontalPadding)
 	}
 
 	private var gridFrameHeight: CGFloat {
 		let rowCount = timeline.weeks.count
-		guard rowCount > 0 else { return cellHeight }
-		let contentHeight = CGFloat(rowCount) * cellHeight + CGFloat(rowCount - 1) * cellSpacing
+		guard rowCount > 0 else { return cellHeight + 2 * gridPadding }
+		let contentHeight = CGFloat(rowCount) * cellHeight + CGFloat(rowCount - 1) * cellSpacing + 2 * gridPadding
 		return min(viewportHeight, contentHeight)
 	}
 
@@ -269,6 +273,8 @@ struct MacUsageCalendarView: View {
 				}
 				.frame(maxWidth: .infinity)
 			}
+			.padding(.vertical, gridPadding)
+			.padding(.horizontal, horizontalPadding)
 		}
 		.frame(height: gridFrameHeight)
 		.clipped()
@@ -467,7 +473,7 @@ struct MacUsageCalendarView: View {
 		let maxY = metrics.offset + metrics.visibleHeight
 		var weights: [Date: Double] = [:]
 		for (index, week) in timeline.weeks.enumerated() {
-			let top = CGFloat(index) * (cellHeight + cellSpacing)
+			let top = gridPadding + CGFloat(index) * (cellHeight + cellSpacing)
 			let bottom = top + cellHeight
 			let overlap = max(0, min(maxY, bottom) - max(minY, top))
 			if overlap > 0 {

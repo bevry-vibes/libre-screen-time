@@ -23,7 +23,8 @@ struct ContentView: View {
 					settingsContent
 				}
 			}
-			.padding(24)
+			.padding(.horizontal, 24)
+			.padding(.top, 8)
 			.padding(.bottom, 72)
 		}
 		.overlay(alignment: .bottom) {
@@ -99,8 +100,7 @@ struct ContentView: View {
 				weeklyChartCard(week, report: report)
 			}
 			if !report.devices.isEmpty { devicesSection(report) }
-			applicationsSection(report)
-			websitesSection(report)
+			applicationsAndWebsites(report)
 		}
 	}
 
@@ -610,6 +610,31 @@ struct ContentView: View {
 					UsageBarRow(item: item, detail: nil, maximum: displayed.maximum, devices: report.devices, selectedDeviceIDs: selected, previewDeviceID: preview)
 				}
 			}
+		}
+	}
+
+	@ViewBuilder
+	private func applicationsAndWebsites(_ report: UsageReport) -> some View {
+		let selected = activeClickedDeviceIDs(in: report)
+		let hasApplications = !displayedItems(report.applications, selectedDeviceIDs: selected).items.isEmpty
+		let hasWebsites = !displayedItems(report.websites, selectedDeviceIDs: selected).items.isEmpty
+		if hasApplications && hasWebsites {
+			ViewThatFits(in: .horizontal) {
+				HStack(alignment: .top, spacing: 24) {
+					applicationsSection(report)
+						.frame(minWidth: 340, maxWidth: .infinity, alignment: .topLeading)
+					websitesSection(report)
+						.frame(minWidth: 340, maxWidth: .infinity, alignment: .topLeading)
+				}
+				VStack(alignment: .leading, spacing: 20) {
+					applicationsSection(report)
+					websitesSection(report)
+				}
+			}
+		} else if hasApplications {
+			applicationsSection(report)
+		} else if hasWebsites {
+			websitesSection(report)
 		}
 	}
 

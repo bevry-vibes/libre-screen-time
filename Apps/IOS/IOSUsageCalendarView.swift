@@ -23,6 +23,8 @@ struct IOSUsageCalendarView: View {
 	private let monthLetterSize: CGFloat = 8.5
 	private let weekColumnWidth: CGFloat = 42
 	private let visibleWeekCount: CGFloat = 5
+	private let gridPadding: CGFloat = 4
+	private let horizontalPadding: CGFloat = 3
 
 	private struct ScrollMetrics: Equatable {
 		var offset: CGFloat
@@ -30,7 +32,7 @@ struct IOSUsageCalendarView: View {
 	}
 
 	private var viewportHeight: CGFloat {
-		visibleWeekCount * cellHeight + (visibleWeekCount - 1) * cellSpacing
+		visibleWeekCount * cellHeight + (visibleWeekCount - 1) * cellSpacing + 2 * gridPadding
 	}
 
 	private var earliestMonth: Date {
@@ -152,6 +154,7 @@ struct IOSUsageCalendarView: View {
 				weekdayHeaderRow(veryShortWeekdaySymbols)
 			}
 		}
+		.padding(.horizontal, horizontalPadding)
 	}
 
 	private func header(proxy: ScrollViewProxy) -> some View {
@@ -159,6 +162,8 @@ struct IOSUsageCalendarView: View {
 			VStack(alignment: .leading, spacing: 2) {
 				Text(UsageCalendar.monthLabel(startingAt: activeMonth, calendar: calendar))
 					.font(.headline)
+					.lineLimit(1)
+					.minimumScaleFactor(0.75)
 				selectionSubtitle
 			}
 			Spacer(minLength: 4)
@@ -193,6 +198,7 @@ struct IOSUsageCalendarView: View {
 			.controlSize(.small)
 			.disabled(activeMonth == latestMonth && isTodaySelected)
 		}
+		.padding(.horizontal, horizontalPadding)
 	}
 
 	@ViewBuilder
@@ -212,13 +218,15 @@ struct IOSUsageCalendarView: View {
 			Text(date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
 				.font(.caption2)
 				.foregroundStyle(.secondary)
+				.lineLimit(1)
+				.minimumScaleFactor(0.75)
 		}
 	}
 
 	private var gridFrameHeight: CGFloat {
 		let rowCount = timeline.weeks.count
-		guard rowCount > 0 else { return cellHeight }
-		let contentHeight = CGFloat(rowCount) * cellHeight + CGFloat(rowCount - 1) * cellSpacing
+		guard rowCount > 0 else { return cellHeight + 2 * gridPadding }
+		let contentHeight = CGFloat(rowCount) * cellHeight + CGFloat(rowCount - 1) * cellSpacing + 2 * gridPadding
 		return min(viewportHeight, contentHeight)
 	}
 
@@ -287,6 +295,8 @@ struct IOSUsageCalendarView: View {
 				}
 				.frame(maxWidth: .infinity)
 			}
+			.padding(.vertical, gridPadding)
+			.padding(.horizontal, horizontalPadding)
 		}
 		.frame(height: gridFrameHeight)
 		.clipped()
@@ -484,7 +494,7 @@ struct IOSUsageCalendarView: View {
 		let maxY = metrics.offset + metrics.visibleHeight
 		var weights: [Date: Double] = [:]
 		for (index, week) in timeline.weeks.enumerated() {
-			let top = CGFloat(index) * (cellHeight + cellSpacing)
+			let top = gridPadding + CGFloat(index) * (cellHeight + cellSpacing)
 			let bottom = top + cellHeight
 			let overlap = max(0, min(maxY, bottom) - max(minY, top))
 			if overlap > 0 {

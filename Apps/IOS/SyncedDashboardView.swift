@@ -127,8 +127,7 @@ struct SyncedDashboardView: View {
 							weeklyChartSection(week, report: report)
 						}
 						if !report.devices.isEmpty { devicesSection(report: report) }
-						applicationsSection(report: report)
-						websitesSection(report: report)
+						applicationsAndWebsites(report: report)
 					} else if let error = model.errorMessage {
 						IOSCard {
 							Text(error)
@@ -337,6 +336,31 @@ struct SyncedDashboardView: View {
 					}
 				}
 			}
+		}
+	}
+
+	@ViewBuilder
+	private func applicationsAndWebsites(report: UsageReport) -> some View {
+		let active = activeDeviceIDs(in: report)
+		let hasApplications = !displayedItems(report.applications, selectedDeviceIDs: active).items.isEmpty
+		let hasWebsites = !displayedItems(report.websites, selectedDeviceIDs: active).items.isEmpty
+		if hasApplications && hasWebsites {
+			ViewThatFits(in: .horizontal) {
+				HStack(alignment: .top, spacing: 16) {
+					applicationsSection(report: report)
+						.frame(minWidth: 300, maxWidth: .infinity, alignment: .topLeading)
+					websitesSection(report: report)
+						.frame(minWidth: 300, maxWidth: .infinity, alignment: .topLeading)
+				}
+				VStack(alignment: .leading, spacing: IOSDesign.sectionSpacing) {
+					applicationsSection(report: report)
+					websitesSection(report: report)
+				}
+			}
+		} else if hasApplications {
+			applicationsSection(report: report)
+		} else if hasWebsites {
+			websitesSection(report: report)
 		}
 	}
 
