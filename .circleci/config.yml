@@ -1,0 +1,157 @@
+version: 2.1
+
+jobs:
+  macos:
+    macos:
+      xcode: 27.3.0
+    resource_class: m4pro.medium
+    steps:
+      - checkout
+      - run:
+          name: Install XcodeGen 2.49.1
+          command: |
+            mkdir -p "$HOME/.local"
+            curl -fsSL https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o "$HOME/xcodegen.zip"
+            unzip -q "$HOME/xcodegen.zip" -d "$HOME/.local"
+            rm "$HOME/xcodegen.zip"
+            echo 'export PATH="$HOME/.local/xcodegen/bin:$PATH"' >> "$BASH_ENV"
+      - run:
+          name: Toolchain
+          command: |
+            swift --version
+            xcodebuild -version
+            xcodegen --version
+      - run: swift test
+      - run: bash -n scripts/*.sh
+      - run: scripts/build-cli.sh
+      - run: xcodegen generate
+      - run:
+          name: build macos app
+          command: |
+            env -u LIBRARY_PATH -u LDFLAGS -u CPPFLAGS -u CGO_LDFLAGS -u CGO_CPPFLAGS \
+              xcodebuild -project LibreScreenTime.xcodeproj -scheme LibreScreenTimeMac \
+                -configuration Release -derivedDataPath build/DerivedData \
+                -destination 'platform=macOS' build
+
+  ios:
+    macos:
+      xcode: 27.3.0
+    resource_class: m4pro.medium
+    steps:
+      - checkout
+      - run:
+          name: Install XcodeGen 2.49.1
+          command: |
+            mkdir -p "$HOME/.local"
+            curl -fsSL https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o "$HOME/xcodegen.zip"
+            unzip -q "$HOME/xcodegen.zip" -d "$HOME/.local"
+            rm "$HOME/xcodegen.zip"
+            echo 'export PATH="$HOME/.local/xcodegen/bin:$PATH"' >> "$BASH_ENV"
+      - run:
+          name: Toolchain
+          command: |
+            xcodebuild -version
+            xcodegen --version
+      - run: xcodegen generate
+      - run:
+          name: build ios simulator
+          command: scripts/build-ios.sh
+      - run:
+          name: build ios device unsigned
+          command: scripts/build-ios.sh --device
+
+  release:
+    macos:
+      xcode: 27.3.0
+    resource_class: m4pro.medium
+    steps:
+      - checkout
+      - run:
+          name: Fetch tags and checkout macos-tcc
+          command: |
+            git fetch --force --tags origin
+            git clone --depth 1 https://github.com/bevry-vibes/macos-tcc.git macos-tcc
+      - run:
+          name: notes gate
+          command: |
+            notes=$(git for-each-ref "refs/tags/${CIRCLE_TAG}" --format='%(contents)' | awk '/-----BEGIN (SSH|PGP) SIGNATURE-----/{exit} {print}')
+            if ! printf '%s\n' "$notes" | grep -q 'Full Changelog'; then
+              echo "tag message must carry the release notes" >&2
+              exit 1
+            fi
+            printf '%s\n' "$notes" | grep -q '^## What' || { echo "tag notes need a What heading" >&2; exit 1; }
+      - run:
+          name: Install XcodeGen 2.49.1
+          command: |
+            mkdir -p "$HOME/.local"
+            curl -fsSL https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o "$HOME/xcodegen.zip"
+            unzip -q "$HOME/xcodegen.zip" -d "$HOME/.local"
+            rm "$HOME/xcodegen.zip"
+            echo 'export PATH="$HOME/.local/xcodegen/bin:$PATH"' >> "$BASH_ENV"
+      - run:
+          name: toolchain
+          command: |
+            swift --version
+            xcodebuild -version
+            xcodegen --version
+      - run:
+          name: test core
+          command: swift test
+      - run:
+          name: build macos app
+          command: |
+            export MACOS_TCC_DIR="$PWD/macos-tcc"
+            export BEVRY_SIGN_IDENTITY="-"
+            scripts/build-cli.sh
+            xcodegen generate
+            env -u LIBRARY_PATH -u LDFLAGS -u CPPFLAGS -u CGO_LDFLAGS -u CGO_CPPFLAGS \
+              xcodebuild -project LibreScreenTime.xcodeproj -scheme LibreScreenTimeMac \
+                -configuration Release -derivedDataPath build/DerivedData \
+                -destination 'platform=macOS' build
+            mkdir -p build/artifacts
+            APP="build/artifacts/Libre Screen Time.app"
+            rm -rf "$APP"
+            ditto "build/DerivedData/Build/Products/Release/Libre Screen Time.app" "$APP"
+            mkdir -p "$APP/Contents/Helpers"
+            cp build/libre-screen-time "$APP/Contents/Helpers/libre-screen-time"
+            chmod +x "$APP/Contents/Helpers/libre-screen-time"
+            "$MACOS_TCC_DIR/scripts/embed-login-agent.sh" "$APP" com.bevry.libre-screen-time.login
+            ditto -c -k --keepParent "$APP" build/artifacts/libre-screen-time-macos-arm64.zip
+            shasum -a 256 build/artifacts/libre-screen-time-macos-arm64.zip | awk '{print $1}' > build/artifacts/libre-screen-time-macos-arm64.zip.sha256
+      - run:
+          name: Install GitHub CLI 2.108.0
+          command: |
+            mkdir -p "$HOME/.local/gh"
+            curl -fsSL https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_macOS_arm64.zip -o "$HOME/gh.zip"
+            unzip -q "$HOME/gh.zip" -d "$HOME/.local/gh"
+            rm "$HOME/gh.zip"
+            echo 'export PATH="$HOME/.local/gh/gh_2.108.0_macOS_arm64/bin:$PATH"' >> "$BASH_ENV"
+      - run:
+          name: publish
+          command: |
+            notes=$(git for-each-ref "refs/tags/${CIRCLE_TAG}" --format='%(contents)' | awk '/-----BEGIN (SSH|PGP) SIGNATURE-----/{exit} {print}')
+            headline=$(printf '%s\n' "$notes" | head -n1)
+            title="${CIRCLE_TAG} — ${headline}"
+            printf '%s\n' "$notes" > .release-notes.md
+            assets=(
+              build/artifacts/libre-screen-time-macos-arm64.zip
+              build/artifacts/libre-screen-time-macos-arm64.zip.sha256
+            )
+            if gh release view "$CIRCLE_TAG" >/dev/null 2>&1; then
+              gh release upload "$CIRCLE_TAG" "${assets[@]}" --clobber
+            else
+              gh release create "$CIRCLE_TAG" "${assets[@]}" --title "$title" --notes-file .release-notes.md
+            fi
+
+workflows:
+  ci:
+    when: 'not (pipeline.git.tag != "")'
+    jobs:
+      - macos
+      - ios
+  release:
+    when: 'pipeline.git.tag != "" and (pipeline.git.tag matches /^v.*/)'
+    jobs:
+      - release:
+          context: github-release
+          filters: 'pipeline.git.tag != "" and (pipeline.git.tag matches /^v.*/)'
