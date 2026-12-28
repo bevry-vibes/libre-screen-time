@@ -32,20 +32,20 @@ if [ -d "$SOURCE_APP" ]; then HAVE_SOURCE=yes; fi
 
 BUNDLE_ID=com.bevry.libre-screen-time
 LABEL=com.bevry.libre-screen-time.login
-PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+LEGACY_PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 DEST_BIN="$HOME/.local/bin/libre-screen-time"
 LOG_DIR="$HOME/Library/Logs/LibreScreenTime"
 
-# Stop old processes before replacing files.
+# Stop old processes and remove any legacy user LaunchAgent before replacing files.
 launchctl bootout "gui/$(id -u)/$LABEL" >/dev/null 2>&1 || true
-rm -f "$PLIST"
+rm -f "$LEGACY_PLIST"
 pkill -x "Libre Screen Time" >/dev/null 2>&1 || true
 
 # Clear stale other-app data entries so Files & Folders lists only our folder grants.
 tccutil reset SystemPolicyAppDataDetailed "$BUNDLE_ID" >/dev/null 2>&1 || true
 tccutil reset SystemPolicyAppData "$BUNDLE_ID" >/dev/null 2>&1 || true
 
-mkdir -p "$HOME/Applications" "$HOME/.local/bin" "$LOG_DIR" "$HOME/Library/LaunchAgents"
+mkdir -p "$HOME/Applications" "$HOME/.local/bin" "$LOG_DIR"
 if [ "$HAVE_SOURCE" = yes ]; then
 	rm -rf "$DEST_APP"
 	ditto "$SOURCE_APP" "$DEST_APP"
@@ -65,35 +65,10 @@ fi
 rm -rf "$ROOT/build/DerivedData/Build/Products/Release/Libre Screen Time.app"
 
 if [ "$SERVER" = yes ]; then
-	# Launch the app bundle through LaunchServices so the TCC identity is the app.
-	cat > "$PLIST" <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-	<key>Label</key>
-	<string>$LABEL</string>
-	<key>ProgramArguments</key>
-	<array>
-		<string>/usr/bin/open</string>
-		<string>-g</string>
-		<string>-a</string>
-		<string>$DEST_APP</string>
-	</array>
-	<key>RunAtLoad</key>
-	<true/>
-	<key>LimitLoadToSessionType</key>
-	<string>Aqua</string>
-	<key>AssociatedBundleIdentifiers</key>
-	<array>
-		<string>$BUNDLE_ID</string>
-	</array>
-</dict>
-</plist>
-EOF
-	launchctl bootstrap "gui/$(id -u)" "$PLIST"
-	launchctl enable "gui/$(id -u)/$LABEL"
+	# Register the embedded LaunchAgent with ServiceManagement so Login Items attributes it to the app.
+	"$DEST_APP/Contents/MacOS/Libre Screen Time" --register-login-agent
 else
+	"$DEST_APP/Contents/MacOS/Libre Screen Time" --unregister-login-agent >/dev/null 2>&1 || true
 	defaults write "$BUNDLE_ID" serverEnabled -bool false
 fi
 
@@ -104,7 +79,7 @@ fi
 echo "installed app: $DEST_APP"
 echo "installed CLI: $DEST_BIN"
 if [ "$SERVER" = yes ]; then
-	echo "installed login agent: $PLIST (opens the app at login)"
+	echo "installed login agent: $DEST_APP/Contents/Library/LaunchAgents/$LABEL.plist (registered with ServiceManagement; opens the app at login)"
 fi
 echo
 echo "Next step: open System Settings > Privacy & Security > Files & Folders (the Libre Screen Time button opens it)."

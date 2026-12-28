@@ -147,7 +147,7 @@ The free Personal Team build has no Family Controls entitlement. Mac Sync sends 
 
 ### HTTP API
 
-- Default bind: `127.0.0.1:47129`. The macOS app serves the API in its own process and starts it at launch unless the user turns it off. The login agent `com.bevry.libre-screen-time.login` runs `/usr/bin/open -g -a` for the installed app. `libre-screen-time serve` remains for standalone use and uses the file access of its parent.
+- Default bind: `127.0.0.1:47129`. The macOS app serves the API in its own process and starts it at launch unless the user turns it off. The login agent `com.bevry.libre-screen-time.login` is embedded in the app bundle, registered with `SMAppService`, and runs `Contents/Helpers/libre-screen-time-login`, which opens the installed app with `open -g -a`. `libre-screen-time serve` remains for standalone use and uses the file access of its parent.
 - Optional bearer token from `--token` or `LIBRE_SCREEN_TIME_TOKEN`.
 - `GET /health` stays open. Other routes require the token when set.
 - `POST /v1/check` accepts `threshold_minutes`, `threshold_seconds`, or `threshold` text, plus filters.
@@ -181,7 +181,8 @@ The free Personal Team build has no Family Controls entitlement. Mac Sync sends 
 - **Biome remote device folders include deleted-only devices.** List only remote folders that contain a written record.
 - **Request only two folders, not all-files Full Disk Access.** A probe app signed with the Bevry identity was refused on Biome and knowledgeC paths with EPERM. The macOS 27 TCC log showed `kTCCServiceSystemPolicyPrivateFolders`. On macOS 27.3, the Full Disk Access deep link is retired and folder-scoped grants live in Files & Folders. Libre Screen Time 0.3.1 asks for `~/Library/Biome` and `~/Library/Application Support/Knowledge` only. Requesting the `~/Library/Biome` parent avoids a second grant for sync metadata and keeps the folder list short.
 - **Open Files & Folders, then poll for the grant.** The app opens `x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_FilesAndFolders` and probes both folders, but macOS does not prefill folders or trigger the folder prompt from an app, and denied private-folder probes are not stored as TCC records. The permissions card walks through adding the app with + > Choose App… if needed (Copy App Path and Command-Shift-G), clicking the info button and +, and pasting each folder path copied from its clickable folder row. The app polls the folder probes every 1.5 seconds while access is missing and refreshes automatically when the grant appears, so no relaunch is needed. The info sheet also lists grants for other apps' data containers from `SystemPolicyAppDataDetailed`. A stale record for an unrelated app can appear there after earlier builds or tests; `scripts/install.sh` resets `SystemPolicyAppDataDetailed` and `SystemPolicyAppData` for `com.bevry.libre-screen-time` so only folder grants remain.
-- **The app process must hold the TCC identity.** A LaunchAgent that runs the bare helper binary inside the app bundle would get the helper's own TCC identity and need its own grant. The login agent now opens the app through LaunchServices. The app hosts the HTTP API and MCP endpoint in process. The CLI and stdio MCP server call the app API through `APIClient` when it runs, so the terminal needs no file access.
+- **The app process must hold the TCC identity.** A LaunchAgent that runs the bare helper binary inside the app bundle would get the helper's own TCC identity and need its own grant. The embedded login agent is registered with `SMAppService` and runs a launcher helper that opens the app through LaunchServices. The app hosts the HTTP API and MCP endpoint in process. The CLI and stdio MCP server call the app API through `APIClient` when it runs, so the terminal needs no file access.
+- **The login agent must be embedded and registered with SMAppService.** A legacy plist in `~/Library/LaunchAgents` that ran `/usr/bin/open` was listed in Login Items as `open` with no app icon. A self-signed app also cannot satisfy the team-identifier match required by `AssociatedBundleIdentifiers`. Embedding the plist in the app bundle and registering `SMAppService.agent(plistName:)` attributes the row to Libre Screen Time.
 - **Free Personal Teams cannot sign Family Controls or App Groups.** Apple marks Family Controls unavailable to Personal Teams, and the Personal Team provisioning profile rejected `com.apple.security.application-groups`. A free-account sideload build therefore uses empty Debug sideload entitlements. It runs the app shell and explains the missing entitlement. The Release configuration adds `com.apple.developer.family-controls` and App Groups for paid teams. TestFlight and App Store builds are out of scope. Device builds also need Developer Mode enabled on the iPhone, and a concrete device destination so `xcodebuild` can register the device with the team. A generic destination reports that the team has no devices.
 - **Report extension Info.plist needs NSExtension.** The iOS installer rejected the report extension with "does not define an NSExtension dictionary". Adding `NSExtension` with `NSExtensionPointIdentifier` and `NSExtensionAttributes.DeviceActivityReportExtension.ContextIdentifiers` fixed installation. Do not add `NSExtensionPrincipalClass`; the extension point rejects it.
 - **Free Personal Teams also cannot sign App Groups.** After device registration succeeded, the Personal Team profile rejected `com.apple.security.application-groups`, so Debug sideload entitlements are empty. Screen Time features stay in the Release configuration.
@@ -208,6 +209,7 @@ The free Personal Team build has no Family Controls entitlement. Mac Sync sends 
 | Bundle identifiers use `com.bevry.libre-screen-time` | Bevry project naming convention, renamed from Open Screen Time in 0.2.0. | The owner changes the identity. |
 | Files & Folders grants for two folders | Apple's folder picker matches the exact folders the app reads. All-files access is broader than needed. | Apple exposes a scoped Screen Time API on macOS. |
 | App process serves HTTP API and MCP | Only the app bundle holds folder grants; a helper LaunchAgent would need its own grant. | A background service can inherit the app identity. |
+| Login LaunchAgent embedded in the app bundle and registered with SMAppService | Login Items attributes the agent to Libre Screen Time with its icon; a legacy `~/Library/LaunchAgents` plist running `/usr/bin/open` appeared as `open`, and a self-signed identity cannot satisfy `AssociatedBundleIdentifiers` team matching. | An Apple-signed identity or a different launch-at-login mechanism is adopted. |
 | CLI and stdio MCP use the app API first | The terminal needs no file access. Direct reads stay available for development. | A standalone CLI becomes the primary workflow. |
 | Debug sideload entitlements vs Release Family Controls | Free Personal Teams cannot sign Family Controls; paid teams can. | The owner buys a paid membership and wants Release as the default. |
 | No App Store or TestFlight build steps | The owner uses free-account sideloading. TestFlight needs a paid membership. | The owner changes distribution plans. |
@@ -253,7 +255,7 @@ Do not grant access to a terminal or to an agent host. The app bundle holds the 
 3. Relaunch the app and verify the CLI with `libre-screen-time status` and `libre-screen-time today`.
 4. Check the HTTP API with `curl 'http://127.0.0.1:47129/v1/usage?date=today&format=text'`.
 
-The login agent opens the app at login with `open -g`. The app starts the HTTP API and MCP endpoint automatically. Disable the server in the app's Automation section if you do not want it.
+The embedded login agent, registered with ServiceManagement, opens the app at login with `open -g`. The app starts the HTTP API and MCP endpoint automatically. Disable the server in the app's Automation section if you do not want it.
 
 ### Apple Shortcuts intents reference
 
@@ -383,10 +385,10 @@ Read [docs/ios.md](docs/ios.md) and [docs/permissions.md](docs/permissions.md).
 
 - `swift test` runs the core test suite.
 - `scripts/build-cli.sh` builds the CLI.
-- `scripts/build-macos.sh` builds and signs the macOS app and helper CLI.
+- `scripts/build-macos.sh` builds and signs the macOS app, helper CLI, and login launcher, and embeds the login LaunchAgent.
 - `scripts/build-ios.sh` builds the iOS app and extensions.
-- `scripts/install.sh` installs the app, CLI, and login agent.
-- `scripts/uninstall.sh` removes the app, CLI, and login agent. Add `--purge` to remove preferences, caches, and logs.
+- `scripts/install.sh` installs the app and CLI and registers the embedded login agent.
+- `scripts/uninstall.sh` unregisters the login agent and removes the app and CLI. Add `--purge` to remove preferences, caches, and logs.
 
 Layout:
 

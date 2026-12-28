@@ -3,7 +3,7 @@
 The HTTP API exposes Screen Time over HTTP on the local machine.
 
 - Default binding: `127.0.0.1:47129`.
-- Runs in the macOS app process. The app holds the folder grants for Screen Time data. The login agent opens the app with `open -g`.
+- Runs in the macOS app process. The app holds the folder grants for Screen Time data. The embedded login agent opens the app with `open -g`.
 - Default auth: none on loopback.
 - Optional auth: set a token in the app's Automation section, or use `--token` / `LIBRE_SCREEN_TIME_TOKEN` with `libre-screen-time serve`. Every route except `GET /health` and CORS `OPTIONS` preflight then requires `Authorization: Bearer <token>`.
 - Response encoding: JSON unless `format=text`.

@@ -36,7 +36,7 @@ tccutil reset SystemPolicyAppData com.bevry.libre-screen-time
 
 `scripts/install.sh` runs these resets when installing or upgrading.
 
-Do not grant file access to Terminal, Ghostty, OpenCode, or another terminal or harness. The app bundle and the login agent (which opens the app through LaunchServices) hold the grant. The app runs the HTTP API and MCP endpoint in its own process. The CLI uses that API when the app runs, so the terminal needs no file access.
+Do not grant file access to Terminal, Ghostty, OpenCode, or another terminal or harness. The app bundle and the login launcher (which opens the app through LaunchServices) hold the grant. The app runs the HTTP API and MCP endpoint in its own process. The CLI uses that API when the app runs, so the terminal needs no file access.
 
 Folder access has no preflight API. Libre Screen Time detects a refusal by opening each protected folder and its probe paths, then checking the result.
 
@@ -46,7 +46,7 @@ The app is signed with `BEVRY_SIGN_IDENTITY` when set, then the shared Bevry sel
 
 A stable signature gives the code requirement `identifier "com.bevry.libre-screen-time" and certificate root = H"..."`. This requirement survives rebuilds, so folder grants stay valid. An ad-hoc signature changes on each build and causes stale grants; reset with `tccutil reset SystemPolicyPrivateFolders com.bevry.libre-screen-time` and grant again.
 
-The login agent `com.bevry.libre-screen-time.login` runs `/usr/bin/open -g -a` for the installed app. LaunchServices makes the app its own TCC process, so the launch agent does not need its own grant.
+The embedded login agent `com.bevry.libre-screen-time.login` is registered with ServiceManagement and runs `Contents/Helpers/libre-screen-time-login`, which calls `/usr/bin/open -g -a` for the installed app. LaunchServices makes the app its own TCC process, so the login launcher does not need its own grant.
 
 ## iOS Screen Time authorization
 

@@ -7,6 +7,7 @@ let package = Package(
 	products: [
 		.library(name: "LibreScreenTimeCore", targets: ["LibreScreenTimeCore"]),
 		.executable(name: "libre-screen-time", targets: ["LibreScreenTimeCLI"]),
+		.executable(name: "libre-screen-time-login", targets: ["LibreScreenTimeLogin"]),
 	],
 	targets: [
 		.target(
@@ -20,6 +21,10 @@ let package = Package(
 			name: "LibreScreenTimeCLI",
 			dependencies: ["LibreScreenTimeCore"],
 			path: "Sources/LibreScreenTimeCLI"
+		),
+		.executableTarget(
+			name: "LibreScreenTimeLogin",
+			path: "Sources/LibreScreenTimeLogin"
 		),
 		.testTarget(
 			name: "LibreScreenTimeCoreTests",

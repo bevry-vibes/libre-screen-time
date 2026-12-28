@@ -5,6 +5,7 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
 
 "$ROOT/scripts/build-cli.sh"
+swift build -c release --product libre-screen-time-login
 xcodegen generate
 
 env -u LIBRARY_PATH -u LDFLAGS -u CPPFLAGS -u CGO_LDFLAGS -u CGO_CPPFLAGS \
@@ -24,6 +25,11 @@ mkdir -p "$APP_DEST/Contents/Helpers"
 rm -f "$APP_DEST/Contents/Helpers/libre-screen-time"
 cp "$ROOT/build/libre-screen-time" "$APP_DEST/Contents/Helpers/libre-screen-time"
 chmod +x "$APP_DEST/Contents/Helpers/libre-screen-time"
+cp "$ROOT/.build/release/libre-screen-time-login" "$APP_DEST/Contents/Helpers/libre-screen-time-login"
+chmod +x "$APP_DEST/Contents/Helpers/libre-screen-time-login"
+
+mkdir -p "$APP_DEST/Contents/Library/LaunchAgents"
+cp "$ROOT/Apps/MacOS/LaunchAgents/com.bevry.libre-screen-time.login.plist" "$APP_DEST/Contents/Library/LaunchAgents/com.bevry.libre-screen-time.login.plist"
 
 "$ROOT/scripts/sign.sh" "$APP_DEST"
 

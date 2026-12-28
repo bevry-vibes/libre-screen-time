@@ -6,6 +6,7 @@ struct LibreScreenTimeMacApp: App {
 	@StateObject private var model: AppModel
 
 	init() {
+		LoginAgent.handleCommandLineIfRequested()
 		LibreScreenTimeRuntime.shared.register(MacUsageService())
 		let model = AppModel()
 		_model = StateObject(wrappedValue: model)
