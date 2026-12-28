@@ -11,6 +11,9 @@ options:
 packages:
   LibreScreenTime:
     path: .
+  MacosTCC:
+    url: https://github.com/bevry-vibes/macos-tcc
+    revision: 93aab14ae57464e282b5c7f769004a2b16cb08bc
 
 settings:
   base:
@@ -31,13 +34,14 @@ targets:
       - path: Apps/MacOS
         excludes:
           - Info.plist
-          - LaunchAgents
       - path: Apps/Shared/DeviceVisualStyle.swift
       - path: Apps/Shared/UsageCalendarMonthLabel.swift
       - path: Apps/Shared/UsageCalendarMonthDivider.swift
     dependencies:
       - package: LibreScreenTime
         product: LibreScreenTimeCore
+      - package: MacosTCC
+        product: MacosTCC
     info:
       path: Apps/MacOS/Info.plist
       properties:

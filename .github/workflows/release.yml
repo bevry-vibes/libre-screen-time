@@ -15,6 +15,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - uses: actions/checkout@v7
+        with:
+          repository: bevry-vibes/macos-tcc
+          path: macos-tcc
+          ref: main
       - name: notes gate
         run: |
           git fetch --force --tags
@@ -32,6 +37,9 @@ jobs:
       - name: test core
         run: swift test
       - name: build macos app
+        env:
+          MACOS_TCC_DIR: ${{ github.workspace }}/macos-tcc
+          BEVRY_SIGN_IDENTITY: "-"
         run: |
           scripts/build-cli.sh
           xcodegen generate
@@ -46,8 +54,7 @@ jobs:
           mkdir -p "$APP/Contents/Helpers"
           cp build/libre-screen-time "$APP/Contents/Helpers/libre-screen-time"
           chmod +x "$APP/Contents/Helpers/libre-screen-time"
-          codesign --force --sign - "$APP/Contents/Helpers/libre-screen-time"
-          codesign --force --sign - "$APP"
+          "$MACOS_TCC_DIR/scripts/embed-login-agent.sh" "$APP" com.bevry.libre-screen-time.login
           ditto -c -k --keepParent "$APP" build/artifacts/libre-screen-time-macos-arm64.zip
           shasum -a 256 build/artifacts/libre-screen-time-macos-arm64.zip | awk '{print $1}' > build/artifacts/libre-screen-time-macos-arm64.zip.sha256
       - name: publish

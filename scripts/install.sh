@@ -65,7 +65,6 @@ fi
 rm -rf "$ROOT/build/DerivedData/Build/Products/Release/Libre Screen Time.app"
 
 if [ "$SERVER" = yes ]; then
-	# Register the embedded LaunchAgent with ServiceManagement so Login Items attributes it to the app.
 	"$DEST_APP/Contents/MacOS/Libre Screen Time" --register-login-agent
 else
 	"$DEST_APP/Contents/MacOS/Libre Screen Time" --unregister-login-agent >/dev/null 2>&1 || true

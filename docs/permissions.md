@@ -42,11 +42,9 @@ Folder access has no preflight API. Libre Screen Time detects a refusal by openi
 
 ## macOS signing
 
-The app is signed with `BEVRY_SIGN_IDENTITY` when set, then the shared Bevry self-signing identity, then ad-hoc signing.
+Signing and helper-app packaging follow [macos-tcc](https://github.com/bevry-vibes/macos-tcc): `BEVRY_SIGN_IDENTITY` when set, then the shared Bevry self-signing identity, then ad-hoc signing. Keep the stable identity so the folder grants survive rebuilds. Reset stale grants with macos-tcc's reset scripts.
 
-A stable signature gives the code requirement `identifier "com.bevry.libre-screen-time" and certificate root = H"..."`. This requirement survives rebuilds, so folder grants stay valid. An ad-hoc signature changes on each build and causes stale grants; reset with `tccutil reset SystemPolicyPrivateFolders com.bevry.libre-screen-time` and grant again.
-
-The embedded login agent `com.bevry.libre-screen-time.login` is registered with ServiceManagement and runs `Contents/Helpers/libre-screen-time-login`, which calls `/usr/bin/open -g -a` for the installed app. LaunchServices makes the app its own TCC process, so the login launcher does not need its own grant.
+The login agent (`com.bevry.libre-screen-time.login`) uses macos-tcc's `tcc-login-agent` and opens the app through LaunchServices, so the app bundle holds the folder grants and no launcher or terminal needs access.
 
 ## iOS Screen Time authorization
 

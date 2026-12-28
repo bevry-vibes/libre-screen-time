@@ -3,9 +3,13 @@ set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
+MACOS_TCC_DIR=${MACOS_TCC_DIR:-$ROOT/../macos-tcc}
+[ -x "$MACOS_TCC_DIR/scripts/embed-login-agent.sh" ] || {
+	echo "missing macos-tcc at $MACOS_TCC_DIR; set MACOS_TCC_DIR" >&2
+	exit 1
+}
 
 "$ROOT/scripts/build-cli.sh"
-swift build -c release --product libre-screen-time-login
 xcodegen generate
 
 env -u LIBRARY_PATH -u LDFLAGS -u CPPFLAGS -u CGO_LDFLAGS -u CGO_CPPFLAGS \
@@ -25,13 +29,9 @@ mkdir -p "$APP_DEST/Contents/Helpers"
 rm -f "$APP_DEST/Contents/Helpers/libre-screen-time"
 cp "$ROOT/build/libre-screen-time" "$APP_DEST/Contents/Helpers/libre-screen-time"
 chmod +x "$APP_DEST/Contents/Helpers/libre-screen-time"
-cp "$ROOT/.build/release/libre-screen-time-login" "$APP_DEST/Contents/Helpers/libre-screen-time-login"
-chmod +x "$APP_DEST/Contents/Helpers/libre-screen-time-login"
+rm -f "$APP_DEST/Contents/Resources/com.bevry.libre-screen-time.login.plist"
 
-mkdir -p "$APP_DEST/Contents/Library/LaunchAgents"
-cp "$ROOT/Apps/MacOS/LaunchAgents/com.bevry.libre-screen-time.login.plist" "$APP_DEST/Contents/Library/LaunchAgents/com.bevry.libre-screen-time.login.plist"
-
-"$ROOT/scripts/sign.sh" "$APP_DEST"
+"$MACOS_TCC_DIR/scripts/embed-login-agent.sh" "$APP_DEST" com.bevry.libre-screen-time.login
 
 # Keep one macOS app bundle on disk: remove the Xcode product after staging it.
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister

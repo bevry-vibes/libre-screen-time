@@ -1,12 +1,13 @@
 import SwiftUI
 import LibreScreenTimeCore
+import MacosTCC
 
 @main
 struct LibreScreenTimeMacApp: App {
 	@StateObject private var model: AppModel
 
 	init() {
-		LoginAgent.handleCommandLineIfRequested()
+		LoginAgent.handleCommandLineIfRequested(plistName: "com.bevry.libre-screen-time.login.plist")
 		LibreScreenTimeRuntime.shared.register(MacUsageService())
 		let model = AppModel()
 		_model = StateObject(wrappedValue: model)
