@@ -13,7 +13,7 @@ packages:
     path: .
   MacosTCC:
     url: https://github.com/bevry-vibes/macos-tcc
-    revision: 1016ed2a13c6538c6ec02b064434c20729446fc2
+    revision: 9a831edfda396363b7395db08ad39a5376931444
 
 settings:
   base:
